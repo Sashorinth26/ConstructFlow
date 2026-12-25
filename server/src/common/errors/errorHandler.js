@@ -1,10 +1,17 @@
 // The one place that turns an error into an answer. Owner: M3.
-import { AppError, MalformedRequestError, PayloadTooLargeError } from './errors.js';
+import { InputError } from '@constructflow/shared/src/inputError.js';
+
+import { AppError, MalformedRequestError, PayloadTooLargeError, ValidationError } from './errors.js';
 
 const UNEXPECTED_MESSAGE = 'Something went wrong. Give the request ID to your administrator.';
 
-// Errors that Express itself raises while reading a request.
-function fromExpress(error) {
+// Errors that come from elsewhere: shared helpers, and Express while reading a request.
+function fromOutside(error) {
+  // A quantity or amount that was refused.
+  if (error instanceof InputError) {
+    const fieldErrors = error.field ? [{ field: error.field, message: error.message }] : [];
+    return new ValidationError(error.message, fieldErrors);
+  }
   // Body reader errors have a "type", for example "entity.parse.failed".
   const readingFailed = typeof error?.type === 'string' && error.status >= 400 && error.status < 500;
   // A broken %-code in the address.
@@ -30,7 +37,7 @@ export function createErrorHandler({ logger }) {
   // Express knows an error handler by its four inputs, also when the last one is not used.
   return function errorHandler(error, req, res, next) {
     void next;
-    const known = error instanceof AppError ? error : fromExpress(error);
+    const known = error instanceof AppError ? error : fromOutside(error);
     if (!known) {
       logger.error({ requestId: req.id, method: req.method, ...safeDetails(error) });
     }
