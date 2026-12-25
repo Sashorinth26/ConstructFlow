@@ -2,7 +2,7 @@
 
 **For:** all four members, also with little programming knowledge.
 **State on 2026-12-25: PLANNED. No application code exists yet.** This guide explains the design. Sections change to "Implemented" and "Tested" as the code is built.
-**Owned by:** the whole team. Each change needs one more member's approval.
+**Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
 
@@ -995,7 +995,7 @@ MongoDB supports transactions only as a **replica set**. That is why the server 
 
 ```mermaid
 flowchart LR
-  A[Update main] --> B[Own branch m2/goods-receipt] --> C[Code, tests, guide] --> D[Pull request] --> E[Automatic checks] --> F[Review by the owner] --> G[Merge]
+  A[Update main] --> B[Own branch m2/goods-receipt] --> C[Code, tests, guide] --> D[Pull request] --> E[Automatic checks] --> F[Review by the owner<br/>for now: the one developer, D69] --> G[Merge]
 ```
 
 - `main` always works. Nobody pushes to it directly.

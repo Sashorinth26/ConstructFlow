@@ -124,5 +124,5 @@ A feature is done only when all of these are true:
 - [ ] The member guide is updated, with walkthrough and state
 - [ ] The master guide is updated, if architecture, connections, security or shared parts changed
 - [ ] `DEVELOPMENT_LOG.md` and `PROJECT_STATUS.md` are updated
-- [ ] Another member reviewed it
+- [ ] Another member reviewed it (while D69 applies: the user reviewed the pull request and the required checks passed)
 - [ ] The owner can explain it without help

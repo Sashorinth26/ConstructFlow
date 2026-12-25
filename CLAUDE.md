@@ -61,7 +61,7 @@ The higher one wins. Tell the user about the disagreement and add it to `docs/DE
 - `crudRoutes` and `statusChange` never contain stock, reservation, cost, matching, budget or payment logic.
 - Repeating a request never creates a second approval, audit entry or effect. Use the `Idempotency-Key` wherever `05_API_CONTRACT.md` says "Key".
 - Fake services are for development and tests only, never in `server/src`.
-- Find the current member in `CLAUDE.local.md`. If it is missing, ask. Edit only files that member owns. For any other file, stop and say who must approve.
+- Find the current member in `CLAUDE.local.md`. If it is missing, ask. Edit only files that member owns. For any other file, stop and say who must approve. While D69 applies, that is the user, who works alone for now.
 - Services get their dependencies through the constructor. A module changes another module's data only through that module's service.
 - Any change to stock, invoices or payments uses a MongoDB transaction and writes its audit entry in the same transaction.
 - Use the shared transaction helper and the shared quantity helper. Never write your own version (D14, D29).
@@ -80,7 +80,7 @@ The higher one wins. Tell the user about the disagreement and add it to `docs/DE
 
 - Feature added or changed: update the owner's guide (`M1_PROCUREMENT_GUIDE.md`, `M2_INVENTORY_GUIDE.md`, `M3_SITE_PLANNING_GUIDE.md`, `M4_FINANCE_GUIDE.md`).
 - Architecture, connection between modules, security or shared part changed: also update `MASTER_SYSTEM_GUIDE.md`.
-- Connection between two modules changed: the guides of both members. The other owner approves.
+- Connection between two modules changed: the guides of both members. The other owner approves (while D69 applies, the user reviews it).
 - Mark each feature **Planned**, **Implemented** or **Tested**. Never write "Implemented" for code that is not merged, or "Tested" for tests that did not run.
 - Write code walkthroughs only after implementation and testing, from the real code, with file path, method name and line. Never invent code, paths or results.
 - When code moves or changes, correct paths, methods, API addresses, fields and examples in the same pull request.

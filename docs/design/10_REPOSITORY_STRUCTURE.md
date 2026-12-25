@@ -266,7 +266,7 @@ Folders: `server/src/modules/finance/`, `client/src/modules/finance/`, `shared/s
 | **M3** | `common/errors`, `common/http`, `app.js`, `shared/src/errorCodes.js`, `client/src/app`, `client/src/home`, `client/src/shared` except the line editor, Tailwind theme |
 | **M4** | `common/transactions`, `config/` (D68), `server.js`, `container.js`, `server/dev`, `shared/src/money.js`, `server/tests/setup` |
 | **Each member** | Their own guide in `docs/guides/` |
-| **Together** | `CLAUDE.md`, `docs/design`, `docs/guides/MASTER_SYSTEM_GUIDE.md`, `package.json` files, `tests/flows`, `e2e`. Any change needs one more member's approval |
+| **Together** | `CLAUDE.md`, `docs/design`, `docs/guides/MASTER_SYSTEM_GUIDE.md`, `package.json` files, `tests/flows`, `e2e`. Any change needs one more member's approval (D69: see section 9) |
 
 ## 6. Shared parts
 
@@ -274,7 +274,7 @@ Folders: `server/src/modules/finance/`, `client/src/modules/finance/`, `shared/s
 
 **UI components (M3):** PageHeader, ScopeSelector, DataTable, FilterBar, Pagination, SidePanel, FormField, SelectField, DateField, QuantityInput, MoneyText, StatusBadge, KpiCard, ChartCard, ApprovalActionBar, ConfirmDialog, ReasonDialog, LineTable, ChangePreview, HistoryList, LinkedRecords, Alert, Toast, LoadingState, EmptyState, ErrorState.
 
-A member builds a page from these. A new shared component is requested from M3, or built by the member and reviewed by M3.
+A member builds a page from these. A new shared component is requested from M3, or built by the member and reviewed by M3 (D69: by the user).
 
 ## 7. How modules talk to each other
 
@@ -344,15 +344,16 @@ main  (protected, always works)
 5. Automatic checks: lint, module borders, tests, build, dependency audit, secret scan, and `docs:check` for the guides.
    The pull request template asks: guide updated? State correct? Who helped?
 6. Review: one other member. If the change touches another owner's files, **that owner** must approve.
+   **While D69 applies** (one developer): the user reviews each pull request personally, and the required automatic checks replace every other member's approval in this document.
 7. Squash and merge. Delete the branch.
 8. At each checkpoint, tag `main`: `ic1`, `ic2` and so on.
 
 | Situation | What to do |
 |---|---|
-| I need a change in another module | Ask its owner, or open a pull request that the owner approves |
+| I need a change in another module | Ask its owner, or open a pull request that the owner approves (D69: the user reviews it) |
 | Two people changed the same file | The later one merges `main` into their branch and tests again |
 | `main` is broken | Everyone stops. Undo the last merge first, then find the cause |
-| A contract must change | Change `05_API_CONTRACT.md` first. The owner and all users approve |
+| A contract must change | Change `05_API_CONTRACT.md` first. The owner and all users approve (D69: the user) |
 
 Everyone commits with their own GitHub account, so individual work is visible. Record AI help honestly, following the module rules.
 
@@ -406,7 +407,7 @@ Text for the root `CLAUDE.md`, added when Phase 1 starts:
 
 > 1. Find the current member in `CLAUDE.local.md`. If it is missing, ask before changing anything.
 > 2. Edit only files that member owns (`docs/design/10_REPOSITORY_STRUCTURE.md`, section 5).
-> 3. If another member's file must change, stop. Explain the change and who must approve it.
+> 3. If another member's file must change, stop. Explain the change and who must approve it (D69: the user).
 > 4. Never work around a contract by reading another module's collection.
 > 5. Never use a fake service in `server/src`.
 > 6. Work in small steps, and explain each one so the member can defend it.

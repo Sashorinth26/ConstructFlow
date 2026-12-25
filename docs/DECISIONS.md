@@ -16,6 +16,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: allocation state, corrections of the final review** (3) | D57 to D59 |
 | **Accepted: last rules before development** (6) | D60 to D65 |
 | **Accepted: module borders and ownership, step F1** (3) | D66 to D68 |
+| **Accepted: working alone for now** (1) | D69 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -283,6 +284,10 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | D66 | How strict is the automatic database check (T-S05)? | Lint cannot tell which collection `populate` reaches, so a rule for "another module's collection" cannot be checked reliably | In **all** of `server/src/modules/`, also for a module's own collections: no `populate`, no `$lookup`, `$unionWith` or `$graphLookup` (they read other collections), no `$merge` or `$out` (they can write into another collection), no looking up a model by name, no direct database driver call. Defining your own model in `models/` is allowed, and so is other aggregation on the module's own collection. Inside `models/`, `model()` takes no third argument (a collection name). The rule does not apply to `server/src/common/`, `server.js` or test setup. This is stricter than the earlier wording of D55 S5 | ACCEPTED (user, 2026-12-25) |
 | D67 | How can `app.js` and the containers reach inside a module, when `index.js` exposes record services only? | They need routes and action services to connect the server | A narrow exception. `app.js` may import only `modules/*/routes/`. `container.js` and `server/dev/container.dev.js` may import from a module only `actions/`, `records/`, `reports/`, `repositories/` and `index.js`, never models, controllers or routes. Tests may import what they test. Nobody else gets an exception, also not `seeds/`: seeds use `container.js`. All may use `shared/`. A module's `index.js` imports and exports only from its own `records/`. `server/` and `client/` never import each other Tests cover what these files may and may not import | ACCEPTED (user, 2026-12-25) |
 | D68 | Who owns `server/src/config/`? | It was listed under M1, but M4 builds the settings check in step F3 | `config/` belongs to M4 | ACCEPTED (user, 2026-12-25) |
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D69 | Who approves while only one person develops? | Several rules need the approval of another member, and no other member has an account yet | The user develops alone for now. M1 to M4 stay as module ownership. Until other members have accounts, the user reviews each pull request personally, and **required automatic checks replace the approval of another member**. When a second member has an account, the approval rules apply again. This overrides every document that asks for another member's approval. The checks become "required" only when `main` is protected on GitHub, which is not done yet | ACCEPTED (user, 2026-12-25) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 
