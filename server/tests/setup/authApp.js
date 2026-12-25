@@ -9,12 +9,12 @@ export const ORIGIN = 'http://localhost:3000';
 export const ADMIN = { name: 'Test Admin', email: 'admin@example.test', password: 'Blue-kettle-41-river' };
 export const PASSWORD = 'Quiet-harbour-27-lamp';
 
-export async function startAuthApp({ extraRoutes = () => [] } = {}) {
+export async function startAuthApp({ extraRoutes = () => [], permissions, sitesOfProjects } = {}) {
   const database = await startTestDatabase({ replicaSet: true });
   const connection = await mongoose.createConnection(database.uri).asPromise();
   let time = Date.now();
   const clock = { advance: (ms) => (time += ms) };
-  const services = createContainer(connection, { now: () => new Date(time) });
+  const services = createContainer(connection, { now: () => new Date(time), sitesOfProjects });
   await services.prepare();
   const logged = [];
   let server;
@@ -23,6 +23,7 @@ export async function startAuthApp({ extraRoutes = () => [] } = {}) {
     const app = createApp({
       ...services,
       routes: [...services.routes, ...extraRoutes(services)],
+      permissions,
       appOrigin: ORIGIN,
       logger: { error: (entry) => logged.push(entry) },
     });

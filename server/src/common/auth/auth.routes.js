@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { answer } from '../http/answer.js';
 import { validate } from '../http/validate.js';
 import { clearSessionCookie, readSessionToken, setSessionCookie } from '../security/cookies.js';
-import { LOGGED_IN, PUBLIC } from './access.js';
+import { LOGGED_IN, noPlace, PUBLIC } from './access.js';
 import { csrfTokenFor } from './SessionService.js';
 
 // Login rules are not checked here: the answer must not say what a password looks like.
@@ -16,8 +16,11 @@ const idParams = z.strictObject({ id: z.string().regex(/^[0-9a-f]{24}$/, 'Not a 
 const device = (req) => req.get('user-agent');
 
 export function authRoutes({ authActions, userActions }) {
+  const places = noPlace('A login and its sessions belong to no project, site or warehouse.');
+
   return [
     {
+      places,
       method: 'post',
       path: '/auth/login',
       access: PUBLIC,
@@ -34,6 +37,7 @@ export function authRoutes({ authActions, userActions }) {
       },
     },
     {
+      places,
       method: 'post',
       path: '/auth/logout',
       access: LOGGED_IN,
@@ -45,6 +49,7 @@ export function authRoutes({ authActions, userActions }) {
       },
     },
     {
+      places,
       method: 'get',
       path: '/auth/me',
       access: LOGGED_IN,
@@ -55,6 +60,7 @@ export function authRoutes({ authActions, userActions }) {
       },
     },
     {
+      places,
       method: 'post',
       path: '/auth/change-password',
       access: LOGGED_IN,
@@ -70,6 +76,7 @@ export function authRoutes({ authActions, userActions }) {
       },
     },
     {
+      places,
       method: 'get',
       path: '/auth/sessions',
       access: LOGGED_IN,
@@ -78,6 +85,7 @@ export function authRoutes({ authActions, userActions }) {
       },
     },
     {
+      places,
       method: 'delete',
       path: '/auth/sessions/:id',
       access: LOGGED_IN,

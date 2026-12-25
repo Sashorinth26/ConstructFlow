@@ -15,9 +15,11 @@ export const BODY_LIMIT = '100kb';
 
 const consoleLogger = { error: (entry) => console.error(JSON.stringify(entry)) };
 
-// routes: a list of { method, path, access, middleware, handler }, served under /api/v1.
+// routes: a list of { method, path, access, places, middleware, handler }, served under
+// /api/v1. See common/auth/access.js for access and places.
 // appOrigin: the address of the website. Changes from anywhere else are refused.
-export function createApp({ routes = [], sessions, audit, appOrigin, logger = consoleLogger } = {}) {
+export function createApp(options = {}) {
+  const { routes = [], sessions, audit, scope, permissions, appOrigin, logger = consoleLogger } = options;
   const app = express();
   app.disable('x-powered-by');
 
@@ -29,10 +31,10 @@ export function createApp({ routes = [], sessions, audit, appOrigin, logger = co
   app.use(originCheck({ appOrigin, audit }));
 
   for (const route of routes) {
-    checkRoute(route);
+    checkRoute(route, permissions);
     app[route.method](
       `/api/v1${route.path}`,
-      guard(route, { sessions, audit }),
+      guard(route, { sessions, audit, scope, permissions }),
       ...(route.middleware ?? []),
       route.handler,
     );

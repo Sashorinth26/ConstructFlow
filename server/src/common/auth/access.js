@@ -1,21 +1,43 @@
-// Who may call a route. Owner: M1.
-// Every route must say it. app.js refuses to start with a route that does not.
+// Who may call a route, and which places its records belong to. Owner: M1.
+// Every route says both. app.js refuses to start with a route that does not.
+import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
+
 import { ForbiddenError, NotLoggedInError } from '../errors/errors.js';
 import { isChange } from '../security/origin.js';
+import { PLACE_KINDS } from './ScopeService.js';
 
 export const PUBLIC = Object.freeze({ kind: 'public' });
 export const LOGGED_IN = Object.freeze({ kind: 'loggedIn' });
+export const permission = (name) => Object.freeze({ kind: 'permission', name });
 
-const isAccess = (access) => access === PUBLIC || access === LOGGED_IN;
+// For a route whose records belong to no project, site or warehouse. The reason is required.
+export const noPlace = (reason) => Object.freeze({ none: reason });
 
-export function checkRoute(route) {
-  if (!isAccess(route.access)) {
-    throw new Error(`Route ${route.method} ${route.path} does not say who may call it.`);
+const isAccess = (access, permissions) =>
+  access === PUBLIC ||
+  access === LOGGED_IN ||
+  (access?.kind === 'permission' && Object.hasOwn(permissions, access.name));
+
+function arePlaces(places) {
+  if (Array.isArray(places)) {
+    const known = places.every((kind) => PLACE_KINDS.includes(kind));
+    return places.length > 0 && known && new Set(places).size === places.length;
+  }
+  return typeof places?.none === 'string' && places.none.trim().length > 0;
+}
+
+export function checkRoute(route, permissions = PERMISSIONS) {
+  const name = `${route.method} ${route.path}`;
+  if (!isAccess(route.access, permissions)) {
+    throw new Error(`Route ${name} does not say who may call it (or names an unknown permission).`);
+  }
+  if (!arePlaces(route.places)) {
+    throw new Error(`Route ${name} does not name the places of its records.`);
   }
 }
 
 // The middleware that runs before a route's own code.
-export function guard(route, { sessions, audit }) {
+export function guard(route, { sessions, audit, scope, permissions = PERMISSIONS }) {
   if (route.access === PUBLIC) return (req, res, next) => next();
   if (!sessions) throw new Error(`Route ${route.path} needs logins, but there are no sessions.`);
 
@@ -37,6 +59,13 @@ export function guard(route, { sessions, audit }) {
     }
     if (req.actor.mustChangePassword && !route.beforePasswordChange) {
       await refuse('Change your temporary password first.', 'PASSWORD_CHANGE_REQUIRED');
+    }
+    if (route.access.kind === 'permission') {
+      // Only the roles that give THIS permission count, also for the scope check.
+      const actingRoles = req.actor.roles.filter((role) => permissions[route.access.name].includes(role));
+      if (actingRoles.length === 0) await refuse('Your role does not allow this.', 'NOT_ALLOWED');
+      req.actor = Object.freeze({ ...req.actor, actingRoles });
+      if (Array.isArray(route.places)) req.scope = scope.forRoute(req.actor, route.places);
     }
     next();
   };

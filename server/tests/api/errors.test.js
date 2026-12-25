@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
 import { createApp } from '../../src/app.js';
-import { PUBLIC } from '../../src/common/auth/access.js';
+import { noPlace, PUBLIC } from '../../src/common/auth/access.js';
 import * as errors from '../../src/common/errors/errors.js';
 import { validate } from '../../src/common/http/validate.js';
 
@@ -19,7 +19,7 @@ let base;
 function testRoutes() {
   const routes = [];
   const add = (method) => (path, ...handlers) =>
-    routes.push({ method, path, access: PUBLIC, middleware: handlers.slice(0, -1), handler: handlers.at(-1) });
+    routes.push({ method, path, access: PUBLIC, places: noPlace('test'), middleware: handlers.slice(0, -1), handler: handlers.at(-1) });
   const router = { get: add('get'), post: add('post') };
   const thrown = {
     malformed: () => new errors.MalformedRequestError(),
