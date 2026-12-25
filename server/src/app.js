@@ -9,6 +9,7 @@ import { NotFoundError } from './common/errors/errors.js';
 import { requestId } from './common/http/requestId.js';
 import { securityHeaders } from './common/security/headers.js';
 import { originCheck } from './common/security/origin.js';
+import { idempotencyKey } from './common/transactions/idempotencyKey.js';
 
 // A document has at most 20 lines (D19), so 100 kB is plenty.
 export const BODY_LIMIT = '100kb';
@@ -36,6 +37,7 @@ export function createApp(options = {}) {
       `/api/v1${route.path}`,
       guard(route, { sessions, audit, scope, permissions }),
       ...(route.middleware ?? []),
+      ...(route.key ? [idempotencyKey(route)] : []),
       route.handler,
     );
   }
