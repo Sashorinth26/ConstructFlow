@@ -42,9 +42,9 @@ export default defineConfig([
     },
   },
 
-  // Shared code is used by both, so both sets of names are known.
+  // Shared code runs on the server and in the browser, so only names that exist in both.
   {
     files: ['shared/**/*.{js,mjs,cjs}'],
-    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    languageOptions: { globals: globals['shared-node-browser'] },
   },
 ]);
