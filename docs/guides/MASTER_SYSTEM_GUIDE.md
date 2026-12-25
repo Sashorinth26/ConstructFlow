@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-25: PLANNED. No application code exists yet.** This guide explains the design. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-25: the features are PLANNED. No server, database or screen exists yet.** The tooling of step F1 is described in sections 4.1, 15, 16 and 17. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -94,6 +94,47 @@ flowchart TD
 | Repository, model | The archive | Finds and stores records |
 
 All details: `design/01_ARCHITECTURE.md`.
+
+### 4.1 Module borders, checked by lint (step F1)
+
+**State:** Tested on branch `m1/foundation`. Implemented when its pull request is merged. Code checked at commit `a88d154`.
+
+**Lint** means a tool that reads code without running it and reports broken rules. **ESLint** turns each file into a tree of its parts, and our two rules look at certain parts.
+
+| File | Function (line) | What it does |
+|---|---|---|
+| `scripts/lint-rules/module-borders.js` | `normalize` (17) | Makes Windows and Linux paths look the same |
+| | `resolveImport` (27) | Works out which file an import points to |
+| | `findBorderProblem` (42) | Decides whether that import is allowed |
+| | `create` (103) | Calls the check for `import`, `export ... from`, `import()` and `require` |
+| `scripts/lint-rules/data-borders.js` | `create` (44) | Reports database side roads in `server/src/modules/` |
+| `scripts/lint-rules/static-string.js` | `staticString` (3) | Reads a text that is known without running the code |
+| `eslint.config.js` | | Switches both rules on. `noInlineConfig` makes comments such as `eslint-disable` useless |
+
+**Connections between modules.** These are the import rules (D67):
+
+- A module imports another module only through its `index.js`, and `index.js` passes on only its own `records/`.
+- `app.js` may import `routes/`. The containers may import `actions/`, `records/`, `reports/`, `repositories/` and `index.js`. Tests in `server/tests/` may import what they test.
+- Website modules never import each other. `server/` and `client/` never import each other. `shared/` imports neither.
+
+**The database rule (D66).** Module code may not use `populate`, `$lookup`, `$unionWith`, `$graphLookup`, `$merge`, `$out`, a model looked up by name, or the database driver.
+
+A short part of the real code, in `findBorderProblem`:
+
+```js
+// The server and the website share code only through shared/.
+const sides = [topFolder(importer, root), topFolder(resolved, root)];
+if (sides.includes('server') && sides.includes('client')) return 'otherSide';
+```
+
+**Security.** A module cannot skip another module's rules by reading its data directly. **OOP:** this protects encapsulation, which means data is changed only through its owner's methods. **Errors:** a broken border is a lint error, so `npm run lint` ends with a failure and the message says what to do.
+
+**What the rules cannot find.** Review must cover these:
+
+- a name or path built while the program runs
+- a model that names another module's collection with the schema option `collection` (F037)
+- `populate` done by a helper outside the modules
+- `require` under another name
 
 ## 5. Folders
 
@@ -1003,9 +1044,23 @@ flowchart LR
 - Everyone uses their own GitHub account, so contributions are visible.
 - A pull request is not finished without its tests **and its guide update**.
 
+### Automatic checks and reviews (step F1)
+
+**State:** written on `m1/foundation`, not merged. **CI** means checks that GitHub runs on its own computer for each pull request.
+
+| File | What it does |
+|---|---|
+| `.github/workflows/checks.yml` | `npm ci`, lint, tests, build, `npm audit` (fails for high or critical), and a `gitleaks` search for secrets in the whole history. It may only read the code |
+| `.github/pull_request_template.md` | Asks about the guide, the tests, who did the work and AI help |
+| `.github/CODEOWNERS` | Who reviews which folder. One account for now (D69) |
+| `.claude/settings.json` | Stops Claude Code from reading `.env` files (not `.env.example`) and from editing `docs/reference/` |
+| `.claude/rules/` | One short rule file for each module owner |
+
+`main` is not protected on GitHub yet, so nothing forces a pull request to pass before it is merged.
+
 ## 16. Install and run
 
-**Not available yet.** Commands are added and tested in Phase 1. Planned steps:
+**The application cannot be started yet.** Today only the checks can be run: `npm ci`, then `npm run lint` and `npm test`. Planned steps for the whole application:
 
 1. Install Node.js (current LTS), Git and Docker Desktop.
 2. Copy the repository with Git.
@@ -1028,7 +1083,7 @@ Also to be added in Phase 1: common installation problems and their solutions.
 | Flow | All four modules | Request to payment, final cost 363,280 |
 | End to end | Real browser | Log in and post a receipt |
 
-A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **None of these tests has been run, because there is no code yet.**
+A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** T-A03 and T-S05, as 141 automatic tests in `scripts/lint-rules/tests/`, all passing. **No business test has been run, because there is no business code yet.**
 
 ## 18. Demonstration of the whole system, about 12 minutes
 
@@ -1159,3 +1214,4 @@ Update this table when a feature changes state. Details are in the member guides
 | Date | Change |
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
+| 2026-12-25 | Step F1: module borders (4.1), automatic checks (15), commands (16), first test results (17) |

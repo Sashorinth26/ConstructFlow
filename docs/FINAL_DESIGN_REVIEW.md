@@ -1,6 +1,6 @@
 # Final technical design review
 
-**Date:** 2026-12-25. **Status: R0 to R8 and D59 are approved by the user, 2026-12-25.** D60 to D65 are approved too, see section 9. Coding allowed: **NO**.
+**Date:** 2026-12-25. **Status: R0 to R8 and D59 are approved by the user, 2026-12-25.** D60 to D65 are approved too, see section 9. Whether coding is allowed is written only in `PROJECT_STATUS.md`.
 Version 2, after D58 was approved and applied. All 26 CRUD groups and decisions D01 to D57 are unchanged.
 This file collects the design for your approval. After approval, the files in `design/` stay the source of truth.
 

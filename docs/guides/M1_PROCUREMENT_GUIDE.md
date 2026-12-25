@@ -1,7 +1,7 @@
 # M1 Procurement guide
 
-**Owner:** Member 1 (name not assigned yet)
-**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+**Owner:** M1, a module ownership code. One person, Sashorinth Nimalanathan, develops for now (D69)
+**State on 2026-12-25: all procurement features are PLANNED. No procurement code exists.** M1's shared work of step F1 is described in section 1.1
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -37,6 +37,18 @@ flowchart LR
 | Your calculations | `supplierScoring.js`, `supplierPerformance.js` |
 | Your difficult queries | `PurchaseOrderRepository` |
 | Your shared work for the team | Login, sessions, users, permissions and scope, audit log, security settings, the line items editor and file uploads (Stage C) |
+
+### 1.1 Your first shared work: step F1
+
+F1 prepares the repository before any feature exists. Your part is the guards that keep the four modules apart.
+
+| Part | State | Proof |
+|---|---|---|
+| Import border (T-A03) | Tested on `m1/foundation`. Implemented when merged | `scripts/lint-rules/tests/module-borders.test.js`, 92 tests |
+| Database border (T-S05) | Tested on `m1/foundation`. Implemented when merged | `scripts/lint-rules/tests/data-borders.test.js`, 49 tests |
+| `.github/` and `.claude/` files | Written, not merged | No automatic test |
+
+**What to explain in the viva:** how each rule finds a broken border, and what it cannot find. The master guide, section 4.1, shows the code, the files and the limits.
 
 ## 2. What happens when you click a button
 
@@ -1005,10 +1017,11 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
-| | *No code yet* | | | | |
+| 2026-12-25 | F1: repository, module borders, checks (section 1.1) | Owned by M1. Claude Code wrote the files under the direction of Sashorinth Nimalanathan | `m1/foundation` | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
 | Date | Change |
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
+| 2026-12-25 | Added section 1.1 about step F1 |

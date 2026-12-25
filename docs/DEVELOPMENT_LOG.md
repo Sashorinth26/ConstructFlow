@@ -2,6 +2,14 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F1 last border, checks and documents
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
+- **Done:** `shared/` may not import `server/` or `client/`. `npm audit` fails only for high or critical problems. F037 recorded. Guides, `PROJECT_STATUS.md`, `README.md` and old status lines updated.
+- **Checked:** 141 tests pass and lint passes on this computer (Windows).
+- **Not done:** Merge. Protection of `main`. F036 and F037.
+
 ## 2026-12-25: F1 steps 7 and 8, GitHub and Claude Code files
 
 - **Phase:** 1

@@ -1,6 +1,6 @@
 # Implementation breakdown
 
-**Status: APPROVED by the user, 2026-12-25 (final review R1 to R8, with D58 and D59).** No application code exists.
+**Status: APPROVED by the user, 2026-12-25 (final review R1 to R8, with D58 and D59).** Written before any code existed.
 Generated from the same specification as `design/02` to `05`. If the numbers differ, those files win.
 
 ## 1. Collections by component

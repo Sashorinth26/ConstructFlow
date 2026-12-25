@@ -1,6 +1,6 @@
 # Development readiness summary
 
-**Date:** 2026-12-25. **Coding allowed: NO.** Only the user changes this in `PROJECT_STATUS.md`.
+**Date:** 2026-12-25. Whether coding is allowed is written only in `PROJECT_STATUS.md`.
 This page is a short overview. The linked documents contain the rules. If they differ, `DECISIONS.md` and `design/` win.
 
 | Label | Meaning |

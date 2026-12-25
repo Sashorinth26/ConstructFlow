@@ -1,7 +1,7 @@
 # Claude Code handover
 
 How the four members use Claude Code to build ConstructFlow.
-**Status: APPROVED by the user, 2026-12-25. Coding is not allowed yet.** It starts only when `PROJECT_STATUS.md` says **"Coding allowed: YES"**.
+**Status: APPROVED by the user, 2026-12-25.** Whether coding is allowed is written only in `PROJECT_STATUS.md`.
 
 ## 1. Before anybody codes
 
@@ -13,7 +13,7 @@ How the four members use Claude Code to build ConstructFlow.
 - [ ] Each member has a GitHub account. The repository is **public** (the user's choice, 2026-12-25)
 - [ ] Node.js LTS, Git, Docker Desktop, VS Code and Claude Code are installed on each laptop
 - [ ] The real deadline is known, or the user decides to start with the provisional 12 weeks
-- [ ] `PROJECT_STATUS.md` says "Coding allowed: YES". **Only the user changes this line, never Claude Code**
+- [x] `PROJECT_STATUS.md` says "Coding allowed: YES". **Only the user changes this line, never Claude Code**
 
 ## 2. Setup
 

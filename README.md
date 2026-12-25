@@ -5,7 +5,7 @@ Integrated construction material and procurement management system. SLIIT ISP pr
 Follows construction materials from site request to purchase, warehouse, site use, invoice and payment.
 
 **Stack:** React, Tailwind CSS, Node.js, Express, MongoDB. No AI/ML.
-**Status:** design phase, no application code yet. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+**Status:** foundation phase. The tooling of step F1 exists. There is no application yet: no server, database or screens. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 | File or folder | Purpose |
 |---|---|
@@ -20,9 +20,20 @@ Follows construction materials from site request to purchase, warehouse, site us
 | `docs/DEVELOPMENT_LOG.md` | What was developed |
 | `docs/fixes/` | `FIXES_NEEDED.md` and `FIXED.md` |
 | `docs/CLAUDE_CODE_HANDOVER.md` | How each member works with Claude Code |
-| `docs/FIRST_DEVELOPMENT_PROMPT.md` | First message for Claude Code. Only after "Coding allowed: YES" |
+| `docs/FIRST_DEVELOPMENT_PROMPT.md` | The message that started step F1 |
 | `docs/design/` | Design documents. Open `ui_designs.html`, `database_erd.html` and `architecture_diagrams.html` in a browser |
 | `docs/guides/` | Learning guides: one for the whole system, one for each member |
 | `docs/reference/` | Original plan, security standard, UI images, prototype. Read-only |
 
-`client/` and `server/` are created in Phase 1.
+| `client/`, `server/`, `shared/` | The three workspaces. They hold only a `package.json` so far |
+| `scripts/lint-rules/` | Lint rules for the module borders, with tests |
+
+## Checks
+
+Needs Node.js 22.13 or newer in the 22 line, 24, or 26 and later.
+
+```bash
+npm ci         # install exactly the versions in package-lock.json
+npm run lint   # code rules, including the module borders
+npm test       # automatic tests
+```
