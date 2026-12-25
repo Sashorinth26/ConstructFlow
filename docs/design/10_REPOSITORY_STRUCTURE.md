@@ -296,6 +296,7 @@ A member builds a page from these. A new shared component is requested from M3, 
 `seeds/` has no exception. Seeds use `container.js`.
 
 9. `server/` and `client/` never import each other. They share code only through `shared/`.
+10. `shared/` imports only from `shared/` and from downloaded packages. Never from `server/` or `client/`.
 
 **The largest transaction, as an example.** A site confirms receipt of 95 out of 100:
 

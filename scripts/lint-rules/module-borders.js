@@ -45,6 +45,12 @@ export function findBorderProblem(importerPath, specifier, rootPath = ROOT) {
   const resolved = resolveImport(importer, specifier, root);
   const from = importer.match(MODULE_PATH);
 
+  // shared/ is used by both sides, so it depends on neither. resolved is null
+  // for a downloaded package.
+  if (topFolder(importer, root) === 'shared') {
+    return resolved === null || topFolder(resolved, root) === 'shared' ? null : 'sharedFile';
+  }
+
   // A module's index.js passes on its own record services and nothing else.
   if (from?.[1] === 'server' && from[3] === 'index.js') {
     const own = importer.slice(0, -'index.js'.length) + 'records/';
@@ -85,6 +91,7 @@ export default {
     schema: [],
     messages: {
       internalFile: "'{{specifier}}' is inside another module. Import only its index.js.",
+      sharedFile: "'{{specifier}}': shared/ may import only from shared/ and from packages.",
       indexFile: "'{{specifier}}': index.js may pass on only its own records/.",
       otherSide: "'{{specifier}}': server/ and client/ never import each other. Use shared/.",
       appFile: "'{{specifier}}': app.js may import only a module's routes/ (D67).",

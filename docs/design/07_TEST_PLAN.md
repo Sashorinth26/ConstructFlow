@@ -101,7 +101,7 @@ Each test sends real parallel requests and repeats at least 20 times.
 |---|---|---|
 | T-A01 | Start the server on a MongoDB without a replica set | It refuses to start |
 | T-A02 | Record service called without a session | Refuses to write |
-| T-A03 | A module imports another module's internal file. `app.js` imports anything from a module except `routes/`. `container.js` or `container.dev.js` imports anything from a module except `actions/`, `records/`, `reports/`, `repositories/` and `index.js` (D67). A module's `index.js` imports from anywhere except its own `records/`. `server/` and `client/` import each other. `seeds/` imports past `index.js` | The lint check fails. The allowed imports pass |
+| T-A03 | A module imports another module's internal file. `app.js` imports anything from a module except `routes/`. `container.js` or `container.dev.js` imports anything from a module except `actions/`, `records/`, `reports/`, `repositories/` and `index.js` (D67). A module's `index.js` imports from anywhere except its own `records/`. `server/` and `client/` import each other. `shared/` imports from `server/` or `client/`. `seeds/` imports past `index.js` | The lint check fails. The allowed imports pass |
 | T-A04 | `container.js` or anything in `server/src` imports a fake | The check fails |
 | T-A05 | Costing fails after stock was increased | Stock, order total, document and audit success entry are all cancelled. One refused entry remains in the audit log |
 | T-A06 | Fake and real version of each record service | Pass the same contract tests |

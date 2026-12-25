@@ -224,3 +224,32 @@ describe('seeds/ has no exception (D67)', () => {
     },
   );
 });
+
+describe('shared/', () => {
+  const file = 'shared/src/site/schemas.js';
+
+  it.each([
+    '../quantity.js',
+    './statuses.js',
+    '@constructflow/shared/src/money.js',
+    'zod',
+  ])('may import %s', async (specifier) => {
+    expect(await lint(file, `import '${specifier}';`)).toEqual([]);
+  });
+
+  it.each([
+    '../../../server/src/modules/site/index.js',
+    '../../../server/src/common/errors/index.js',
+    '../../../client/src/app/menu.js',
+    '@constructflow/server/src/app.js',
+    '@constructflow/client',
+    '../../../scripts/lint-rules/static-string.js',
+  ])('may not import %s', async (specifier) => {
+    expect(await lint(file, `import '${specifier}';`)).toEqual(['sharedFile']);
+  });
+
+  it('cannot pass server code on to the website', async () => {
+    const code = "export * from '../../server/src/modules/site/records/ProjectRecords.js';";
+    expect(await lint('shared/src/leak.js', code)).toEqual(['sharedFile']);
+  });
+});
