@@ -32,10 +32,12 @@ Two kinds of contract: the **web API** (screens to server, sections 1 to 4) and 
 
 | HTTP | Codes |
 |---|---|
+| 400 | `MALFORMED_REQUEST`: the request cannot be read, for example broken JSON (D70) |
 | 401 | `NOT_LOGGED_IN`, `WRONG_LOGIN` |
 | 403 | `NOT_ALLOWED`, `SAME_PERSON`, `CSRF_FAILED`, `PASSWORD_CHANGE_REQUIRED` |
 | 404 | `NOT_FOUND`, also used for records outside the user's scope |
 | 409 | `WRONG_STATUS`, `OLD_VERSION`, `INSUFFICIENT_STOCK`, `EXCEEDS_ORDER`, `EXCEEDS_ACCEPTED`, `EXCEEDS_REQUEST`, `EXCEEDS_BALANCE`, `BUDGET_EXCEEDED`, `MATCH_FAILED`, `HAS_DEPENDENT_RECORDS`, `ALREADY_REVERSED`, `DUPLICATE_NUMBER`, `KEY_REUSED`, `DISPUTE_OPEN`, `DISCREPANCY_OPEN` |
+| 413 | `PAYLOAD_TOO_LARGE`: the request body is over 100 kB (D70) |
 | 422 | `INVALID_INPUT` with `fieldErrors` |
 | 429 | `TOO_MANY_ATTEMPTS` |
 | 500 | `UNEXPECTED`. Only the request ID is shown |
