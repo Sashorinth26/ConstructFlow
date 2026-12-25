@@ -22,6 +22,7 @@ function nameOf(node, key) {
 function isEmpty(node) {
   return (
     !node ||
+    node.type === 'SpreadElement' ||
     (node.type === 'Literal' && node.value === null) ||
     (node.type === 'Identifier' && node.name === 'undefined')
   );
@@ -37,6 +38,7 @@ export default {
       modelByName:
         'Do not get a model by name. Import your own model. Only models/ defines models (D66).',
       driver: "'{{name}}' goes around the models to the database driver (D66).",
+      collectionName: 'Do not give model() a third argument, a collection name (D66).',
     },
   },
   create(context) {
@@ -58,8 +60,9 @@ export default {
 
     // A call that gives back a model. Allowed only as a definition in models/.
     function checkModelCall(node) {
-      const [, schema] = node.arguments;
+      const [, schema, collectionName] = node.arguments;
       if (!MODEL_FILE.test(file) || isEmpty(schema)) report(node, 'modelByName');
+      else if (collectionName) report(node, 'collectionName');
     }
 
     function checkName(node, name) {

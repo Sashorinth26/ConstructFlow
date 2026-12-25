@@ -141,3 +141,24 @@ describe('comments cannot switch the rule off', () => {
     expect(await lint(RECORDS, code)).toEqual(['populate']);
   });
 });
+
+describe('a collection name given to model()', () => {
+  const schema = 'new mongoose.Schema({})';
+
+  it.each([
+    ['its own name', `${mongoose}export default mongoose.model('X', ${schema}, 'xs');`],
+    ["another module's", `${mongoose}export default mongoose.model('X', ${schema}, 'sites');`],
+    ['a variable', `${mongoose}export default (n) => mongoose.model('X', ${schema}, n);`],
+    [
+      'an imported model function',
+      "import { model } from 'mongoose';\nexport default model('X', {}, 'sites');",
+    ],
+  ])('is reported: %s', async (_name, code) => {
+    expect(await lint(MODEL, code)).toEqual(['collectionName']);
+  });
+
+  it('is not hidden by spreading the arguments', async () => {
+    const code = `${mongoose}export default (rest) => mongoose.model('X', ...rest);`;
+    expect(await lint(MODEL, code)).toEqual(['modelByName']);
+  });
+});

@@ -168,7 +168,7 @@ Fewer repositories never means access to another module's data. These side roads
 | The stages `$lookup`, `$unionWith`, `$graphLookup` (read other collections), `$merge`, `$out` (can write into them), **also on the module's own collections** (D66) | Automatic check (T-S05) |
 | Direct database driver call (D66) | Automatic check (T-S05) |
 
-The automatic check covers all of `server/src/modules/`. Defining your own model in `models/` is allowed, and so is other aggregation on the module's own collection. The check does not cover `server/src/common/`, `server.js` or test setup.
+The automatic check covers all of `server/src/modules/`. Defining your own model in `models/` is allowed, and so is other aggregation on the module's own collection. Inside `models/`, `model()` takes no third argument (a collection name). The check does not cover `server/src/common/`, `server.js` or test setup.
 
 **Two shared helpers (D55 S7):**
 
@@ -279,7 +279,7 @@ A member builds a page from these. A new shared component is requested from M3, 
 ## 7. How modules talk to each other
 
 1. A module imports only another module's `index.js`. A lint rule refuses anything else.
-2. `index.js` exposes **record services only**. Never models, controllers or actions.
+2. `index.js` exposes **record services only**. Never models, controllers or actions. It imports and exports only from its own `records/`.
 3. The action service that starts the work opens **one** transaction and passes the same `session` to every record service.
 4. Record services may call only these others: BudgetRecords calls CostingService, RequestRecords and OrderRecords. CostingService calls OrderRecords. Nothing else.
 5. The `...Approvals` services and the methods marked "read only" never change data (D58). A page or report that needs data of another module uses them, never the other module's collection.
@@ -292,6 +292,10 @@ A member builds a page from these. A new shared component is requested from M3, 
 | `server/src/app.js` | Only `modules/*/routes/` |
 | `server/src/container.js` and `server/dev/container.dev.js` | Only `actions/`, `records/`, `reports/`, `repositories/` and `index.js`. Never models, controllers or routes |
 | Tests | What they test |
+
+`seeds/` has no exception. Seeds use `container.js`.
+
+9. `server/` and `client/` never import each other. They share code only through `shared/`.
 
 **The largest transaction, as an example.** A site confirms receipt of 95 out of 100:
 

@@ -142,11 +142,13 @@ describe('Windows and Linux paths', () => {
   it.each(roots)('gives the same answers under %s', (root) => {
     const separator = root.includes('\\') ? '\\' : '/';
     const file = root + ACTION.replaceAll('/', separator);
-    expect(findBorderProblem(file, '../../site/models/site.model.js')).toBe('internalFile');
-    expect(findBorderProblem(file, '..\\..\\site\\models\\site.model.js')).toBe('internalFile');
-    expect(findBorderProblem(file, '../../Site/Models/site.model.js')).toBe('internalFile');
-    expect(findBorderProblem(file, '../../site/index.js')).toBeNull();
-    expect(findBorderProblem(file, '../records/StockRecords.js')).toBeNull();
+    const check = (specifier) => findBorderProblem(file, specifier, root);
+    expect(check('../../site/models/site.model.js')).toBe('internalFile');
+    expect(check('..\\..\\site\\models\\site.model.js')).toBe('internalFile');
+    expect(check('../../Site/Models/site.model.js')).toBe('internalFile');
+    expect(check('../../site/index.js')).toBeNull();
+    expect(check('../records/StockRecords.js')).toBeNull();
+    expect(check('../../../../../client/src/app/menu.js')).toBe('otherSide');
   });
 });
 
@@ -160,4 +162,65 @@ describe('comments cannot switch the rule off', () => {
   ])('%s', async (_name, code) => {
     expect(await lint(ACTION, code)).toEqual(['internalFile']);
   });
+});
+
+describe("a server module's index.js", () => {
+  const index = 'server/src/modules/site/index.js';
+
+  it('may import and export its own records/', async () => {
+    const code = [
+      "import { ProjectRecords } from './records/ProjectRecords.js';",
+      "export * from './records/RequestRecords.js';",
+      'export { ProjectRecords };',
+    ].join('\n');
+    expect(await lint(index, code)).toEqual([]);
+  });
+
+  it.each([
+    './models/site.model.js',
+    './controllers/project.controller.js',
+    './actions/ProjectActions.js',
+    './routes/project.routes.js',
+    './repositories/SiteUsageRepository.js',
+    './records/../models/site.model.js',
+    '../inventory/index.js',
+    '@constructflow/shared/src/quantity.js',
+    'mongoose',
+  ])('may not pass on %s', async (specifier) => {
+    expect(await lint(index, `export * from '${specifier}';`)).toEqual(['indexFile']);
+    expect(await lint(index, `import x from '${specifier}';\nexport default x;`)).toEqual([
+      'indexFile',
+    ]);
+  });
+});
+
+describe('server/ and client/', () => {
+  const page = 'client/src/modules/site/pages/ProjectListPage.jsx';
+
+  it.each([
+    [ACTION, '../../../../../client/src/app/menu.js'],
+    [ACTION, '@constructflow/client'],
+    ['server/tests/flows/flow.test.js', '../../../client/src/app/menu.js'],
+    [page, '../../../../../server/src/modules/site/index.js'],
+    [page, '../../../../../server/src/common/errors/index.js'],
+    ['client/src/app/router.jsx', '@constructflow/server/src/app.js'],
+  ])('%s may not import %s', async (file, specifier) => {
+    expect(await lint(file, `import '${specifier}';`)).toEqual(['otherSide']);
+  });
+});
+
+describe('seeds/ has no exception (D67)', () => {
+  const seed = 'server/seeds/site.seed.js';
+
+  it('uses container.js', async () => {
+    expect(await lint(seed, "import '../src/container.js';")).toEqual([]);
+  });
+
+  it.each(['models/site.model.js', 'records/ProjectRecords.js', 'actions/ProjectActions.js'])(
+    "may not import a module's %s",
+    async (file) => {
+      const code = `import '../src/modules/site/${file}';`;
+      expect(await lint(seed, code)).toEqual(['internalFile']);
+    },
+  );
 });
