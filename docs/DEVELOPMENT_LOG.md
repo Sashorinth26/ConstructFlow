@@ -2,6 +2,50 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F1 last border, checks and documents
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
+- **Done:** `shared/` may not import `server/` or `client/`. `npm audit` fails only for high or critical problems. F037 recorded. Guides, `PROJECT_STATUS.md`, `README.md` and old status lines updated.
+- **Checked:** 141 tests pass and lint passes on this computer (Windows).
+- **First run on GitHub (Linux):** pull request 1, both jobs passed. gitleaks: 16 commits scanned, no leaks. https://github.com/Sashorinth26/ConstructFlow/pull/1
+- **Not done:** Merge. Protection of `main`. F036 and F037.
+
+## 2026-12-25: F1 steps 7 and 8, GitHub and Claude Code files
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
+- **Done:** Four more border rules with tests (`index.js`, collection name in `model()`, `server/` and `client/`, `seeds/`). D69 recorded. `.github/` with code owners, pull request template and `checks.yml`. `.claude/settings.json` and four rule files.
+- **Checked:** 130 tests pass, lint passes, `npm audit` 0 vulnerabilities. Reading a dummy `.env` in a subfolder was refused and `.env.example` was readable.
+- **Not checked:** `checks.yml` has not run, because it runs only on GitHub. The block on editing `docs/reference/` was not tried. It is not known if the four rule files load.
+- **Not done:** Guides, `PROJECT_STATUS.md`, push, protection of `main`.
+
+## 2026-12-25: F1 steps 5 and 6, module borders
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the rules and tests and ran the commands under their direction.
+- **Done:** `shared/` accepts only names that exist in Node and the browser. Import border (T-A03, D67) and database border (T-S05, D66) in `scripts/lint-rules/`. Inline lint comments are switched off.
+- **Checked:** 105 tests pass, lint passes. Each border was broken in a temporary file and lint failed. With a rule switched off, 37 (import) and 38 (database) tests failed.
+- **Known limits, found by probing:** not detected: names or paths built while the program runs, `index.js` passing on its own models, a model defined on another module's collection, `populate` done by a helper outside the modules, `require` under another name. Review must cover these.
+- **Not done:** `.github/`, `.claude/`, guides. Not run on Linux yet. `m1/foundation` is not pushed.
+
+## 2026-12-25: F1 step 4, lint and test settings
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
+- **Done:** D66 also forbids `$unionWith`, `$graphLookup`, `$merge` and `$out`. D67 lists what the containers may import. `eslint.config.js`, `vitest.config.js` and the scripts `lint` and `test`.
+- **Checked:** `npm run lint` reported 4 errors in temporary files and passed after they were deleted. `npm test` exits with code 1, "No test files found": no tests exist yet.
+- **Not done:** Border rules, `.github/`, `.claude/`, guides. `m1/foundation` is not pushed.
+
+## 2026-12-25: F1 steps 1 to 3, Git, public repository and workspaces
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
+- **Done:** `.gitignore` and `.gitattributes`. First commit of the documents, pushed to the public repository `github.com/Sashorinth26/ConstructFlow`. Branch `m1/foundation`. D66 to D68 recorded. Four `package.json` files connected as workspaces. Installed `eslint`, `@eslint/js`, `globals` and `vitest`.
+- **Checked:** Staged file names and a pattern search for secrets before the first commit. GitHub and local `main` had the same commit. `npm audit`: 0 vulnerabilities. No tests exist yet.
+- **Problems:** The GitHub tool was first logged in to another account, so nothing was pushed until that was corrected. F036 recorded: the secret scan does not run before a push.
+- **Not done:** Lint and test settings, border rules, `.github/`, `.claude/`, guides. `m1/foundation` is not pushed. `main` is not protected.
+
 ## 2026-12-25: Planning package version 4 accepted
 
 - **Phase:** 0

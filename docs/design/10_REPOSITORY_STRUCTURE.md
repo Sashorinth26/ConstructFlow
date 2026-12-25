@@ -39,7 +39,7 @@ server/
     server.js                  checks the database supports transactions, then starts
     app.js                     adds middleware and module routes
     container.js               creates the REAL services and connects them
-    config/env.js              stops at startup if a setting is missing
+    config/env.js              M4  stops at startup if a setting is missing (D68)
     common/
       auth/                    M1  login, sessions, users, permissions, scope, statusChange.js
       audit/                   M1  audit log
@@ -163,9 +163,12 @@ Fewer repositories never means access to another module's data. These side roads
 
 | Side road | Stopped by |
 |---|---|
-| Import of another module's model or repository | Lint rule (T-A03) |
-| `mongoose.model("...")`, `populate` or `$lookup` into another module's collection | Automatic check (T-S05) |
-| Direct database driver call | Automatic check (T-S05) |
+| Import of another module's model or repository | Lint rule (T-A03). Exceptions: section 7, rule 8 (D67) |
+| `populate` or looking up a model by name, **also on the module's own collections** (D66) | Automatic check (T-S05) |
+| The stages `$lookup`, `$unionWith`, `$graphLookup` (read other collections), `$merge`, `$out` (can write into them), **also on the module's own collections** (D66) | Automatic check (T-S05) |
+| Direct database driver call (D66) | Automatic check (T-S05) |
+
+The automatic check covers all of `server/src/modules/`. Defining your own model in `models/` is allowed, and so is other aggregation on the module's own collection. Inside `models/`, `model()` takes no third argument (a collection name). The check does not cover `server/src/common/`, `server.js` or test setup.
 
 **Two shared helpers (D55 S7):**
 
@@ -258,12 +261,12 @@ Folders: `server/src/modules/finance/`, `client/src/modules/finance/`, `shared/s
 
 | Owner | Files |
 |---|---|
-| **M1** | `common/auth` with `ApprovalList.js` for `GET /approvals/mine` (D58), `common/audit`, `common/security`, `common/attachments`, `config/`, `shared/src/roles.js`, `client/src/auth`, `client/src/admin`, `LineItemsEditor`, `.github/`, `scripts/` |
+| **M1** | `common/auth` with `ApprovalList.js` for `GET /approvals/mine` (D58), `common/audit`, `common/security`, `common/attachments`, `shared/src/roles.js`, `client/src/auth`, `client/src/admin`, `LineItemsEditor`, `.github/`, `scripts/` |
 | **M2** | `common/numbering`, `common/exports`, `shared/src/quantity.js`, `seeds/`, `docker-compose.yml`, `.env.example` |
 | **M3** | `common/errors`, `common/http`, `app.js`, `shared/src/errorCodes.js`, `client/src/app`, `client/src/home`, `client/src/shared` except the line editor, Tailwind theme |
-| **M4** | `common/transactions`, `server.js`, `container.js`, `server/dev`, `shared/src/money.js`, `server/tests/setup` |
+| **M4** | `common/transactions`, `config/` (D68), `server.js`, `container.js`, `server/dev`, `shared/src/money.js`, `server/tests/setup` |
 | **Each member** | Their own guide in `docs/guides/` |
-| **Together** | `CLAUDE.md`, `docs/design`, `docs/guides/MASTER_SYSTEM_GUIDE.md`, `package.json` files, `tests/flows`, `e2e`. Any change needs one more member's approval |
+| **Together** | `CLAUDE.md`, `docs/design`, `docs/guides/MASTER_SYSTEM_GUIDE.md`, `package.json` files, `tests/flows`, `e2e`. Any change needs one more member's approval (D69: see section 9) |
 
 ## 6. Shared parts
 
@@ -271,17 +274,29 @@ Folders: `server/src/modules/finance/`, `client/src/modules/finance/`, `shared/s
 
 **UI components (M3):** PageHeader, ScopeSelector, DataTable, FilterBar, Pagination, SidePanel, FormField, SelectField, DateField, QuantityInput, MoneyText, StatusBadge, KpiCard, ChartCard, ApprovalActionBar, ConfirmDialog, ReasonDialog, LineTable, ChangePreview, HistoryList, LinkedRecords, Alert, Toast, LoadingState, EmptyState, ErrorState.
 
-A member builds a page from these. A new shared component is requested from M3, or built by the member and reviewed by M3.
+A member builds a page from these. A new shared component is requested from M3, or built by the member and reviewed by M3 (D69: by the user).
 
 ## 7. How modules talk to each other
 
 1. A module imports only another module's `index.js`. A lint rule refuses anything else.
-2. `index.js` exposes **record services only**. Never models, controllers or actions.
+2. `index.js` exposes **record services only**. Never models, controllers or actions. It imports and exports only from its own `records/`.
 3. The action service that starts the work opens **one** transaction and passes the same `session` to every record service.
 4. Record services may call only these others: BudgetRecords calls CostingService, RequestRecords and OrderRecords. CostingService calls OrderRecords. Nothing else.
 5. The `...Approvals` services and the methods marked "read only" never change data (D58). A page or report that needs data of another module uses them, never the other module's collection.
 6. All methods, inputs and errors are in `05_API_CONTRACT.md`, section 5.
 7. On the website, modules do not import each other. They link to each other's pages.
+8. Narrow exceptions to rule 1 (D67). Nobody else gets one. All may use `shared/`.
+
+| File | May import from a module |
+|---|---|
+| `server/src/app.js` | Only `modules/*/routes/` |
+| `server/src/container.js` and `server/dev/container.dev.js` | Only `actions/`, `records/`, `reports/`, `repositories/` and `index.js`. Never models, controllers or routes |
+| Tests | What they test |
+
+`seeds/` has no exception. Seeds use `container.js`.
+
+9. `server/` and `client/` never import each other. They share code only through `shared/`.
+10. `shared/` imports only from `shared/` and from downloaded packages. Never from `server/` or `client/`.
 
 **The largest transaction, as an example.** A site confirms receipt of 95 out of 100:
 
@@ -330,15 +345,16 @@ main  (protected, always works)
 5. Automatic checks: lint, module borders, tests, build, dependency audit, secret scan, and `docs:check` for the guides.
    The pull request template asks: guide updated? State correct? Who helped?
 6. Review: one other member. If the change touches another owner's files, **that owner** must approve.
+   **While D69 applies** (one developer): the user reviews each pull request personally, and the required automatic checks replace every other member's approval in this document.
 7. Squash and merge. Delete the branch.
 8. At each checkpoint, tag `main`: `ic1`, `ic2` and so on.
 
 | Situation | What to do |
 |---|---|
-| I need a change in another module | Ask its owner, or open a pull request that the owner approves |
+| I need a change in another module | Ask its owner, or open a pull request that the owner approves (D69: the user reviews it) |
 | Two people changed the same file | The later one merges `main` into their branch and tests again |
 | `main` is broken | Everyone stops. Undo the last merge first, then find the cause |
-| A contract must change | Change `05_API_CONTRACT.md` first. The owner and all users approve |
+| A contract must change | Change `05_API_CONTRACT.md` first. The owner and all users approve (D69: the user) |
 
 Everyone commits with their own GitHub account, so individual work is visible. Record AI help honestly, following the module rules.
 
@@ -392,12 +408,12 @@ Text for the root `CLAUDE.md`, added when Phase 1 starts:
 
 > 1. Find the current member in `CLAUDE.local.md`. If it is missing, ask before changing anything.
 > 2. Edit only files that member owns (`docs/design/10_REPOSITORY_STRUCTURE.md`, section 5).
-> 3. If another member's file must change, stop. Explain the change and who must approve it.
+> 3. If another member's file must change, stop. Explain the change and who must approve it (D69: the user).
 > 4. Never work around a contract by reading another module's collection.
 > 5. Never use a fake service in `server/src`.
 > 6. Work in small steps, and explain each one so the member can defend it.
 
-Required review by code owners may need a paid or education GitHub plan for private repositories. Check this in Phase 1. If it is not available, the team follows the same rule by agreement.
+The repository is **public** (the user's choice, 2026-12-25). GitHub offers protected branches and required code owner review for public repositories on the free plan. **They are not switched on yet.**
 
 ## 11. Development order
 

@@ -1,10 +1,10 @@
 # Project status
 
 **Updated:** 2026-12-25
-**Current phase:** Phase 0, finish the design
-**Application code:** none yet
+**Current phase:** Phase 1, foundation. Step F1 is written and waits for its pull request to be merged
+**Application code:** none yet. F1 adds only tooling: workspaces, lint rules for the module borders, their tests and the automatic checks
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** the user accepted package version 4 and D01 to D65 on 2026-12-25. Now the user decides about the start of coding. First message for Claude Code: `FIRST_DEVELOPMENT_PROMPT.md`
+**Next step:** review and merge the F1 pull request from `m1/foundation`. Then step F2 (database). Before the first model: F037. Before F3: F036
 
 ## Readiness
 
@@ -14,16 +14,16 @@
 | Idea, scope, exclusions | Approved | 26 CRUD groups in three stages |
 | Costing and document lines | Final for requirements | `design/08` and `design/09` |
 | Test plan | Business-critical part ready | None run on the application |
-| Member allocation | Nearly ready | Names not assigned. Shared work split accepted (D20) |
+| Member allocation | One developer for now | M1 to M4 are module ownership. D69 |
 | Business rules and formulas | Ready | Prototype's 46 checks pass |
 | Visual style | Ready | Colours, components, nine mockups |
 | Security requirements | Ready | `SECURITY_PLAN.md` |
-| Requirements decisions | Done | D01 to D65 accepted. S2 of D55 rejected |
+| Requirements decisions | Done | D01 to D69 accepted. S2 of D55 rejected |
 | Architecture | Approved | D43 to D50 |
 | Repository and ownership | Approved | `design/10` |
 | Files, screens and workload | Approved | `design/11`. Estimates only |
 | Coding and documentation standards | Approved | `design/12` |
-| Learning guides | First version | `guides/`. Everything marked planned. Walkthroughs follow the real code |
+| Learning guides | First version | `guides/`. Features are planned. F1 is described in the master and M1 guides |
 | Schedule | Provisional | 12 weeks until the deadline is confirmed |
 | Statuses | Approved | `design/02`. All modules |
 | Permissions | Approved | `design/03`. 10 roles, 93 permissions |
@@ -35,7 +35,7 @@
 | Consistency review | Done | `CONSISTENCY_REVIEW.md` |
 | Readiness summary | Done | `DEVELOPMENT_READINESS.md` |
 | Final design review | Approved | `FINAL_DESIGN_REVIEW.md`. R0 to R8 and D59 to D65 |
-| First development prompt | Ready, not used | `FIRST_DEVELOPMENT_PROMPT.md` |
+| First development prompt | Used | `FIRST_DEVELOPMENT_PROMPT.md` |
 | Handover package | Version 4, accepted by the user | `HANDOVER_PACKAGE.md` |
 | Rubric, supervisor, client interview | Not started | Only the team can do this |
 
@@ -43,8 +43,8 @@
 
 | Phase | State |
 |---|---|
-| 0 Finish the design | In progress |
-| 1 Foundation | Not started |
+| 0 Finish the design | Done |
+| 1 Foundation | In progress: F1 |
 | 2 Master data and one thin flow | Not started |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |

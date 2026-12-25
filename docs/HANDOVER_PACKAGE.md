@@ -1,6 +1,6 @@
 # Planning handover package
 
-**Version:** 3, 2026-12-25. Under review by the user. **Coding allowed: NO.** Only the user changes this in `PROJECT_STATUS.md`.
+**Version:** 4, accepted by the user on 2026-12-25. The repository has changed since then. Whether coding is allowed is written only in `PROJECT_STATUS.md`.
 This is the entry page. It does not repeat the rules. It says **which file is right**, which is old, and what is still unknown.
 
 New to the project? Read `DEVELOPMENT_READINESS.md`, then `guides/MASTER_SYSTEM_GUIDE.md`, then the guide of your own component.
@@ -12,7 +12,7 @@ New to the project? Read `DEVELOPMENT_READINESS.md`, then `guides/MASTER_SYSTEM_
 | No | Part | File | State |
 |---|---|---|---|
 | 1 | Requirements and scope | `design/00_REQUIREMENTS.md` | Approved |
-| | Decisions D01 to D65 | `DECISIONS.md` | Approved |
+| | Decisions D01 to D69 | `DECISIONS.md` | Approved |
 | | Material costing | `design/08_MATERIAL_COSTING.md` | Approved |
 | | Material lines, reservation, allocation state | `design/09_DOCUMENT_LINES.md` | Approved, with the user's conditions on D57 and D58 |
 | 2 | Architecture | `design/01_ARCHITECTURE.md`, `design/architecture_diagrams.html` | Approved |
@@ -28,10 +28,10 @@ New to the project? Read `DEVELOPMENT_READINESS.md`, then `guides/MASTER_SYSTEM_
 | 9 | Phases and checkpoints | `BUILD_PHASES.md`, `design/13_DEVELOPMENT_PLAN.md` | Approved. 12 weeks provisional |
 | | Files and workload for each member | `design/11_IMPLEMENTATION_BREAKDOWN.md` | Approved. Hours are estimates |
 | | Tests | `design/07_TEST_PLAN.md` | Approved |
-| 10 | Master guide and four member guides | `guides/` | First version. Everything marked planned |
+| 10 | Master guide and four member guides | `guides/` | First version. Features are planned. Step F1 is described in the master and M1 guides |
 | 11 | Rules for Claude Code | `CLAUDE.md` in the main folder | In use |
 | | Claude Code handover | `CLAUDE_CODE_HANDOVER.md` | Approved |
-| | First development prompt | `FIRST_DEVELOPMENT_PROMPT.md` | Ready. Use it only after "Coding allowed: YES" |
+| | First development prompt | `FIRST_DEVELOPMENT_PROMPT.md` | Used on 2026-12-25 to start step F1 |
 | 12 | Consistency review | `CONSISTENCY_REVIEW.md` | Done |
 | | Readiness summary | `DEVELOPMENT_READINESS.md` | Done |
 
@@ -71,17 +71,16 @@ Superseded **rules** are listed in `DECISIONS.md`, "Superseded decisions".
 
 | No | Item | Who answers | Blocks coding? |
 |---|---|---|---|
-| U2 | "Coding allowed: YES" | User | **Yes** |
-| U3 | Real names for M1, M2, M3 and M4. The codes M1 to M4 are used until then | Team | No for planning. Needed for GitHub accounts and CODEOWNERS in step F1 |
+| U3 | Real names for M2, M3 and M4. One person develops for now (D69) | Team | No. `CODEOWNERS` names one account until then |
 | U4 | University rules for AI tools: **confirmed by the user on 2026-12-25.** Still to add here: the required form of declaration | User | No |
 | U5 | Real submission deadline | Team | No. The schedule stays provisional |
 | U6 | Free hours of each member. The plan needs about 17 a week, up to about 22 in the first half | Team | No, but it decides if 12 weeks are enough |
 | U7 | How individual work is marked, required report format | Supervisor | No |
 | U8 | Supervisor approval of title and scope | Supervisor | Strongly recommended first |
 | U9 | Interview with a contractor, storekeeper or site engineer | Team | No. Do it before Phase 3 |
-| U10 | GitHub: do required reviews by file owners work on your plan? | M1 | No. Check in step F1 |
+| U10 | GitHub: required reviews by file owners. The repository is public, so GitHub offers them, but they are not switched on, and one person cannot approve their own pull request | M1 | No |
 
-No design decision is open. Known design problems F001 to F035 already have a solution in the design. They stay in `FIXES_NEEDED.md` until the code exists and a test proves it.
+No design decision is open. Known problems are in `fixes/FIXES_NEEDED.md`. They stay there until the code exists and a test proves the solution.
 
 ## 5. What each member reads first
 
@@ -96,4 +95,4 @@ Then read your own part in `design/10_REPOSITORY_STRUCTURE.md`, section 5, and y
 
 ## 6. The package file
 
-`handover/ConstructFlow_Planning_Handover_v4.zip` is a **copy** of these files for sharing. The project folder stays the only place where documents are changed. After a change, a new version of the ZIP is made. Use only the highest version number. `MANIFEST.txt` inside lists every file with its SHA-256 fingerprint, so a member can check that a copy is complete and unchanged. The ZIP is not added to Git.
+`handover/ConstructFlow_Planning_Handover_v4.zip` is a **copy** of the files as they were when version 4 was accepted. It is now older than the repository. The Git repository is the only place where documents are changed. `MANIFEST.txt` inside lists every file with its SHA-256 fingerprint. The ZIP is not added to Git.

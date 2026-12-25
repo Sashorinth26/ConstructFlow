@@ -32,7 +32,7 @@ The rules D59 to D65 came later. They need about 10 more hours for the team by e
 | F11 | Document numbers | M2 | F5 | Two at once never get the same number |
 | F12 | Repeat protection (`Idempotency-Key`) | M4 | F5, F8 | T-D01, T-D02 with a test record |
 | F13 | Website shell: theme, layout, menu, login page | M3, login page M1 | F1, F8 | A user logs in and sees only permitted menu items |
-| F14 | Two shared helpers: `crudRoutes` and `statusChange` (D55 S7) | M3, M1 | F9, F10 | T-S06, T-S07. All four members reviewed them and can explain them |
+| F14 | Two shared helpers: `crudRoutes` and `statusChange` (D55 S7) | M3, M1 | F9, F10 | T-S06, T-S07. All four members reviewed them and can explain them (D69: the user, for now) |
 | F15 | Service comments, fakes and contract tests for each module | Each member | F5 | Every method in `05_API_CONTRACT.md`, section 5, needed for IC2 has a fake |
 | F16 | `docs:check` and "Install and run" in the master guide | M1, M2 | F1, F2 | A member installs the project using only the guide |
 
@@ -50,7 +50,7 @@ The rules D59 to D65 came later. They need about 10 more hours for the team by e
 7. Route and controller with API tests: success, wrong role, wrong place, wrong status
 8. Screen with loading, empty, error, "not allowed" and, where it applies, "returned"
 9. Guide: section, state and walkthrough
-10. Review by another member, merge
+10. Review by another member, merge (D69: own review and required checks)
 
 ## 4. Sequence of each member
 

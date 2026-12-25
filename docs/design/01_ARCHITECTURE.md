@@ -432,7 +432,7 @@ The complete contract, with inputs, results and errors, is `05_API_CONTRACT.md`,
 2. Build a small complete part: model, service, API, screen, test.
 3. Open a pull request within two or three days.
 4. Automatic checks run: lint, tests, build, dependency audit, secret scan.
-5. One other member reviews. A change to `shared/`, `common/` or a contract also needs the members it affects.
+5. One other member reviews. A change to `shared/`, `common/` or a contract also needs the members it affects. While D69 applies, the user reviews it and the required automatic checks replace these approvals.
 6. Merge into `main` (squash). Delete the branch.
 7. At each integration checkpoint, add a tag: `ic1`, `ic2`.
 

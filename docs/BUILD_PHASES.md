@@ -48,7 +48,7 @@ If a checkpoint fails, everyone stops new features and fixes it first.
 - [x] `docs/HANDOVER_PACKAGE.md`: current, superseded and unresolved
 - [x] The user approved the final review R1 to R8
 - [x] D60 to D65 decided, package version 4 and first development prompt ready
-- [ ] The user changes "Coding allowed" to YES
+- [x] The user changes "Coding allowed" to YES
 - [x] `docs/guides/`: first version of the five guides, everything marked planned
 
 **Checkpoint:** all four members agree on the design documents.

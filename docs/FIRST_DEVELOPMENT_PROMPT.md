@@ -1,6 +1,6 @@
 # First development prompt
 
-**Status: ready, not used. Coding allowed: NO.** Use this file only after you have clearly decided to start.
+**Status: used on 2026-12-25 to start step F1.** Whether coding is allowed is written only in `PROJECT_STATUS.md`.
 
 ## Before you paste it
 

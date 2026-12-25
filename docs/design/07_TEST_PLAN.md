@@ -101,7 +101,7 @@ Each test sends real parallel requests and repeats at least 20 times.
 |---|---|---|
 | T-A01 | Start the server on a MongoDB without a replica set | It refuses to start |
 | T-A02 | Record service called without a session | Refuses to write |
-| T-A03 | A module imports another module's internal file | The lint check fails |
+| T-A03 | A module imports another module's internal file. `app.js` imports anything from a module except `routes/`. `container.js` or `container.dev.js` imports anything from a module except `actions/`, `records/`, `reports/`, `repositories/` and `index.js` (D67). A module's `index.js` imports from anywhere except its own `records/`. `server/` and `client/` import each other. `shared/` imports from `server/` or `client/`. `seeds/` imports past `index.js` | The lint check fails. The allowed imports pass |
 | T-A04 | `container.js` or anything in `server/src` imports a fake | The check fails |
 | T-A05 | Costing fails after stock was increased | Stock, order total, document and audit success entry are all cancelled. One refused entry remains in the audit log |
 | T-A06 | Fake and real version of each record service | Pass the same contract tests |
@@ -124,7 +124,7 @@ Each test sends real parallel requests and repeats at least 20 times.
 | T-S02 | Delete a returned draft, also by direct API call | Refused. Cancel with a reason works, and the record stays visible | All |
 | T-S03 | Reject a requisition for 120 bags, then cancel the returned draft. Separately, cancel an approved one | The site request shows a shortage of 120 again, exactly once. Cancelling the draft adds nothing more | M1, M3 |
 | T-S04 | Press "Approve" twice, and approve in two windows, for the five approvals without a key | One approval, one audit entry. The second gets 409 | M1, M3, M4 |
-| T-S05 | Use `populate`, `$lookup` or `mongoose.model` for another module's collection | The automatic check fails | M1 |
+| T-S05 | Anywhere in `server/src/modules/`, also on the module's own collections: use `populate`, `$lookup`, `$unionWith`, `$graphLookup`, `$merge` or `$out`, give `model()` a collection name, look up a model by name, or call the database driver directly (D66) | The automatic check fails. Defining a model in the module's `models/` and other aggregation on the module's own collection pass | M1 |
 | T-S06 | Start `crudRoutes` or `statusChange` without a permission or scope rule | The server does not start | M1, M3 |
 | T-S07 | Search the two helpers for stock, cost, matching, budget or payment calls | None. Checked in review | All |
 | T-S08 | Edit a matched invoice, then approve it without submitting again | Refused. The old match result is gone | M4 |

@@ -1,7 +1,7 @@
 # Claude Code handover
 
 How the four members use Claude Code to build ConstructFlow.
-**Status: APPROVED by the user, 2026-12-25. Coding is not allowed yet.** It starts only when `PROJECT_STATUS.md` says **"Coding allowed: YES"**.
+**Status: APPROVED by the user, 2026-12-25.** Whether coding is allowed is written only in `PROJECT_STATUS.md`.
 
 ## 1. Before anybody codes
 
@@ -10,14 +10,14 @@ How the four members use Claude Code to build ConstructFlow.
 - [ ] Members have their numbers M1 to M4. Until then, work as the number that owns the task
 - [x] SLIIT rules about AI coding tools are confirmed by the user
 - [ ] The required form of the AI declaration is written here
-- [ ] Each member has a GitHub account, and the repository is **private**
+- [ ] Each member has a GitHub account. The repository is **public** (the user's choice, 2026-12-25)
 - [ ] Node.js LTS, Git, Docker Desktop, VS Code and Claude Code are installed on each laptop
 - [ ] The real deadline is known, or the user decides to start with the provisional 12 weeks
-- [ ] `PROJECT_STATUS.md` says "Coding allowed: YES". **Only the user changes this line, never Claude Code**
+- [x] `PROJECT_STATUS.md` says "Coding allowed: YES". **Only the user changes this line, never Claude Code**
 
 ## 2. Setup
 
-**M1 does this once:** create the private GitHub repository from `D:\ConstructFlow`, with the documents as the first commit. The first coding step is F1.
+**M1 does this once:** create the public GitHub repository from `D:\ConstructFlow`, with the documents as the first commit. Done on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. The first coding step is F1.
 
 **Every member does this on their own laptop:**
 
