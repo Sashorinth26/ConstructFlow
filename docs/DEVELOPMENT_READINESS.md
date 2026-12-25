@@ -172,7 +172,7 @@ Full instructions: `CLAUDE_CODE_HANDOVER.md`.
 | Individual marking, required report format | Team, supervisor | No |
 | Supervisor approval of title and scope | Supervisor | Strongly recommended before coding |
 | Interview with a contractor or storekeeper | Team | No, but do it before Phase 3 |
-| Private GitHub repository, four accounts | M1 | Needed for the first task |
+| Public GitHub repository (created 2026-12-25), four accounts | M1 | Needed for the first task |
 | Four laptops that can run Docker | Everyone | Needed for the second task |
 
 ## 10. First tasks in VS Code

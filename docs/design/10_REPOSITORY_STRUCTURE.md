@@ -39,7 +39,7 @@ server/
     server.js                  checks the database supports transactions, then starts
     app.js                     adds middleware and module routes
     container.js               creates the REAL services and connects them
-    config/env.js              stops at startup if a setting is missing
+    config/env.js              M4  stops at startup if a setting is missing (D68)
     common/
       auth/                    M1  login, sessions, users, permissions, scope, statusChange.js
       audit/                   M1  audit log
@@ -163,9 +163,11 @@ Fewer repositories never means access to another module's data. These side roads
 
 | Side road | Stopped by |
 |---|---|
-| Import of another module's model or repository | Lint rule (T-A03) |
-| `mongoose.model("...")`, `populate` or `$lookup` into another module's collection | Automatic check (T-S05) |
-| Direct database driver call | Automatic check (T-S05) |
+| Import of another module's model or repository | Lint rule (T-A03). Exceptions: section 7, rule 8 (D67) |
+| `populate`, `$lookup` or looking up a model by name, **also on the module's own collections** (D66) | Automatic check (T-S05) |
+| Direct database driver call (D66) | Automatic check (T-S05) |
+
+The automatic check covers all of `server/src/modules/`. Defining your own model in `models/` is allowed. It does not cover `server/src/common/`, `server.js` or test setup.
 
 **Two shared helpers (D55 S7):**
 
@@ -258,10 +260,10 @@ Folders: `server/src/modules/finance/`, `client/src/modules/finance/`, `shared/s
 
 | Owner | Files |
 |---|---|
-| **M1** | `common/auth` with `ApprovalList.js` for `GET /approvals/mine` (D58), `common/audit`, `common/security`, `common/attachments`, `config/`, `shared/src/roles.js`, `client/src/auth`, `client/src/admin`, `LineItemsEditor`, `.github/`, `scripts/` |
+| **M1** | `common/auth` with `ApprovalList.js` for `GET /approvals/mine` (D58), `common/audit`, `common/security`, `common/attachments`, `shared/src/roles.js`, `client/src/auth`, `client/src/admin`, `LineItemsEditor`, `.github/`, `scripts/` |
 | **M2** | `common/numbering`, `common/exports`, `shared/src/quantity.js`, `seeds/`, `docker-compose.yml`, `.env.example` |
 | **M3** | `common/errors`, `common/http`, `app.js`, `shared/src/errorCodes.js`, `client/src/app`, `client/src/home`, `client/src/shared` except the line editor, Tailwind theme |
-| **M4** | `common/transactions`, `server.js`, `container.js`, `server/dev`, `shared/src/money.js`, `server/tests/setup` |
+| **M4** | `common/transactions`, `config/` (D68), `server.js`, `container.js`, `server/dev`, `shared/src/money.js`, `server/tests/setup` |
 | **Each member** | Their own guide in `docs/guides/` |
 | **Together** | `CLAUDE.md`, `docs/design`, `docs/guides/MASTER_SYSTEM_GUIDE.md`, `package.json` files, `tests/flows`, `e2e`. Any change needs one more member's approval |
 
@@ -282,6 +284,13 @@ A member builds a page from these. A new shared component is requested from M3, 
 5. The `...Approvals` services and the methods marked "read only" never change data (D58). A page or report that needs data of another module uses them, never the other module's collection.
 6. All methods, inputs and errors are in `05_API_CONTRACT.md`, section 5.
 7. On the website, modules do not import each other. They link to each other's pages.
+8. Narrow exceptions to rule 1 (D67). Nobody else gets one. All may use `shared/`.
+
+| File | May import from a module |
+|---|---|
+| `server/src/app.js` | Only `modules/*/routes/` |
+| `server/src/container.js` and `server/dev/container.dev.js` | Only services and repositories |
+| Tests | What they test |
 
 **The largest transaction, as an example.** A site confirms receipt of 95 out of 100:
 
@@ -397,7 +406,7 @@ Text for the root `CLAUDE.md`, added when Phase 1 starts:
 > 5. Never use a fake service in `server/src`.
 > 6. Work in small steps, and explain each one so the member can defend it.
 
-Required review by code owners may need a paid or education GitHub plan for private repositories. Check this in Phase 1. If it is not available, the team follows the same rule by agreement.
+The repository is **public** (the user's choice, 2026-12-25). GitHub offers protected branches and required code owner review for public repositories on the free plan. **They are not switched on yet.**
 
 ## 11. Development order
 

@@ -15,6 +15,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: simplification and workload** (2) | D55, D56 |
 | **Accepted: allocation state, corrections of the final review** (3) | D57 to D59 |
 | **Accepted: last rules before development** (6) | D60 to D65 |
+| **Accepted: module borders and ownership, step F1** (3) | D66 to D68 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -274,6 +275,16 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | D63 | Who pays the **delivery charge** when the site request was closed before the goods arrived? | D42 says project, or company for refill. This case is in between | The project written on the order pays the delivery charge, once, through the approved invoice. The goods become free company stock and are not charged to this project. Rules in `design/08`, section 6. Tests T-G22, T-G24 | ACCEPTED (user, 2026-12-25) |
 | D64 | What if a project has **no approved budget**, or a revision would be lower than what is already used? | The budget check would have no meaning | No approved budget: approving requests and issuing project orders is refused. A revision below cost + expenses + commitments is refused. Each amount is counted once. Refill buying has no project and stays separate. Rules in `design/08`, section 13. Test T-G23 | ACCEPTED (user, 2026-12-25) |
 | D65 | May the approver of a site request **reduce the quantity**? | The schema has an approved quantity, but the API does not say if it can differ | Full approval, or rejection with a reason. Earlier submitted quantities and reasons stay in the audit history. The field `approvedQuantity` is removed, because it would always equal the requested quantity. Test T-G25 | ACCEPTED (user, 2026-12-25) |
+
+### Module borders and ownership, decided in step F1
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D66 | How strict is the automatic database check (T-S05)? | Lint cannot tell which collection `populate` reaches, so a rule for "another module's collection" cannot be checked reliably | In **all** of `server/src/modules/`, also for a module's own collections: no `populate`, no `$lookup`, no looking up a model by name, no direct database driver call. Defining your own model in `models/` is allowed. The rule does not apply to `server/src/common/`, `server.js` or test setup. This is stricter than the earlier wording of D55 S5 | ACCEPTED (user, 2026-12-25) |
+| D67 | How can `app.js` and the containers reach inside a module, when `index.js` exposes record services only? | They need routes and action services to connect the server | A narrow exception. `app.js` may import only `modules/*/routes/`. `container.js` and `server/dev/container.dev.js` may import only services and repositories. Tests may import what they test. Nobody else gets an exception. All may use `shared/`. Tests cover what these files may and may not import | ACCEPTED (user, 2026-12-25) |
+| D68 | Who owns `server/src/config/`? | It was listed under M1, but M4 builds the settings check in step F3 | `config/` belongs to M4 | ACCEPTED (user, 2026-12-25) |
+
+**Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 
 ### Conditions on D55
 
