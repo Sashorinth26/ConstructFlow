@@ -16,6 +16,9 @@ export const MAX_ATTEMPTS = 5;
 // Remembers, for the code running inside a run, that a transaction is open.
 const openRun = new AsyncLocalStorage();
 
+// True for code running inside a run, also when it was not given the session.
+export const inTransaction = () => openRun.getStore()?.open === true;
+
 // MongoDB marks an error with a label when doing it again can succeed.
 const hasLabel = (error, label) => error?.hasErrorLabel?.(label) === true;
 
