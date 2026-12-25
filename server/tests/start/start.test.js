@@ -39,7 +39,7 @@ function freePort() {
 
 // Runs the real program with exactly these settings. No .env file is read.
 function runServer(settings) {
-  const env = { ...process.env, NODE_ENV: 'test', ...settings };
+  const env = { ...process.env, NODE_ENV: 'test', APP_ORIGIN: 'http://localhost:3000', ...settings };
   for (const [name, value] of Object.entries(env)) if (value === undefined) delete env[name];
   const child = spawn(process.execPath, [SERVER], { env });
   let output = '';
@@ -93,7 +93,7 @@ describe('the server refuses to start', () => {
 
 describe('on a replica set', () => {
   it('listens on 127.0.0.1 only and closes the server and the database', async () => {
-    const settings = readEnv({ NODE_ENV: 'development', PORT: String(await freePort()), MONGODB_URI: replica.uri });
+    const settings = readEnv({ NODE_ENV: 'development', APP_ORIGIN: 'http://localhost:3000', PORT: String(await freePort()), MONGODB_URI: replica.uri });
     const { server, stop } = await startServer(settings);
     expect(server.address().address).toBe('127.0.0.1');
     const answer = await fetch(`http://127.0.0.1:${settings.port}/api/v1/nothing`);

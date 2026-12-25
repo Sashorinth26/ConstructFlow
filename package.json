@@ -20,6 +20,7 @@
   "scripts": {
     "lint": "eslint .",
     "start": "npm start --workspace server",
+    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
     "test": "vitest run"
   }
 }
