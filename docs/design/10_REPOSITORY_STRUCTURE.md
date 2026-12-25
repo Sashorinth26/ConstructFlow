@@ -164,10 +164,11 @@ Fewer repositories never means access to another module's data. These side roads
 | Side road | Stopped by |
 |---|---|
 | Import of another module's model or repository | Lint rule (T-A03). Exceptions: section 7, rule 8 (D67) |
-| `populate`, `$lookup` or looking up a model by name, **also on the module's own collections** (D66) | Automatic check (T-S05) |
+| `populate` or looking up a model by name, **also on the module's own collections** (D66) | Automatic check (T-S05) |
+| The stages `$lookup`, `$unionWith`, `$graphLookup` (read other collections), `$merge`, `$out` (can write into them), **also on the module's own collections** (D66) | Automatic check (T-S05) |
 | Direct database driver call (D66) | Automatic check (T-S05) |
 
-The automatic check covers all of `server/src/modules/`. Defining your own model in `models/` is allowed. It does not cover `server/src/common/`, `server.js` or test setup.
+The automatic check covers all of `server/src/modules/`. Defining your own model in `models/` is allowed, and so is other aggregation on the module's own collection. The check does not cover `server/src/common/`, `server.js` or test setup.
 
 **Two shared helpers (D55 S7):**
 
@@ -289,7 +290,7 @@ A member builds a page from these. A new shared component is requested from M3, 
 | File | May import from a module |
 |---|---|
 | `server/src/app.js` | Only `modules/*/routes/` |
-| `server/src/container.js` and `server/dev/container.dev.js` | Only services and repositories |
+| `server/src/container.js` and `server/dev/container.dev.js` | Only `actions/`, `records/`, `reports/`, `repositories/` and `index.js`. Never models, controllers or routes |
 | Tests | What they test |
 
 **The largest transaction, as an example.** A site confirms receipt of 95 out of 100:

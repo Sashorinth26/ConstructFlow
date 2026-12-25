@@ -57,7 +57,7 @@ The higher one wins. Tell the user about the disagreement and add it to `docs/DE
 - Modular monolith in one repository: `client/` (React, Tailwind), `server/` (Express, Mongoose) and `shared/` (schemas, statuses, permissions, helpers). Four modules: `procurement`, `inventory`, `site`, `finance`.
 - Request path: route, auth, permission, Zod validation, controller, service, repository. Business logic lives in service classes and pure `domain/` functions only.
 - Action services open the transaction and call record services. Record services never open one and never call an action service. Follow `docs/design/01_ARCHITECTURE.md` and `10_REPOSITORY_STRUCTURE.md`.
-- The service contract is `docs/design/05_API_CONTRACT.md` section 5, with comments above the methods and contract tests. Never use another module's models, also not through `populate`, `$lookup` or `mongoose.model` (D55).
+- The service contract is `docs/design/05_API_CONTRACT.md` section 5, with comments above the methods and contract tests. Never use another module's models (D55). In all of `server/src/modules/`, also for a module's own collections: no `populate`, `$lookup`, `$unionWith`, `$graphLookup`, `$merge`, `$out`, model looked up by name, or direct database driver call. Defining your own model in `models/` and other aggregation on your own collection are allowed (D66). Only `app.js`, the containers and tests may import past a module's `index.js` (D67).
 - `crudRoutes` and `statusChange` never contain stock, reservation, cost, matching, budget or payment logic.
 - Repeating a request never creates a second approval, audit entry or effect. Use the `Idempotency-Key` wherever `05_API_CONTRACT.md` says "Key".
 - Fake services are for development and tests only, never in `server/src`.

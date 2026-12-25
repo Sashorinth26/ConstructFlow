@@ -31,7 +31,7 @@ Use the business words from the design. Do not call the same thing "supplier" an
 - Modules import other modules only through `index.js`. The only exceptions are `app.js`, the two containers and tests (D67, `10_REPOSITORY_STRUCTURE.md`, section 7).
 - Services receive other services in the constructor. They never create them.
 - Above every record service method, a comment gives inputs, result and errors, the same as `05_API_CONTRACT.md`, section 5. There is no separate contract file (D55 S3).
-- Use only your own module's models. Inside `server/src/modules/`, never use `populate`, `$lookup`, a model looked up by name, or a direct database driver call, also not for your own collections. Defining your own model in `models/` is allowed (D55 S5, D66).
+- Use only your own module's models. Inside `server/src/modules/`, never use `populate`, `$lookup`, `$unionWith`, `$graphLookup`, `$merge`, `$out`, a model looked up by name, or a direct database driver call, also not for your own collections. Defining your own model in `models/` and other aggregation on your own collection are allowed (D55 S5, D66).
 - `crudRoutes` and `statusChange` do only general work. Stock, reservation, cost, matching, budget and payment logic stays in your own action service and `domain/` (D55 S7).
 
 ## 4. Money, quantity, time
