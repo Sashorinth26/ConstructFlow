@@ -1,0 +1,1010 @@
+# M4 Finance guide
+
+**Owner:** Member 4 (name not assigned yet)
+**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
+
+## How to read this guide
+
+| State | Meaning |
+|---|---|
+| Planned | Approved or proposed design. The code may not exist |
+| Implemented | The code is in `main`. File paths and method names here are checked against it |
+| Tested | Automatic tests pass. The test files are named here |
+
+File paths marked "planned" come from the design. They become facts only when "Implemented" says Yes.
+
+**Contents:** 1 Your component, 2 One button click, 3 Difficult logic, 4 Features, 5 Working with other components, 6 Demonstration, 7 Exercises, 8 Viva questions, 9 Who did what
+
+## 1. Your component in simple words
+
+Your component controls money. It answers **how much a project costs, whether a bill is correct, and how much is still unpaid**.
+
+**Story:** The supplier sends a bill for 121 bags, but only 120 were accepted. Your component blocks it. After correction it is approved, and LKR 100,000 of 230,400 is paid.
+
+```mermaid
+flowchart LR
+  A[Budget] --> B[Budget check] --> C[Order or request]
+  D[Stock events] --> E[Costing] --> F[Project cost]
+  G[Invoice] --> H[Three-way match] --> I[Approval] --> J[Payment]
+  I --> K[Delivery charge expense] --> F
+```
+
+| Part | Names |
+|---|---|
+| Your folders | `server/src/modules/finance/`, `client/src/modules/finance/`, `shared/src/finance/` |
+| Your collections | `budgets`, `budgetRevisions`, `invoices`, `invoiceDisputes`, `payments`, `materialExpenses`, `materialCostBalances`, `costEntries` |
+| Your action services | `BudgetActions`, `InvoiceActions`, `InvoiceDisputeActions`, `PaymentActions`, `MaterialExpenseActions`, `BudgetRevisionActions` |
+| Your record services | `CostingService`, `BudgetRecords`, `ExpenseRecords`, `FinanceApprovals` |
+| Your calculations | `threeWayMatch.js`, `averageCost.js`, `commitments.js`, `aging.js` |
+| Your difficult queries | `CostEntryRepository`, `InvoiceRepository` |
+| Your shared work for the team | The transaction helper, repeated-request protection, money helper, server start, connection of services and test database |
+
+## 2. What happens when you click a button
+
+Example: the user presses **"Approve invoice"**. *(Planned journey. Real code and line numbers are added after implementation.)*
+
+| Step | Where | What happens |
+|---|---|---|
+| 1 | React page | The button asks for confirmation, then calls `invoiceApi.js` |
+| 2 | `invoiceApi.js` | Sends `POST /api/v1/invoices/:id/approve` with the security token and a key that stops repeats |
+| 3 | Middleware | Checks: logged in? Token correct? Permission? Input valid? |
+| 4 | Controller | Reads the input and the user, then calls `InvoiceActions.approve` |
+| 5 | Action service | Checks assignment, status and "different person". Opens one transaction |
+| 6 | Inside the transaction | Compares order, accepted goods and bill again. Asks `OrderRecords.addBilled` of M1. Records the delivery charge. Changes the status to APPROVED |
+| 7 | Models | Mongoose saves the changes in MongoDB |
+| 8 | Audit log | "Who did what" is saved in the same transaction |
+| 9 | Commit | Everything becomes permanent together. On any error, nothing is saved |
+| 10 | Back to React | The answer arrives. The list refreshes and the debt is now visible |
+
+## 3. Difficult logic, step by step
+
+These parts are special to you. Study them first.
+
+### 3.1 Weighted average cost
+
+The same cement was bought at two prices. What is one bag worth?
+
+| Event | Quantity | Value (LKR) | Average |
+|---|---|---|---|
+| Opening stock 80 x 1,900 | 80 | 152,000 | 1,900 |
+| Receipt 120 x 1,920 | 200 | 382,400 | **1,912** |
+| 200 received by the site | 0 left | 0 | |
+
+At the site: 185 used = 353,720. 5 wasted = 9,560. 10 returned = 19,120.
+**Net project cost = 382,400 - 19,120 = 363,280.** Check: 353,720 + 9,560 = 363,280.
+
+### 3.2 Three-way matching
+
+Three documents must agree: the order, the accepted goods and the bill.
+
+| Check | Order | Accepted | Bill 1 | Bill 2 |
+|---|---|---|---|---|
+| Quantity | 120 | 120 | 121: **blocked** | 120: correct |
+| Unit price | 1,920 | | 1,920 | 1,920 |
+| Result | | | `MATCH_FAILED` | 230,400 approved |
+
+The check runs again inside the approval transaction, because another bill may have been approved in between.
+
+### 3.3 Money figures that must not be mixed
+
+| Figure | Changes when | Example |
+|---|---|---|
+| Project material cost | The site receives or returns material | 363,280 |
+| Invoice total | A supplier bill is approved | 230,400 |
+| Unpaid balance | An invoice is approved or paid | 130,400 |
+| Payment | Money was paid | 100,000 |
+
+Cost and invoice differ because 80 bags came from old stock and 10 were returned. **A payment never adds project cost.**
+
+### 3.4 Payables aging
+
+Days overdue = today - due date. Groups: not due, 1-30, 31-60, 61 or more.
+
+Due 25 January, today 10 February: 16 days, so the balance is in the 1-30 group.
+
+## 4. Features
+
+Every feature has the same headings, so you can find answers quickly. API answers follow the common shape in `design/05_API_CONTRACT.md`.
+
+### M4.1 Budgets and overrides
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Managers discover overspending after the money is gone.
+- **Why we need it:** The budget must be checked before buying.
+- **How to use it:** Choose the project. Enter an amount for each category. Submit. The finance manager approves.
+
+**Rules and calculations.** available = budget - net material cost - expenses - commitments. Over budget is blocked until the finance manager approves an override with a reason (D17). Without an approved budget, nothing can be approved or ordered for the project (D64). Refill orders use no project budget.
+
+> **Example:** Budget 1,000,000. Net cost 363,280. No commitments or expenses: available = 636,720.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Budgets | `/budgets` | List + side form |
+| Budget details, revisions and overrides | `/budgets/:id` | Details + approval |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/budgets` | - | - |
+| Details | `GET /api/v1/budgets/:id` | - | - |
+| Create draft | `POST /api/v1/budgets` | projectId, categories[category, amount] | - |
+| Edit draft | `PATCH /api/v1/budgets/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/budgets/:id` | version | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/budgets/:id/submit` | - | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/budgets/:id/approve` | - | - |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/budgets/:id/reject` | reason | - |
+| Cancel (DRAFT to CANCELLED) | `POST /api/v1/budgets/:id/cancel` | reason | - |
+| Budget position (budget, cost, commitments, available) | `GET /api/v1/projects/:id/budget-position` | - | - |
+| See budget overrides | `GET /api/v1/budget-overrides` | - | - |
+| Create budget overrides (the server calculates the shortfall) | `POST /api/v1/budget-overrides` | sourceType, sourceId, reason | - |
+| Approve (REQUESTED to APPROVED) | `POST /api/v1/budget-overrides/:id/approve` | - | - |
+| Reject (REQUESTED to REJECTED) | `POST /api/v1/budget-overrides/:id/reject` | reason | - |
+
+**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+
+**Example request:** `POST /api/v1/budgets`
+
+```json
+{ "projectId": "...", "categories": [{ "category": "CEMENT", "amount": "600000.00" }, { "category": "STEEL", "amount": "400000.00" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/finance/pages/` | The screens above |
+| Calls to the server | `client/src/modules/finance/api/budgetApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/finance/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/finance/routes/budget.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/finance/controllers/budget.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/finance/actions/BudgetActions.js` | Class `BudgetActions`. Runs each action in one transaction |
+| Model | `server/src/modules/finance/models/budget.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`budgets`: money approved for a project. Must be unique or fast to find: project (active).
+
+| Field | Type |
+|---|---|
+| `projectId` | link to projects |
+| `categories` | list of category and amount |
+| `totalCents` | money, calculated |
+| `checkNumber` | number, changes at every budget check |
+| `overrides` | list of source, shortfall, reason, status, by |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `finance.budget.read` | Procurement manager, Project manager, Finance officer, Finance manager, Owner / auditor |
+| `finance.budget.prepare` | Finance officer |
+| `finance.budget.approve` | Finance manager. Not the person who did the previous step |
+| `finance.override.request` | Procurement manager, Project manager |
+| `finance.override.decide` | Finance manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `BUDGET_EXCEEDED` | Not enough budget |
+| `SAME_PERSON` | You cannot approve your own work |
+
+**OOP.** **Abstraction:** M1 and M3 ask "is there enough budget?" with one method.
+
+**Other modules**
+
+- It calls: `RequestRecords.getCommitted`, `OrderRecords.getUnbilledDelivery`.
+- It is called by: M1 and M3 use `BudgetRecords.checkAndHold`.
+
+**Transaction.** Approval and audit together. The budget check runs inside the caller's transaction. If one part fails, everything is cancelled.
+
+**Test it alone.** Two checks at the same moment for the last money: one must fail.
+
+**Show it in the viva.** Show the budget position before and after an order.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M4.2 Invoices
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Suppliers sometimes bill for goods that never arrived.
+- **Why we need it:** The company should pay only for what was ordered and accepted.
+- **How to use it:** Enter the supplier bill. Press "Submit" to run matching. The finance manager approves.
+
+**Rules and calculations.** remaining = accepted - already billed. Supplier, order line, price and quantity must all match. Checked again at approval. Invoice numbers are compared without spaces or symbols (F012).
+
+> **Example:** Order 300, accepted 290, billed 300 at 1,920: 10 disputed = LKR 19,200. Correct bill: 290 x 1,920 = 556,800.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Invoices | `/invoices` | List |
+| Invoice form | `/invoices/new` | Multi-line form |
+| Invoice details and matching | `/invoices/:id` | Matching + approval |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/invoices` | - | - |
+| Details | `GET /api/v1/invoices/:id` | - | - |
+| Create draft | `POST /api/v1/invoices` | supplierId, supplierInvoiceNumber, purchaseOrderId, dates, deliveryCharge, lines[orderLineId, quantity, unitPrice] | - |
+| Edit. A matched or mismatched invoice becomes DRAFT and its match result is cleared | `PATCH /api/v1/invoices/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/invoices/:id` | version | - |
+| Submit (DRAFT, MISMATCH to MATCHED or MISMATCH) | `POST /api/v1/invoices/:id/submit` | - | Yes |
+| Cancel (DRAFT, MATCHED, MISMATCH to CANCELLED) | `POST /api/v1/invoices/:id/cancel` | reason | - |
+| Approve (MATCHED to APPROVED) | `POST /api/v1/invoices/:id/approve` | - | Yes |
+| Void (APPROVED to VOID) | `POST /api/v1/invoices/:id/void` | reason | Yes |
+
+**Example request:** `POST /api/v1/invoices`
+
+```json
+{ "supplierId": "...", "supplierInvoiceNumber": "LBS-2026-088", "purchaseOrderId": "...", "invoiceDate": "2026-12-26",
+  "dueDate": "2027-01-25", "deliveryCharge": "0.00", "lines": [{ "orderLineId": "...", "quantity": "120", "unitPrice": "1920.00" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/finance/pages/` | The screens above |
+| Calls to the server | `client/src/modules/finance/api/invoiceApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/finance/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/finance/routes/invoice.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/finance/controllers/invoice.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/finance/actions/InvoiceActions.js` | Class `InvoiceActions`. Runs each action in one transaction |
+| Model | `server/src/modules/finance/models/invoice.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`invoices`: supplier bills. Must be unique or fast to find: supplier + clean number (active); due date + status.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `supplierId` | link to suppliers |
+| `purchaseOrderId` | link to purchaseOrders |
+| `projectId` | link to (optional) projects |
+| `supplierInvoiceNumber` | text |
+| `cleanInvoiceNumber` | text, calculated |
+| `invoiceDate`, `dueDate` | date |
+| `deliveryChargeCents` | money |
+| `totalCents` | money, calculated |
+| `paidCents` | money, calculated |
+| `matchResult` | result of each check |
+| `status` | status |
+| `lines` | 1 to 20 material lines: orderLineId; materialId (link to materials) and a copy of its code, name and unit; quantity; unitPriceCents; amountCents, calculated; matchResult |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `finance.invoice.read` | Procurement manager, Finance officer, Finance manager, Owner / auditor |
+| `finance.invoice.record` | Finance officer |
+| `finance.invoice.approve` | Finance manager. Not the person who did the previous step |
+| `finance.invoice.void` | Finance manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `MATCH_FAILED` | Order, goods and bill do not agree |
+| `EXCEEDS_ACCEPTED` | More than the accepted goods |
+| `DUPLICATE_NUMBER` | This number or record already exists |
+| `DISPUTE_OPEN` | The invoice has an open dispute |
+
+**OOP.** **Single responsibility:** `threeWayMatch.js` only compares and never saves.
+
+**Other modules**
+
+- It calls: `OrderRecords.getLine`, `OrderRecords.addBilled`, `OrderRecords.addBilledDelivery`.
+- It is called by: None.
+
+**Transaction.** Invoice, order totals, delivery expense and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Unit test `threeWayMatch.js` with 121 and 120 billed, 120 accepted.
+
+**Show it in the viva.** Try 121 bags: blocked. Correct to 120: approved.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M4.3 Invoice disputes
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Bill problems are discussed by phone and forgotten.
+- **Why we need it:** A disputed bill must not be paid by accident.
+- **How to use it:** Open the invoice. Press "Open dispute". Describe the problem. The finance manager resolves it.
+
+**Rules and calculations.** An open dispute blocks approval. Resolving needs a result and a note.
+
+> **Example:** Billed 300, accepted 290: dispute for 10 bags, LKR 19,200.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Invoice details and matching | `/invoices/:id` | Matching + approval |
+| Invoice disputes | `/invoice-disputes` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| See invoice disputes | `GET /api/v1/invoice-disputes` | - | - |
+| Details | `GET /api/v1/invoice-disputes/:id` | - | - |
+| Create invoice disputes (opens the dispute) | `POST /api/v1/invoice-disputes` | invoiceId, reasonCode, description | - |
+| Edit invoice disputes (while open) | `PATCH /api/v1/invoice-disputes/:id` | description, version | - |
+| Resolve (OPEN to RESOLVED) | `POST /api/v1/invoice-disputes/:id/resolve` | result, note | - |
+| Cancel (OPEN to CANCELLED) | `POST /api/v1/invoice-disputes/:id/cancel` | reason | - |
+
+**Example request:** `POST /api/v1/invoice-disputes`
+
+```json
+{ "invoiceId": "...", "reasonCode": "QUANTITY", "description": "10 bags were not delivered" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/finance/pages/` | The screens above |
+| Calls to the server | `client/src/modules/finance/api/invoiceDisputeApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/finance/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/finance/routes/invoiceDispute.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/finance/controllers/invoiceDispute.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/finance/actions/InvoiceDisputeActions.js` | Class `InvoiceDisputeActions`. Runs each action in one transaction |
+| Model | `server/src/modules/finance/models/invoiceDispute.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`invoiceDisputes`: problems with a bill. Must be unique or fast to find: number; invoice + status.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `invoiceId` | link to invoices |
+| `reasonCode` | fixed list |
+| `description` | text |
+| `resolution` | result, note, by, time |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `finance.invoice.read` | Procurement manager, Finance officer, Finance manager, Owner / auditor |
+| `finance.dispute.manage` | Finance officer |
+| `finance.dispute.resolve` | Finance manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `DISPUTE_OPEN` | The invoice has an open dispute |
+| `SAME_PERSON` | You cannot approve your own work |
+
+**OOP.** **Encapsulation:** only the dispute action can resolve a dispute.
+
+**Other modules**
+
+- It calls: None outside M4.
+- It is called by: None.
+
+**Transaction.** Dispute and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Open a dispute, then try to approve the invoice: refused.
+
+**Show it in the viva.** Open, resolve, then approve.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M4.4 Payments
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Bills are paid twice or too much.
+- **Why we need it:** Every payment must reduce the correct debt once.
+- **How to use it:** Open an approved invoice. Enter amount, date, method and reference. The finance manager posts.
+
+**Rules and calculations.** Amount cannot pass the unpaid balance. Reference is unique for each method. No future dates. The system records payments. It does not move money.
+
+> **Example:** Invoice 230,400. Pay 100,000: unpaid = 130,400. A second payment of 130,401 is refused.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Payments | `/payments` | List + side form |
+| Payables aging | `/payables` | Report |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/payments` | - | - |
+| Details | `GET /api/v1/payments/:id` | - | - |
+| Create draft | `POST /api/v1/payments` | invoiceId, amount, paidDate, method, reference | - |
+| Edit draft | `PATCH /api/v1/payments/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/payments/:id` | version | - |
+| Post (DRAFT to POSTED) | `POST /api/v1/payments/:id/post` | - | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/payments/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/payments`
+
+```json
+{ "invoiceId": "...", "amount": "100000.00", "paidDate": "2026-12-28", "method": "BANK_TRANSFER", "reference": "TEST-0001" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/finance/pages/` | The screens above |
+| Calls to the server | `client/src/modules/finance/api/paymentApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/finance/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/finance/routes/payment.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/finance/controllers/payment.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/finance/actions/PaymentActions.js` | Class `PaymentActions`. Runs each action in one transaction |
+| Model | `server/src/modules/finance/models/payment.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`payments`: payments recorded. Must be unique or fast to find: method + clean reference (active); invoice.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `invoiceId` | link to invoices |
+| `amountCents` | money |
+| `paidDate` | date |
+| `method` | fixed list |
+| `reference` | text |
+| `cleanReference` | text, calculated |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `finance.payment.read` | Finance officer, Finance manager, Owner / auditor |
+| `finance.payment.prepare` | Finance officer |
+| `finance.payment.post` | Finance manager. Not the person who did the previous step |
+| `finance.payment.reverse` | Finance manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `EXCEEDS_BALANCE` | More than the unpaid amount |
+| `DUPLICATE_NUMBER` | This number or record already exists |
+| `SAME_PERSON` | You cannot approve your own work |
+
+**OOP.** **Encapsulation:** the paid amount cannot be edited. It changes only through a posted payment.
+
+**Other modules**
+
+- It calls: None outside M4.
+- It is called by: None.
+
+**Transaction.** Payment, invoice balance and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Post two payments of 80,000 together on 130,400: one must fail.
+
+**Show it in the viva.** Pay 100,000 and show 130,400 unpaid.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M4.5 Material expenses
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Transport and unloading costs are not included in project cost.
+- **Why we need it:** The real cost is more than the material price.
+- **How to use it:** Choose project and type. Enter amount and date. Submit. The finance manager approves.
+
+**Rules and calculations.** A supplier's delivery charge comes only from the approved invoice, never typed here (D42). It belongs to the project of the order, also when the site request was closed and the goods became company stock (D63). Expenses are not part of the average material price.
+
+> **Example:** Net material cost 363,280 + hired lorry 12,000 = project total 375,280.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Material expenses | `/material-expenses` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/material-expenses` | - | - |
+| Details | `GET /api/v1/material-expenses/:id` | - | - |
+| Create draft | `POST /api/v1/material-expenses` | projectId, type, amount, expenseDate, description | - |
+| Edit draft | `PATCH /api/v1/material-expenses/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/material-expenses/:id` | version | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/material-expenses/:id/submit` | - | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/material-expenses/:id/approve` | - | Yes |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/material-expenses/:id/reject` | reason | - |
+| Reverse (APPROVED to REVERSED) | `POST /api/v1/material-expenses/:id/reverse` | reason | Yes |
+| Cancel (DRAFT to CANCELLED) | `POST /api/v1/material-expenses/:id/cancel` | reason | - |
+
+**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+
+**Example request:** `POST /api/v1/material-expenses`
+
+```json
+{ "projectId": "...", "type": "TRANSPORT", "amount": "12000.00", "expenseDate": "2026-12-26", "description": "Hired lorry to Site A" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/finance/pages/` | The screens above |
+| Calls to the server | `client/src/modules/finance/api/materialExpenseApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/finance/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/finance/routes/materialExpense.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/finance/controllers/materialExpense.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/finance/actions/MaterialExpenseActions.js` | Class `MaterialExpenseActions`. Runs each action in one transaction |
+| Model | `server/src/modules/finance/models/materialExpense.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`materialExpenses`: delivery and other costs. Must be unique or fast to find: invoice, for delivery charges (active); project.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `type` | DELIVERY_CHARGE or other |
+| `projectId` | link to (optional) projects |
+| `invoiceId` | link to (optional) invoices |
+| `amountCents` | money |
+| `expenseDate` | date |
+| `description` | text |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `finance.expense.read` | Project manager, Finance officer, Finance manager, Owner / auditor |
+| `finance.expense.record` | Finance officer |
+| `finance.expense.approve` | Finance manager. Not the person who did the previous step |
+| `finance.expense.reverse` | Finance manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `SAME_PERSON` | You cannot approve your own work |
+| `INVALID_INPUT` | A field is missing or wrong |
+
+**OOP.** **Reuse:** the same expense records serve typed expenses and delivery charges.
+
+**Other modules**
+
+- It calls: `ProjectRecords.requireActiveProject`.
+- It is called by: None.
+
+**Transaction.** Expense and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Try to enter a purchase order delivery charge by hand: refused.
+
+**Show it in the viva.** Add an expense and show the project total.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M4.6 Budget revisions
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Projects change, but the old budget is simply overwritten.
+- **Why we need it:** Every change needs a reason, an approver and history.
+- **How to use it:** Open the budget. Press "Request revision". Enter new amounts and a reason. The finance manager approves.
+
+**Rules and calculations.** Only one waiting revision for each budget. The old budget stays valid until approval. The new total can never be below cost + expenses + commitments (D64).
+
+> **Example:** 1,000,000 revised to 1,200,000. With 363,280 used, available rises from 636,720 to 836,720.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Budget details, revisions and overrides | `/budgets/:id` | Details + approval |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/budget-revisions` | - | - |
+| Details | `GET /api/v1/budget-revisions/:id` | - | - |
+| Create draft | `POST /api/v1/budget-revisions` | budgetId, categories, reason | - |
+| Edit draft | `PATCH /api/v1/budget-revisions/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/budget-revisions/:id` | version | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/budget-revisions/:id/submit` | - | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/budget-revisions/:id/approve` | - | Yes |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/budget-revisions/:id/reject` | reason | - |
+| Cancel (DRAFT to CANCELLED) | `POST /api/v1/budget-revisions/:id/cancel` | reason | - |
+
+**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+
+**Example request:** `POST /api/v1/budget-revisions`
+
+```json
+{ "budgetId": "...", "categories": [{ "category": "CEMENT", "amount": "800000.00" }, { "category": "STEEL", "amount": "400000.00" }], "reason": "Extra floor approved" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/finance/pages/` | The screens above |
+| Calls to the server | `client/src/modules/finance/api/budgetRevisionApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/finance/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/finance/routes/budgetRevision.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/finance/controllers/budgetRevision.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/finance/actions/BudgetRevisionActions.js` | Class `BudgetRevisionActions`. Runs each action in one transaction |
+| Model | `server/src/modules/finance/models/budgetRevision.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`budgetRevisions`: changes to a budget. Must be unique or fast to find: number; one waiting per budget.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `budgetId` | link to budgets |
+| `categories` | list of category and amount |
+| `totalCents` | money, calculated |
+| `reason` | text |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `finance.budget.read` | Procurement manager, Project manager, Finance officer, Finance manager, Owner / auditor |
+| `finance.budget.prepare` | Finance officer |
+| `finance.budget.approve` | Finance manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `SAME_PERSON` | You cannot approve your own work |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Encapsulation:** a budget changes only through an approved revision.
+
+**Other modules**
+
+- It calls: None outside M4.
+- It is called by: None.
+
+**Transaction.** Revision, budget and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Request two revisions: the second is refused.
+
+**Show it in the viva.** Show available money before and after approval.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+## 5. Working with other components
+
+Full details of each connection are in `MASTER_SYSTEM_GUIDE.md`, section 9.
+
+### You start it and call others
+
+| ID | Action | You call | If it fails |
+|---|---|---|---|
+| I11 | Approve an invoice | `OrderRecords.getLine` (M1), `OrderRecords.addBilled` (M1), `OrderRecords.addBilledDelivery` (M1) | Invoice stays MATCHED. No debt is created |
+| I12 | Void an invoice | `OrderRecords.removeBilled` (M1), `OrderRecords.removeBilledDelivery` (M1) | Invoice stays APPROVED |
+| I13 | Show the budget position | `RequestRecords.getCommitted` (M3), `OrderRecords.getUnbilledDelivery` (M1) | An error is shown, no partial figure |
+| I15 | Check a material before using it | `MaterialRecords.requireActive` (M2), `MaterialRecords.get` (M2) | The form shows which line is wrong |
+| I21 | Check a warehouse or project before using it | `StockRecords.requireActiveWarehouse` (M2), `ProjectRecords.requireActiveProject` (M3) | The form shows which field is wrong |
+| I23 | Run the reconciliation check | `OrderRecords.getCheckFigures` (M1), `RequisitionRecords.getCheckFigures` (M1), `StockRecords.getCheckFigures` (M2), `TransitRecords.getCheckFigures` (M2), `RequestRecords.getCheckFigures` (M3), `SiteStockRecords.getCheckFigures` (M3) | An error is shown, no partial result |
+
+### Others start it and call you
+
+| ID | Action | Started by | Your method that runs |
+|---|---|---|---|
+| I1 | Approve a site request | M3 | `CostingService.getExpectedPrice`, `BudgetRecords.checkAndHold` |
+| I3 | Issue a purchase order | M1 | `BudgetRecords.checkAndHold` |
+| I4 | Post a goods receipt | M2 | `CostingService.record` |
+| I5 | Reverse a goods receipt | M2 | `CostingService.reverse` |
+| I6 | Dispatch material to a site | M2 | `CostingService.record` |
+| I7 | Confirm a delivery at the site | M3 | `CostingService.record` |
+| I8 | Decide about missing material | M2 | `CostingService.record` |
+| I9 | Record use or waste | M3 | `CostingService.record` |
+| I10 | Return material to the warehouse | M3, then M2 | `CostingService.record` |
+| I16 | Transfer, count or post opening stock | M2 | `CostingService.record` |
+| I20 | Reverse a dispatch, delivery, transfer, use, return or decision | M2 and M3 | `CostingService.reverse` |
+| I24 | List what waits for my approval | M1 | `FinanceApprovals.getWaitingApprovals` |
+
+When another component calls you, **your** record service checks **your** rules and changes **your** data, using their open transaction. If you refuse, their whole action is cancelled.
+
+## 6. Demonstration, about 5 minutes
+
+*Possible only after implementation. Practise with the demo data.*
+
+1. Say in one sentence what your component does.
+2. Try 121 bags: blocked. Correct to 120: approved.
+3. Pay 100,000 and show 130,400 unpaid.
+4. Show the budget position before and after an order.
+5. Show one blocked action and explain which rule stopped it.
+6. Open the code of "Approve invoice" and follow it from button to database.
+
+## 7. Exercises
+
+Try first, then open the answer.
+
+### Calculations
+
+<details><summary>100 bags at 1,000 and 100 at 1,200. Average?</summary>
+
+220,000 / 200 = 1,100
+
+</details>
+
+<details><summary>Then 50 bags go to a site. Value that moves?</summary>
+
+50 x 1,100 = 55,000
+
+</details>
+
+<details><summary>Accepted 290, billed 200 before. Largest new bill?</summary>
+
+90
+
+</details>
+
+<details><summary>Invoice 556,800, paid 300,000. Unpaid?</summary>
+
+256,800
+
+</details>
+
+<details><summary>Budget 500,000, cost 320,000, expenses 10,000, commitments 90,000. Available?</summary>
+
+80,000
+
+</details>
+
+<details><summary>Due 1 March, today 5 April. Which group?</summary>
+
+35 days: 31-60
+
+</details>
+
+### API and database
+
+<details><summary>Which collection does invoices use, and which other collections does it point to?</summary>
+
+`invoices`. It points to: `suppliers`, `purchaseOrders`, `projects`, `materials`.
+
+</details>
+
+<details><summary>What does `POST /api/v1/invoices/:id/approve` do, and which permission does it need?</summary>
+
+It runs `InvoiceActions.approve`. Permission: `finance.invoice.approve`.
+
+</details>
+
+<details><summary>Which HTTP code do you get for wrong input, missing permission, a record that is not yours, and a broken business rule?</summary>
+
+422, 403, 404 and 409.
+
+</details>
+
+<details><summary>Why does editing send a `version`?</summary>
+
+If somebody else saved first, the version is old and the server answers 409, so their change is not lost.
+
+</details>
+
+### Debugging
+
+For each problem say: what could cause it, and where would you look?
+
+<details><summary>Project cost doubles after approving an invoice.</summary>
+
+The invoice may add only its delivery charge. Material cost comes from the site receipt.
+
+Look in: `InvoiceActions.js`, `CostingService.js`. *(planned file names)*
+
+</details>
+
+<details><summary>The average is slightly wrong after many movements.</summary>
+
+Value must be moved from the running total, not calculated from a rounded unit price.
+
+Look in: `averageCost.js`. *(planned file names)*
+
+</details>
+
+<details><summary>The same invoice is saved as "LBS-088" and "LBS 088".</summary>
+
+The clean number and its unique index must be used.
+
+Look in: `invoice.model.js`. *(planned file names)*
+
+</details>
+
+<details><summary>Stock changed although costing failed.</summary>
+
+The same `session` was not passed to every call.
+
+Look in: The calling action service, `TransactionRunner`. *(planned file names)*
+
+</details>
+
+### Find it in the code
+
+*Available after implementation. The owner adds the correct file and line, then the others try it.*
+
+1. Where does `InvoiceActions.approve` open its transaction?
+2. Where is "not the same person" checked?
+3. Which line sends the success record to the audit log?
+4. Where are services given to `InvoiceDisputeActions` through the constructor?
+5. Which test proves that a rollback leaves nothing behind?
+6. Change one limit in `threeWayMatch.js`. Which test fails, and why? Then undo it.
+
+## 8. Viva questions
+
+### Your component
+
+<details><summary>What is three-way matching?</summary>
+
+Comparing the order, the accepted goods and the bill. All must agree before approval.
+
+</details>
+
+<details><summary>Why is a payment not a project cost?</summary>
+
+The cost was recorded when the site received the material. A payment only reduces the debt.
+
+</details>
+
+<details><summary>Why use a weighted average?</summary>
+
+Bags bought at different prices are mixed in the store. The average gives one fair price and is simple to explain.
+
+</details>
+
+<details><summary>Why store money as whole cents?</summary>
+
+Computers store some decimals inexactly. Whole numbers are exact.
+
+</details>
+
+<details><summary>What if two people pay the same invoice together?</summary>
+
+The balance is checked inside the transaction. Only payments that fit are saved.
+
+</details>
+
+<details><summary>Who pays for lost material?</summary>
+
+The company, as a separate loss. The project pays only for what it received.
+
+</details>
+
+<details><summary>What happens when the budget is exceeded?</summary>
+
+The action is blocked until a finance manager approves an override with a reason.
+
+</details>
+
+<details><summary>Does the system send money?</summary>
+
+No. It records payments that were made outside the system.
+
+</details>
+
+### Security, OOP and errors
+
+<details><summary>What is OOP, and where do you use it?</summary>
+
+Organising code into classes that keep data and rules together. We use encapsulation (record services), dependency injection (constructors), inheritance (error classes) and polymorphism (PDF and CSV exporters).
+
+</details>
+
+<details><summary>What is the difference between authentication and authorization?</summary>
+
+Authentication asks who you are (login). Authorization asks what you may do (permission and scope).
+
+</details>
+
+<details><summary>What is a transaction?</summary>
+
+A group of changes that all succeed or all fail.
+
+</details>
+
+<details><summary>How are errors handled?</summary>
+
+Services throw a typed error. One central handler turns it into a clear answer. Unexpected errors show only a request ID.
+
+</details>
+
+<details><summary>Why validate on the server when the form already checks?</summary>
+
+Anybody can send a request without our form. The browser check is only for convenience.
+
+</details>
+
+<details><summary>How are passwords stored?</summary>
+
+Only as an Argon2id hash. Nobody can read the original password.
+
+</details>
+
+<details><summary>Why does a record outside my scope return 404?</summary>
+
+A 403 would confirm that the record exists.
+
+</details>
+
+<details><summary>What is a fake service?</summary>
+
+A small stand-in used only in development and tests. The real service must pass the same tests.
+
+</details>
+
+## 9. Who did what
+
+Filled only from real work. Write the truth, also when a teammate or an AI tool helped. Check it with the Git history.
+
+| Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
+|---|---|---|---|---|---|
+| | *No code yet* | | | | |
+
+## 10. Changes to this guide
+
+| Date | Change |
+|---|---|
+| 2026-12-25 | First version, from the design. Everything is planned |

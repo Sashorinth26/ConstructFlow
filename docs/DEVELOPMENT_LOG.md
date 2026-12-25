@@ -1,0 +1,158 @@
+# Development log
+
+What was developed, newest first. Useful as evidence for the report and viva.
+
+## 2026-12-25: Planning package version 4 accepted
+
+- **Phase:** 0
+- **Done:** The user accepted package version 4 and D01 to D65. The first development prompt now also names the security plan, the documentation rules and honest contribution records. These small changes came after the ZIP. The project folder is current.
+- **Checked:** The ZIP was identical to the project folder before these changes. 26 CRUD groups in the requirements and guides, 65 accepted decisions.
+- **Not done:** No application code and no application tests. Coding is not allowed yet.
+
+## 2026-12-25: D60 to D65 approved, planning package version 4
+
+- **Phase:** 0
+- **Done:** The user approved D60 to D65 with clarifications. Applied to statuses, permissions, schema, API contract, costing, tests, plan, guides, security plan and `CLAUDE.md`. Four details added (F035). Tests T-G16 to T-G25 planned. First development prompt written. Package version 4 made.
+- **Checked:** Documents compared by script. All diagrams draw. No rule was tested in code.
+- **Not done:** No application code and no application tests. Coding is not allowed yet.
+
+## 2026-12-25: R1 to R8 and D59 approved, last concerns raised
+
+- **Phase:** 0
+- **Done:** The user approved R1 to R8 and D59. D59 applied. Design files marked as approved. M1 to M4 stay as ownership codes until names are assigned. Searched for remaining gaps and raised six, D60 to D65, with recommendations.
+- **Not done:** D60 to D65 are open and not applied. Package version 4 and the first development prompt follow after the decisions. No application code and no application tests.
+
+## 2026-12-25: Completeness check of R1 to R8, D59 proposed
+
+- **Phase:** 0
+- **Done:** Checked groups, pages, permissions, addresses, connections and tests. Corrected F033. Proposed D59 for errors found after a site is closed. D59 is not applied to the design.
+- **Not done:** R1 to R8 and D59 wait for approval. No application code and no application tests.
+
+## 2026-12-25: D58 approved and applied
+
+- **Phase:** 0
+- **Done:** The user approved R0 and D58. Applied to statuses, schema, API contract, line rules, tests, repository structure, architecture, guides, diagrams and `CLAUDE.md`. Outstanding order quantity and active allocation are now two defined numbers. Closing a site request ends its allocation once. Connections I20 to I24 and tests T-G01 to T-G12 added. Package version 3.
+- **Corrected:** My first example for F026 let a closed request keep its allocation until the goods arrived. It now ends at closing, with the new method `RequisitionRecords.endClaims`.
+- **Checked:** Planning model with 6,000 random histories, no wrong number. Documents compared by script. All diagrams draw.
+- **Not done:** No application code and no application tests. R1 to R8 wait for approval.
+
+## 2026-12-25: Final technical design review
+
+- **Phase:** 0
+- **Done:** Wrote `FINAL_DESIGN_REVIEW.md` in eight sections. Compared service methods, connections, screens, reports and permissions. Found F026 to F031. Correction proposed as D58, not applied. The user confirmed the university rules for AI tools.
+- **Checked:** By script: method names, addresses, permissions, one owner for each module file, 40 models, 69 screens. All diagrams draw.
+- **Not done:** No design file was changed for D58. No application code and no application tests.
+
+## 2026-12-25: D57 details approved, package version 2
+
+- **Phase:** 0
+- **Done:** The user approved both D57 details, on the condition that only accepted and correctly allocated goods lower the outstanding purchasing quantity, atomically and once. Rule, API contract, guide, test T-S13 and `CLAUDE.md` updated. Package version 2 made.
+- **Checked:** Documents compared by script. ZIP extracted and compared with the project.
+- **Not done:** No application code and no application tests. The user is reviewing the package. The final proposals are not approved yet.
+
+## 2026-12-25: Allocation state and handover package
+
+- **Phase:** 0
+- **Done:** The user confirmed the final D55 decisions and stated the allocation rule, now D57. Applied to lines, statuses, schema, API, guides, tests and `CLAUDE.md`. Found and corrected F025. Drew the architecture diagrams and the ERD again. Wrote `HANDOVER_PACKAGE.md` and made the ZIP copy, version 1.
+- **Checked:** Planning model with 3,000 random histories: no wrong shortage with the allocation state, 2,456 failed histories without it. This is a model, not the application. Documents compared by script.
+- **Not done:** No application code and no application tests. Unresolved items: `HANDOVER_PACKAGE.md`, section 4.
+
+## 2026-12-25: D55 applied, final review and readiness summary
+
+- **Phase:** 0
+- **Done:** D55 accepted by the user with conditions, S2 rejected. Applied to statuses, schema, API, screens, structure, standards, plan, tests, guides and `CLAUDE.md`. Added design 15 (returned document), ten tests (T-S01 to T-S10) and connections I17 and I18. Wrote `DEVELOPMENT_READINESS.md`.
+- **Found and corrected in the design:** F021 to F024. The budget revision keeps its repeat key.
+- **Checked:** Documents compared by script. Guide diagrams drawn. Designs 13 and 15 viewed as pictures.
+- **Not done:** No application code and no application tests. Final proposals wait for the user's approval. Deadline and member names are unknown.
+
+## 2026-12-25: Screens, UI designs, development plan and handover
+
+- **Phase:** 0
+- **Done:** D56 accepted and applied. Reviewed D55: S2 withdrawn, conditions added to S1, S7 and S8. Wrote `06_SCREENS.md`, `ui_designs.html` (14 designs), `13_DEVELOPMENT_PLAN.md`, `CLAUDE_CODE_HANDOVER.md` and `CONSISTENCY_REVIEW.md`. Finalized `10_REPOSITORY_STRUCTURE.md` as a proposal. Added F018 to F020 and tests T-C09 and T-C10.
+- **Checked:** Documents compared by script. Designs viewed as pictures in desktop width, two of them in phone width. Task hours add up to the workload estimate.
+- **Not done:** No application code and no application tests. D55 and the detailed design wait for approval.
+
+## 2026-12-25: Implementation breakdown, learning guides and documentation rules
+
+- **Phase:** 0
+- **Done:** Accepted D51 to D54. Wrote `design/11` (breakdown, simplifications, workload), `design/12` (coding and documentation standards) and the first version of five guides. Added the guide rules to `CLAUDE.md`, repository design and build phases. Added D55 and D56.
+- **Checked:** Guide examples recalculated. Methods, error codes and collections compared with the design. Document checks only.
+- **Not done:** No application code and no application tests. Guides contain no code walkthroughs, because there is no code. Workload is an estimate.
+
+## 2026-12-25: Architecture approved, detailed design proposed
+
+- **Phase:** 0
+- **Done:** D43 to D50 accepted with six conditions. Wrote statuses, permissions, database schema, API contracts and repository structure. Added D51 to D54.
+- **Checked:** Statuses, permissions and endpoints were generated from one specification and compared: 26 CRUD groups, 40 collections, 251 endpoints, 93 permissions, none missing. Claude Code ownership features checked in its official documentation.
+- **Not tested:** No application exists. The schema and API have not been tried in code.
+- **Not done:** `design/06_SCREENS.md`, coding standards and member files. No application code.
+
+## 2026-12-25: Requirements closed, architecture proposed
+
+- **Phase:** 0
+- **Done:** D01 to D42 accepted. Added the user's five clarifications: loss authorization and replacements, one meaning for each money figure, returns, delivery charges, replenishment without double counting. Wrote `design/01_ARCHITECTURE.md` with options and D43 to D50.
+- **Checked:** Second planning model, 900 random histories with losses, replacements and returns: all correct.
+- **Not tested:** Anything on a real application or database. None exists yet.
+- **Not done:** Architecture not approved. Detailed data model, API contract, statuses, permissions and screens not written.
+
+## 2026-12-25: Enhanced scope approved and documents aligned
+
+- **Phase:** 0
+- **Done:** User approved all 26 CRUD groups with ten conditions. Wrote `design/00_REQUIREMENTS.md`, `07_TEST_PLAN.md`, `08_MATERIAL_COSTING.md` and `09_DOCUMENT_LINES.md` as drafts. Listed superseded decisions. Rewrote the build phases with six integration checkpoints, the first in week 2. Added D41, D42, F016 and F017.
+- **Checked:** Costing model with reversals, partial receipts, losses and partial billing: 1,200 random histories, always balanced. Found that rounding each partial delivery separately loses cents, so running totals are used.
+- **Not tested:** Real database, simultaneous users, reservations, budgets, multi-line documents and permissions. These are in the test plan.
+- **Not done:** 18 decisions open. Architecture not written. No application code.
+
+## 2026-12-25: Project limits reconsidered
+
+- **Phase:** 0
+- **Done:** Wrote `SCOPE_REVIEW.md` at the user's request. It recommends keeping all 26 CRUD groups, several materials, several sites, stock value, project cost and commitments. D02, D13, D19 and D30 reopened.
+- **Checked:** Costing and budget method tested with the main scenario and 300 random runs. All balanced. Reversals not tested.
+- **Not done:** Waiting for the user's approval. No application code.
+
+## 2026-12-25: 11 priority decisions accepted
+
+- **Phase:** 0
+- **Done:** Recorded D01, D02, D10, D13, D14, D19, D28, D29, D30, D32 and D33 as accepted, with the user's conditions written as rules. Sorted the other 27 into essential, minor and optional. Updated `CLAUDE.md`, build phases, security plan and status.
+- **Checked:** User confirmed Claude Code runs in `D:\ConstructFlow`.
+- **Changed after checking the conditions:** D10 now reverses a wrong goods receipt instead of only adjusting stock. D17 calculation defined. D20 split changed to protect M2's workload.
+- **Not done:** 27 decisions open. Design documents not written. No application code.
+
+## 2026-12-25: Priority decisions prepared for approval
+
+- **Phase:** 0
+- **Done:** Re-checked the 11 priority decisions against the team's priorities. Revised the recommendations for D02 (balanced workload) and D19 (one material per document in core). Documentation structure accepted in principle, not finally approved.
+- **Checked:** VS Code has `D:\ConstructFlow` open, the same folder as the design chat. No Claude Code terminal session had been started there yet.
+- **Not done:** No decision accepted yet. No application code.
+
+## 2026-12-25: Full review completed
+
+- **Phase:** 0
+- **Done:** Used the prototype in a real browser: all 25 pages, the full request-to-payment flow, blocked actions, search, CSV, reset and mobile width. Tested its rules for weak spots. Cross-checked all documents. Added D28 to D40 and F005 to F015. Wrote `PROPOSAL_DOCUMENTATION_PLAN.md`.
+- **Checked:** Flow ends correctly: warehouse 10 bags, site 0, LKR 130,400 unpaid. Supplied originals and reference copies unchanged.
+- **Not done:** Waiting for approval of the decisions and documentation plan. No application code.
+
+## 2026-12-25: Remaining files read, UI brief compared with pasted notes
+
+- **Phase:** 0
+- **Done:** Read the prototype screen code, the blueprint's 5 pictures and the UI zip (identical to the folder). Compared the UI brief with the three pasted texts. Added D25 to D27.
+- **Checked:** Same four modules, formulas and exclusions in both. Differences are in scope and details.
+- **Not done:** Prototype not opened in a real browser. Decisions still open.
+
+## 2026-12-25: Project documents set up
+
+- **Phase:** 0
+- **Done:** Read all supplied documents, nine mockups and the prototype. Created `CLAUDE.md`, status, decisions, security plan, build phases and fix lists. Converted the two Word files to text for Claude Code.
+- **Checked:** Prototype tests pass (46 checks). Supplier score example recalculated: 98.7 / 84.7 / 78.9.
+- **Not done:** Decisions not accepted yet. Design documents not written. No application code.
+
+## Entry format
+
+```
+## date: title
+- Phase:
+- Member:
+- Done:
+- Checked: tests run and their real result
+- Not done:
+```

@@ -1,0 +1,303 @@
+# Decisions
+
+- **OPEN**: recommendation written, waiting for the user or team. Do not build on it yet.
+- **ACCEPTED**: approved. Overrides the reference documents.
+
+When a decision is accepted, change its status and add the date.
+
+## Summary
+
+| Group | Decisions |
+|---|---|
+| **Accepted: requirements** (42) | D01 to D42 |
+| **Accepted: architecture** (8) | D43 to D50 |
+| **Accepted: schema and API** (4) | D51 to D54 |
+| **Accepted: simplification and workload** (2) | D55, D56 |
+| **Accepted: allocation state, corrections of the final review** (3) | D57 to D59 |
+| **Accepted: last rules before development** (6) | D60 to D65 |
+| **Open** | None. Questions for people outside the project are in section D |
+
+**The requirements stage is closed.**
+
+## Superseded decisions
+
+The user approved the enhanced scope on 2026-12-25 (`SCOPE_REVIEW.md`). **The old rules below are no longer valid.** Do not follow them if they appear in an older log entry, mockup or reference file.
+
+| ID | Old rule | New rule |
+|---|---|---|
+| D02 | 23 CRUD groups *(was accepted)* | All 26, in stages |
+| D13 | Refill stock never adds project cost *(was accepted)* | Adds project cost when a site receives it |
+| D19 | One material per document *(was accepted)* | 1 to 20 materials |
+| D30 | One project is one site *(was accepted)* | A project has one or more sites |
+| D10 | Correct a goods receipt with a stock adjustment | Linked reversal. Costing rule added |
+| D06 | One budget total | Total plus material categories |
+| D15 | Opening quantity | Opening quantity and unit cost |
+| D16 | No reservation | Simple reservation |
+| D17 | Budget uses invoices | Budget uses delivered cost and commitments |
+| D20 | Earlier shared work lists | New list in D20 |
+| D25 | Fixed 50/30/20 | Default 50/30/20, adjustable under control |
+| D26 | One final price | Line discount and separate delivery charge |
+| D27 | Uploads optional | Uploads in Stage C |
+| D34 | Rating typed by a manager | Rating comes from evaluations |
+| D38 | Warehouse stock costs the project nothing | Solved by costing |
+
+**Technical design replaced by D55.** These were proposals, never built:
+
+| Part | Old design | New design |
+|---|---|---|
+| S1 | REJECTED status and a "revise" action | Rejecting returns the record to DRAFT, with protected history |
+| S3 | A `contract.js` file in each module | Contract in `design/05`, comments and contract tests |
+| S4 | A `CLAUDE.md` in every module folder | Four files in `.claude/rules/` |
+| S5 | Repositories "for difficult queries", without a list | Seven named repositories |
+| S6 | List, form and details page for every group, 94 module screens | Side panel for simple records, 62 module screens |
+| S8 | Repeat key on every approval | Five approvals that change only a status use the status check |
+
+## Conditions on the accepted decisions
+
+These rules show how the user's approval conditions of 2026-12-25 are met. They are binding.
+
+### D01 Login
+- Argon2id password hashing. Sessions stored on the server. Secure, HttpOnly, SameSite cookie. New session ID at login. CSRF token.
+- Role permission **and** project or warehouse scope are checked on the server for every request. Hiding a button is not security.
+- Changing a role or deactivating a user ends that user's sessions at once.
+
+### D02 Scope and balance
+All 26 CRUD groups. Balance is judged on business logic, frontend, backend, integration, security, testing, documentation and shared work, not on CRUD counts. The table and stages are in `design/00_REQUIREMENTS.md`.
+
+### D10 Corrections
+One pattern for all members: **reverse the whole wrong record, then enter a new correct one.** The original stays visible. The reversal is a new linked record with a reason, user and time, saved together with its audit entry in one transaction. A record can be reversed only once.
+
+A correction is refused if later records depend on it. Correct the latest record first.
+
+| Record | Who approves | Refused when |
+|---|---|---|
+| Goods receipt (M2) | Warehouse manager | Remaining accepted quantity would be below what approved invoices billed, or there is not enough unreserved stock |
+| Material issue (M2) | Warehouse manager | The site has already confirmed it |
+| Site receipt (M3) | Project manager | The site no longer holds that quantity, or its missing quantity already has a decision |
+| Consumption or waste (M3) | Project manager | Already reversed |
+| Site return (M3) | Project manager | The warehouse has already received it |
+| Return receipt (M2) | Warehouse manager | There is not enough unreserved stock |
+| Transfer (M2) | Warehouse manager | Sent: already received. Received: not enough unreserved stock |
+| Material expense (M4) | Finance manager | Already reversed |
+| Authorized loss (M2) | Finance manager | Already reversed |
+| Invoice (M4) | Finance manager | It has a payment that is not reversed |
+| Payment (M4) | Finance manager | Already reversed |
+
+**Stock adjustment (M2) is only for physical count differences.** It must not be used to correct a goods receipt: the purchase order would still show the wrong accepted quantity, and a wrong invoice could then pass matching.
+
+The value taken back by each reversal is defined in `design/08_MATERIAL_COSTING.md`, section 10.
+
+### D13 Costing without accounting complexity
+- M2 owns warehouse quantity. M4 owns value and all cost calculations. The contract is in `design/08_MATERIAL_COSTING.md`.
+- Material becomes a project cost **once**, when the site confirms receipt. Use, waste, invoices and payments never add it again.
+- A refill requisition has no project and uses no project budget. The procurement manager approves it. A site requisition must have a project. The server enforces both.
+- Weighted average only. No journals, FIFO or batches.
+
+### D14 Quantities
+- One shared helper converts, checks and displays quantities. No module does its own conversion.
+- Each material has one unit and 0 to 3 allowed decimals. Both are locked after first use.
+- Too many decimals, zero, negative, or not a number is refused. Never rounded silently.
+- Money is rounded half up to a cent, on the running total of the line, so partial deliveries and invoices end at the exact total.
+
+### D19 Several materials per document
+- 1 to 20 lines, each material once. Every line points to the line before it. The server checks every reference.
+- Full rules are in `design/09_DOCUMENT_LINES.md`.
+
+### D29 Safe saving
+One shared transaction helper, used by all four members in the same order:
+
+1. Start the transaction
+2. Read the record and check status, permission and scope
+3. Update balances only if the condition is still true (for example `onHand >= quantity`). Nothing updated means stop with a conflict error
+4. Save the record and its movement with a unique reference
+5. Save the audit entry
+6. Commit. Any error cancels everything
+
+- Every query inside uses the same transaction session. No emails or files inside, because a transaction may run again.
+- Another module's balance changes only through that module's service, inside the same transaction.
+- Simple draft edits do not need this pattern.
+
+## A. The documents disagree
+
+| ID | Conflict | Recommendation | Status |
+|---|---|---|---|
+| D01 | **Login.** Blueprint and early notes say JWT + bcrypt. Security standard says server sessions + Argon2id. | Server sessions stored in MongoDB, HttpOnly cookie, CSRF token, Argon2id. Logout and account deactivation work instantly, and no token sits in browser storage. | ACCEPTED (user, 2026-12-25) |
+| D02 | **Scope.** Early notes list 26 CRUD groups. The plan marks several as optional. | All 26 CRUD groups in three stages: core workflow, remaining groups, enhancements. | ACCEPTED (user, 2026-12-25) |
+| D03 | **Colours.** Plan section 12, UI brief, prototype and the blueprint's pictures each use a different palette. | UI brief section 2, because it matches the nine mockups. The blueprint pictures are an older style. | ACCEPTED (user, 2026-12-25) |
+| D04 | **API paths.** Blueprint uses `/api/site/requests`, plan uses `/api/v1/site-requests`. | Plan version. | ACCEPTED (user, 2026-12-25) |
+| D05 | **Status names.** Mockups show Sourcing, Authorized, Mismatch, Overdue and "Submit for posting". The plan does not define them. | Write one status list per record in `docs/design/`. Show Overdue as calculated from the due date, not stored. | ACCEPTED (user, 2026-12-25) |
+| D06 | **Budgets.** Early notes use phase or category. Plan uses project with optional category. | One approved budget per project, with amounts per material category. Blocking uses the total. Changes only through an approved revision. | ACCEPTED (user, 2026-12-25) |
+| D07 | **Reorder level.** Prototype keeps it per material. Plan keeps it per warehouse and material. | Per warehouse and material. | ACCEPTED (user, 2026-12-25) |
+| D08 | **Example scores.** Early notes show 97.5 and 83.7 in one place, 98.7 and 84.7 in another. | 98.7 / 84.7 / 78.9 are correct (recalculated). Use them as test values. | ACCEPTED (user, 2026-12-25) |
+| D25 | **Scoring weights.** Pasted notes let the user change the weights. UI brief and plan fix them at 50/30/20. | Default 50/30/20. The procurement manager may set other weights on an RFQ, total 100. Locked when the first quotation is recorded. Every change is audited. | ACCEPTED (user, 2026-12-25) |
+| D26 | **Discounts and delivery charges.** Pasted notes add them to quotation totals. The brief, plan and mockup 03 use unit price only. | Line discount gives a net unit price, used everywhere. The delivery charge is separate, counts in the score, and becomes a project expense. | ACCEPTED (user, 2026-12-25) |
+| D27 | **Attachments.** Pasted notes require quotation and invoice uploads. The security standard calls them optional and the brief does not mention them. | Included in Stage C through one shared upload service. The upload rules in `SECURITY_PLAN.md` are Must. | ACCEPTED (user, 2026-12-25) |
+
+## B. Situations the documents do not cover
+
+| ID | Gap | Why it matters | Recommendation | Status |
+|---|---|---|---|---|
+| D09 | **Short-closed purchase orders.** 300 ordered, 290 accepted, supplier never sends the last 10. | The PO never completes, and 10 bags count as "incoming" forever, so replenishment is always wrong. | Add a "Closed short" action for the procurement manager, with a reason. The remaining quantity stops counting as incoming. | ACCEPTED (user, 2026-12-25) |
+| D10 | **Correcting posted mistakes.** Posted records cannot be edited, and stock adjustment is optional. | One typing error in a posted GRN could never be corrected. | Linked reversal, then a new correct record. Stock adjustment only for physical count differences. Refused when later records depend on it. | ACCEPTED (user, 2026-12-25) |
+| D11 | **Lost between warehouse and site.** 100 dispatched, 95 received. | 5 bags disappear from both balances with no record. | Site receipt records accepted and missing quantities with a reason. The missing part stays in transit until the finance manager authorizes the loss or it is found. A replacement is a new dispatch, allowed only after that decision. Rules in `design/08_MATERIAL_COSTING.md`, section 5. | ACCEPTED (user, 2026-12-25) |
+| D12 | **Damaged returns.** Site returns 10, warehouse accepts 8. | 2 bags disappear in the same way. | Return receipt stores usable and unusable quantities with a reason. | ACCEPTED (user, 2026-12-25) |
+| D13 | **Buying for stock, not for a site.** Replenishment suggests 200 bags, but a requisition needs a site request and a project. | M2's main feature has nowhere to send its result, and no budget to charge. | Requisition has a source: `SITE_REQUEST` or `REPLENISHMENT`. Refill stock is valued in the warehouse and charged to a project when a site receives it. | ACCEPTED (user, 2026-12-25) |
+| D14 | **Decimal quantities.** Sand is m³ and steel is kg, but only whole numbers are handled. | Normal JavaScript decimals cause small stock errors. | Store quantities as whole thousandths (like money in cents). Each material sets allowed decimals: 0 for bags, up to 3 for kg and m³. | ACCEPTED (user, 2026-12-25) |
+| D15 | **Opening stock.** No screen or record for stock that exists on day one. | Balances cannot start correctly. | One "Opening" movement per warehouse and material, with a unit cost, posted by the warehouse manager. | ACCEPTED (user, 2026-12-25) |
+| D16 | **80 bags not reserved.** While 120 bags are being purchased, another site can take the 80. | The main demo scenario can fail for a real reason. | Simple reservation. Approving a request reserves available stock. Goods bought for a request are reserved for it when accepted. | ACCEPTED (user, 2026-12-25) |
+| D17 | **Over-budget purchase orders.** "Warn or require approval" is not decided. | Two members would build it differently. | Block until a finance manager approves the override with a reason. Formula in `design/08_MATERIAL_COSTING.md`, section 13. | ACCEPTED (user, 2026-12-25) |
+| D18 | **Supplier delivers extra.** Prototype rejects it. Plan does not say. | The storekeeper needs to record what really arrived. | Allow delivered above ordered. Accepted can never exceed the remaining order. The extra is recorded as rejected. | ACCEPTED (user, 2026-12-25) |
+| D19 | **Lines per document.** Plan mixes single-material and multi-line records. | Hard to change after the schema is built. | 1 to 20 materials per document, with line references. One supplier per order. | ACCEPTED (user, 2026-12-25) |
+| D28 | **Delivery warehouse missing from the PO.** The plan's requisition and PO have no warehouse field. The prototype has one. | "Incoming stock" is calculated per warehouse, so replenishment cannot work without it. | Add a delivery warehouse to the requisition and the PO. | ACCEPTED (user, 2026-12-25) |
+| D29 | **No stored site balance or running totals.** The plan calculates site balance, PO accepted quantity, billed quantity and paid amount by adding up records. | Two people saving at the same moment can both pass the check. This breaks "no negative stock" and "no overpayment". | Add a `siteBalances` collection (M3). Keep running totals on PO lines, request and invoice. Update them conditionally in the same transaction, only through the owner's service. | ACCEPTED (user, 2026-12-25) |
+| D30 | **Project or site?** The plan stores one location per project. Mockups show "5 sites across 4 projects" and "Harbour Heights / Site A". | It changes almost every table and access rule. | A project has one or more sites. Stock, plans, requests and use belong to a site. Budgets belong to a project. Orders and invoices for a site request belong to its project. Site staff are assigned to sites, project managers to projects. | ACCEPTED (user, 2026-12-25) |
+| D31 | **Waste has no phase.** Plans and consumption have a phase. Waste, returns and site balance do not. | Plan variance includes waste, so variance by phase cannot be calculated. | Consumption and waste both link to a material plan line. Site balance stays per project and material. | ACCEPTED (user, 2026-12-25) |
+| D32 | **Who posts?** The plan lets the storekeeper confirm receipts. Mockup 08 needs a warehouse manager. Mockup 09 lets the site engineer confirm use alone. | Two members would build different approval rules. | Storekeeper prepares; warehouse manager posts GRN, issue, return receipt and adjustment. Site engineer or supervisor posts site receipts, use, waste and returns for assigned projects. | ACCEPTED (user, 2026-12-25) |
+| D33 | **Assignments stored twice.** Users have assignments, and so do projects and warehouses. | If the two lists disagree, someone sees data they should not. | Keep assignments only on the user record. The administrator changes them, and every change is audited. | ACCEPTED (user, 2026-12-25) |
+| D34 | **Supplier rating can be changed freely.** In the prototype, raising one supplier's rating changed who ranked first (tested). | One officer can steer the recommendation. | The rating is the average of finalized supplier evaluations. Nobody types it. Quotations keep the rating from the day they were recorded. | ACCEPTED (user, 2026-12-25) |
+| D35 | **Buying the same material twice.** With an approved requisition for 120 bags, the prototype still suggests buying 220 (tested). | Stock and money are wasted. | Projected = available + incoming refill, with each quantity counted at one stage only. Stock bought for a site request is not counted. Formula in `design/09_DOCUMENT_LINES.md`, section 4. | ACCEPTED (user, 2026-12-25) |
+| D36 | **Cash payments have no bank reference.** Every payment needs a unique reference. | Staff will invent references for cash. | Cash uses a receipt or voucher number. Unique per payment method. | ACCEPTED (user, 2026-12-25) |
+| D37 | **Dates.** The prototype uses UTC, so before 5:30 in the morning in Sri Lanka it records yesterday. It also accepts a payment dated 2099 (tested). | Wrong due dates and monthly reports. | Business dates use Asia/Colombo. Receipts, use and payments cannot be in the future. | ACCEPTED (user, 2026-12-25) |
+| D38 | **Cost of stock already in the warehouse.** Project cost comes only from invoices, so the 80 bags from stock cost the project nothing. The same is true for stock bought through replenishment (D13). | Budget reports understate the real cost. | Solved by costing. Warehouse stock is charged at average cost when a site receives it. | ACCEPTED (user, 2026-12-25) |
+| D39 | **Inactive supplier with an unpaid order.** In the prototype, a supplier can be deactivated after delivery, and then the invoice for that delivery is refused (tested). | A genuine bill cannot be recorded. | Inactive blocks new quotations and POs only. Invoices and payments for existing POs still work. | ACCEPTED (user, 2026-12-25) |
+| D40 | **Notifications.** The bell and a collection are listed, but no events are defined. | Extra work with an unclear result. | "Waiting for my approval" list calculated from records. Stored notifications, email and SMS are not included. | ACCEPTED (user, 2026-12-25) |
+| D41 | **Returned material arrives damaged or missing.** D12 records the quantity, but not who pays. | The project's cost would differ between M3 and M4. | The project keeps the cost as "return loss". Material lost on the way **to** a site is a company loss. | ACCEPTED (user, 2026-12-25) |
+| D42 | **Who is paid the delivery charge?** D26 makes it an expense, but the supplier bills it on the invoice. | It could be recorded twice, or never paid. | The invoice has one delivery charge field, limited to the ordered charge. Approving the invoice creates the expense once, and voiding the invoice reverses it. It is never part of the material value. For refill orders it is a general company expense. | ACCEPTED (user, 2026-12-25) |
+
+## C. Team and technical choices
+
+| ID | Question | Recommendation | Status |
+|---|---|---|---|
+| D20 | Who builds the shared parts? The plan says they are nobody's component. | M1 login, sessions, users, permissions, audit log, uploads. M2 quantity helper, document numbers, seed data, exports *(moved from M3 by D56)*. M3 layout, shared UI components, error handling. M4 transaction helper, money helper. *(Error handling moved from M4 to M3 to balance M4's costing work.)* | ACCEPTED (user, 2026-12-25) |
+| D21 | JavaScript or TypeScript? | JavaScript. All reference examples use it and it is easier to explain. Zod gives runtime checking. | ACCEPTED (user, 2026-12-25) |
+| D22 | Database for development | MongoDB as a single-node replica set in Docker (already installed on this PC). Atlas for the shared demo. Transactions need a replica set. | ACCEPTED (user, 2026-12-25) |
+| D23 | Design approach | Tailwind CSS with the UI brief colours as theme tokens. | ACCEPTED (user, 2026-12-25) |
+| D24 | Work split | Design, decisions and review happen in the desktop chat. Coding happens in Claude Code in VS Code. | ACCEPTED (user, 2026-12-25) |
+
+## Architecture decisions
+
+Options, advantages and disadvantages are in `design/01_ARCHITECTURE.md`.
+
+| ID | Question | Recommendation | Status |
+|---|---|---|---|
+| D43 | Architectural pattern | Modular monolith. Inside each module, **action services** use **record services**, never the other way | ACCEPTED (user, 2026-12-25) |
+| D44 | Database | One MongoDB database (replica set). Each collection has one owner. Lines are embedded | ACCEPTED (user, 2026-12-25) |
+| D45 | Repository | One repository with `client/`, `server/` and a small `shared/` | ACCEPTED (user, 2026-12-25) |
+| D46 | Frontend | React single-page app: Vite, React Router, TanStack Query, React Hook Form, Recharts | ACCEPTED (user, 2026-12-25) |
+| D47 | Module communication | Direct service calls inside the server, in one transaction | ACCEPTED (user, 2026-12-25) |
+| D48 | Git workflow | One protected `main`, short feature branches, reviewed pull requests | ACCEPTED (user, 2026-12-25) |
+| D49 | Testing tools | Vitest, Supertest, real MongoDB in Docker, Playwright for a few full flows | ACCEPTED (user, 2026-12-25) |
+| D50 | Deployment | One container serves API and website from one address, with MongoDB Atlas. Laptop copy as backup | ACCEPTED (user, 2026-12-25) |
+
+### Conditions on the architecture
+
+The user approved D43 to D50 on 2026-12-25 with these conditions:
+
+1. Each member owns their models, controllers, services, routes and business logic. Exact files: `design/10_REPOSITORY_STRUCTURE.md`, section 5.
+2. Cross-module actions use one transaction, opened only by the action service. Record services never open one.
+3. Development, test and demo databases must support transactions. The server refuses to start without this.
+4. Fake services are only for development and tests. They live outside `server/src`, and `server/dev` is deleted at IC2.
+5. Shared and record services have written contracts in `design/05_API_CONTRACT.md`, section 5.
+6. All 26 CRUD groups are preserved.
+
+### Found while designing the schema and API
+
+| ID | Question | Why it matters | Recommendation | Status |
+|---|---|---|---|---|
+| D51 | What rating does a **new supplier** have? | Ratings come from evaluations (D34), so a new supplier has none and cannot be scored | Use a neutral 3.0 out of 5 for scoring, and show a "New" label | ACCEPTED (user, 2026-12-25) |
+| D52 | Who may **reverse** a posted record? | The rule needs a different person from the one who posted, so one warehouse manager alone cannot do it | Keep the rule. The company needs at least two warehouse managers and two finance managers. Demo data includes them | ACCEPTED (user, 2026-12-25) |
+| D53 | Who **creates** projects and warehouses? | Only the administrator assigns users (D33) | The administrator creates and assigns. The project manager then manages the project | ACCEPTED (user, 2026-12-25) |
+| D54 | What is the **expected price** of a material never bought before? | The budget check needs a price | The project manager enters an estimate when approving. It is replaced when the order is issued | ACCEPTED (user, 2026-12-25) |
+
+### Simplification and workload
+
+| ID | Question | Why it matters | Recommendation | Status |
+|---|---|---|---|---|
+| D55 | Do we accept the **technical simplifications** S1 to S8? | Less repeated code. No CRUD group or business rule is removed | S1 and S3 to S8 accepted with conditions. **S2 rejected** | ACCEPTED (user, 2026-12-25) |
+| D56 | Who builds **PDF and CSV exports**? | M3 has the highest workload | M2 builds them, not M3 | ACCEPTED (user, 2026-12-25) |
+
+### Allocation state
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D57 | How do we stop a quantity from being released twice? | Rejecting a requisition gives 120 bags back. Cancelling the returned draft must not give them back again, or the shortage becomes 240 | **The system saves the allocation state and releases only what is still held.** Details: `design/09_DOCUMENT_LINES.md`, section 4 | ACCEPTED (rule stated by the user, 2026-12-25) |
+
+**Both details approved by the user on 2026-12-25:**
+
+1. When an order is closed short, the missing quantity becomes a shortage of the site request again, so it can be bought again.
+2. `requisitionedQuantity` means "being bought now". It falls when goods are accepted.
+
+**The user's condition:** received quantities reduce the outstanding purchasing quantity only when they are **accepted and correctly allocated**. These updates and the shortage releases are atomic and never duplicated.
+
+| Part of the condition | How it is met |
+|---|---|
+| Only accepted | Draft receipts and rejected bags change nothing. Only posting a goods receipt does, and only by the accepted quantity |
+| Correctly allocated | The same posting reserves the bags for the request line that the order line points to. If that request needs fewer bags, the rest becomes free stock, visible as such |
+| Atomic | Order, requisition, request, reservation, stock, value and audit are saved in one transaction, or none |
+| Not duplicated | Repeat key, status check and saved allocation state. Tests T-S10 to T-S13 |
+
+The user also confirmed on 2026-12-25: the final D55 decisions, including repeat protection for budget revisions and every other action with a business effect.
+
+### Corrections from the final design review
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D58 | Accept the corrections for F026 to F031? | Without F026, a closed request could keep an allocation. Without F027, developers would read other modules' data directly | Yes, with the conditions below | ACCEPTED by the user, 2026-12-25 |
+| D59 | How are genuine errors corrected after a site is closed? | Under D58 alone, they could not be corrected | The project manager opens the site **for correction only**, with a reason, and closes it again. All authorization, audit, reversal, validation and transaction rules stay. Rules in `design/02`. Tests T-G13 to T-G15 | ACCEPTED (user, 2026-12-25) |
+
+| Condition or correction | Where it is defined |
+|---|---|
+| Outstanding order quantity and active allocation are two different numbers. Closing a site request ends its allocation once. Issued orders stay open, and their goods become free stock | `design/09`, section 4. T-G01 to T-G06 |
+| All updates across modules are atomic and use the same released quantity | `design/05`, section 5. T-G06, T-G10 |
+| Read-only methods respect ownership and permission | `design/05`, "Read-only methods". T-G11 |
+| A site closes only when nothing is unfinished. Afterwards its records cannot be posted or reversed. A project is completed only when all sites are closed | `design/02`. T-G07 to T-G09 |
+| Reversals after dispatch are one listed connection, I20 | Guides, `design/07`. T-G10 |
+
+**Correction of the review text:** the first example for F026 let the allocation fall when goods arrive for a closed request. That was imprecise. The allocation of a closed request must already be 0, as `design/09` says for replenishment. This needs one more method that changes data: `RequisitionRecords.endClaims`, owned by M1 and called by M3 inside the closing transaction.
+
+### Last concerns before the final package
+
+Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section 9. The user also confirmed R1 to R8, and that M1 to M4 are used as names until the team is assigned.
+
+**The user approved D60 to D65 on 2026-12-25 with clarifications.** They are part of the text below. Four details follow directly from them and were added to the design:
+
+1. **`correctsId`** on dispatches, transfers and site returns. Without it, a wrong dispatch of a project on hold could be reversed, but the correct one never entered.
+2. **`MaterialRecords.get`**: existing work must be able to read an inactive material.
+3. **End of a delivery charge commitment.** Without it, a charge that the supplier never bills would block project money forever.
+4. **First administrator**: created once by a setup command.
+
+| ID | Question | Why it matters | Recommendation | Status |
+|---|---|---|---|---|
+| D60 | May an administrator give **themselves** a business role? | One person could create a second role and approve payments | Nobody changes their own roles, places or active state. Administrator is never combined with another role. The last active administrator stays, also when two administrators act at the same moment. Checked on the server. Rules in `design/03`, section 4. Tests T-G16, T-G17 | ACCEPTED (user, 2026-12-25) |
+| D61 | What happens to open documents when a **material or warehouse** becomes inactive? | An ordered delivery could be refused at the gate | Inactive blocks new work only. Existing transactions can be completed and corrected with permission. Table in `design/02`. Tests T-G18, T-G19 | ACCEPTED (user, 2026-12-25) |
+| D62 | What is blocked while a **project is on hold**? | Members would build it differently | On hold blocks new work only. Completion, reconciliation and authorized correction stay possible. A correct entry after a reversal names the reversed record in `correctsId`. Table in `design/02`. Tests T-G20, T-G21 | ACCEPTED (user, 2026-12-25) |
+| D63 | Who pays the **delivery charge** when the site request was closed before the goods arrived? | D42 says project, or company for refill. This case is in between | The project written on the order pays the delivery charge, once, through the approved invoice. The goods become free company stock and are not charged to this project. Rules in `design/08`, section 6. Tests T-G22, T-G24 | ACCEPTED (user, 2026-12-25) |
+| D64 | What if a project has **no approved budget**, or a revision would be lower than what is already used? | The budget check would have no meaning | No approved budget: approving requests and issuing project orders is refused. A revision below cost + expenses + commitments is refused. Each amount is counted once. Refill buying has no project and stays separate. Rules in `design/08`, section 13. Test T-G23 | ACCEPTED (user, 2026-12-25) |
+| D65 | May the approver of a site request **reduce the quantity**? | The schema has an approved quantity, but the API does not say if it can differ | Full approval, or rejection with a reason. Earlier submitted quantities and reasons stay in the audit history. The field `approvedQuantity` is removed, because it would always equal the requested quantity. Test T-G25 | ACCEPTED (user, 2026-12-25) |
+
+### Conditions on D55
+
+| ID | Decision | The user's condition | How it is met |
+|---|---|---|---|
+| S1 | Accepted | Rejection history, reasons and earlier submissions stay protected | Full copy of every submit in the audit log. Never deletable after a submit. Returned drafts can only be cancelled. T-S01, T-S02 |
+| S2 | **Rejected** | Keep reserved quantities and release controls | `reservedQuantity` stays on the request line. Closing releases it. T-C09, T-S10 |
+| S3 | Accepted | Explicit contracts, API documentation and contract tests stay | `design/05`, section 5, plus method comments. T-A06 |
+| S4 | Accepted | | `.claude/rules/` |
+| S5 | Accepted | No unauthorized access to another module's data | Lint rule and automatic check. T-A03, T-S05 |
+| S6 | Accepted | Complete function, validation, history and usability | `design/06`, section 2, rule 15. T-S09 |
+| S7 | Accepted | Special business logic stays outside helpers | `design/10`, section 4. T-S06, T-S07 |
+| S8 | Accepted for listed status-only approvals | No duplicate approvals, audit entries or effects. Strong protection for all material transactions | Five approvals without a key: requisition, purchase order, material plan, budget, budget override. T-S04 |
+
+**S8, correction:** the proposal listed six approvals and said that all change only a status. That was wrong for the **budget revision**: its approval also replaces the budget amounts. Following the user's condition, it keeps the key.
+
+### Documentation requirement
+
+The user requires learning guides that are maintained together with the code (2026-12-25). Five guides are in `docs/guides/`. The rules are in `design/12_CODING_STANDARDS.md`, section 9, and in `CLAUDE.md`.
+
+## D. Only people outside this project can answer
+
+- [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?
+- [ ] Supervisor approval of the title and scope
+- [ ] At least one interview with a contractor, storekeeper or site engineer
+- [ ] Which team member owns which module
+- [ ] Final submission date. A 12-week schedule is assumed until confirmed

@@ -1,0 +1,11 @@
+# Text files are saved with the same line ending (LF) on every laptop.
+* text=auto eol=lf
+
+# These are not text. Never change their bytes.
+*.png binary
+*.docx binary
+*.zip binary
+
+# Read-only reference documents: save them exactly as they are.
+# Keep this line last, so that it wins over the lines above.
+docs/reference/** -text

@@ -1,0 +1,1141 @@
+# M3 Site planning and utilization guide
+
+**Owner:** Member 3 (name not assigned yet)
+**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
+
+## How to read this guide
+
+| State | Meaning |
+|---|---|
+| Planned | Approved or proposed design. The code may not exist |
+| Implemented | The code is in `main`. File paths and method names here are checked against it |
+| Tested | Automatic tests pass. The test files are named here |
+
+File paths marked "planned" come from the design. They become facts only when "Implemented" says Yes.
+
+**Contents:** 1 Your component, 2 One button click, 3 Difficult logic, 4 Features, 5 Working with other components, 6 Demonstration, 7 Exercises, 8 Viva questions, 9 Who did what
+
+## 1. Your component in simple words
+
+Your component covers the construction site. It plans **how much material is needed, asks for it, and records what was really used, wasted or returned**.
+
+**Story:** The plan for Site A allows 500 bags. The engineer asks for 200, confirms what arrives, records 185 used and 5 wasted, and returns 10.
+
+```mermaid
+flowchart LR
+  A[Project and site] --> B[Material plan] --> C[Site request] --> D[Site receipt] --> E[Site stock]
+  E --> F[Use]
+  E --> G[Waste]
+  E --> H[Return]
+  F --> I[Variance report]
+  G --> I
+  B --> I
+```
+
+| Part | Names |
+|---|---|
+| Your folders | `server/src/modules/site/`, `client/src/modules/site/`, `shared/src/site/` |
+| Your collections | `projects`, `sites`, `materialPlans`, `siteRequests`, `siteReceipts`, `consumptions`, `wastes`, `siteReturns`, `siteBalances` |
+| Your action services | `ProjectActions`, `MaterialPlanActions`, `SiteRequestActions`, `SiteReceiptActions`, `ConsumptionActions`, `WasteActions`, `SiteReturnActions` |
+| Your record services | `ProjectRecords`, `RequestRecords`, `SiteStockRecords`, `SiteReturnRecords`, `SiteApprovals` |
+| Your calculations | `variance.js`, `wasteRate.js` |
+| Your difficult queries | `SiteRequestRepository`, `SiteUsageRepository` |
+| Your shared work for the team | The page layout, menu, shared screen components, error handling and input validation |
+
+## 2. What happens when you click a button
+
+Example: the user presses **"Confirm delivery"**. *(Planned journey. Real code and line numbers are added after implementation.)*
+
+| Step | Where | What happens |
+|---|---|---|
+| 1 | React page | The button asks for confirmation, then calls `siteReceiptApi.js` |
+| 2 | `siteReceiptApi.js` | Sends `POST /api/v1/site-receipts` with the security token and a key that stops repeats |
+| 3 | Middleware | Checks: logged in? Token correct? Permission? Input valid? |
+| 4 | Controller | Reads the input and the user, then calls `SiteReceiptActions.confirm` |
+| 5 | Action service | Checks assignment, status and "different person". Opens one transaction |
+| 6 | Inside the transaction | Asks `TransitRecords.confirmIssue` of M2. Adds site stock with `SiteStockRecords.receive`. Updates the request line. Asks `CostingService.record` of M4 |
+| 7 | Models | Mongoose saves the changes in MongoDB |
+| 8 | Audit log | "Who did what" is saved in the same transaction |
+| 9 | Commit | Everything becomes permanent together. On any error, nothing is saved |
+| 10 | Back to React | The answer arrives. The list refreshes and the site now holds 95 bags |
+
+## 3. Difficult logic, step by step
+
+These parts are special to you. Study them first.
+
+### 3.1 One request line from approval to delivery
+
+| Event | Approved | Reserved | Being bought | Sent | Received | Lost | Can still be sent |
+|---|---|---|---|---|---|---|---|
+| Approved, 80 in stock | 200 | 80 | 0 | 0 | 0 | 0 | 200 |
+| Requisition for the shortage | 200 | 80 | 120 | 0 | 0 | 0 | 200 |
+| Goods arrive and are reserved | 200 | 200 | 0 | 0 | 0 | 0 | 200 |
+| 100 sent | 200 | 100 | 0 | 100 | 0 | 0 | 100 |
+| Site confirms 95 | 200 | 100 | 0 | 100 | 95 | 0 | 100 |
+| Loss of 5 authorized | 200 | 100 | 0 | 100 | 95 | 5 | 105 |
+
+`can still be sent = approved - sent + lost + found and brought back`
+
+**No double release (D57).** A requisition for 120 is rejected: the shortage goes from 0 back to 120. Then the returned draft is cancelled. The shortage stays 120, because the draft no longer claims anything. Without this rule it would become 240.
+
+### 3.2 Order quantity and request allocation
+
+**Two different questions (D58)**
+
+| | Outstanding on the order | Active allocation, "being bought" |
+|---|---|---|
+| Question | How much must the **supplier** still deliver? | How much of that is **for this site request**? |
+| Belongs to | Purchase order, M1 | Site request, M3, and the requisition line, M1 |
+| Calculated | ordered - accepted - closed short | sum of `claimedQuantity` |
+| Ends | Goods accepted, order cancelled or closed short | The same, **or the site request is closed** |
+
+| Event | Outstanding | Allocation | Reserved | Free stock |
+|---|---|---|---|---|
+| Order of 120 issued | 120 | 120 | 0 | 0 |
+| **Site request closed** | 120 | **0** | 0 | 0 |
+| 70 accepted | 50 | 0 | 0 | 70 |
+| Order closed short | 0 | 0 | 0 | 70 |
+
+The allocation ended **once**, when the request was closed. The receipt finds nothing left to release. While the request is open, both numbers move together: after 70 accepted, both are 50 and 70 are reserved.
+
+### 3.3 Site balance
+
+`site balance = received - used - wasted - returned`
+
+200 received - 185 used - 5 wasted - 10 returned = **0**.
+
+### 3.4 Variance and waste rate
+
+`actual = used + wasted`, `variance = actual - plan`, `variance % = variance / plan x 100`, `waste rate = wasted / actual x 100`
+
+| Plan | Used | Wasted | Actual | Variance | Variance % | Waste rate |
+|---|---|---|---|---|---|---|
+| 500 | 530 | 20 | 550 | +50 | +10% | 3.6% |
+| 500 | 185 | 5 | 190 | -310 | -62% | 2.6% |
+| 0 | 10 | 0 | 10 | +10 | N/A | 0% |
+| 100 | 0 | 0 | 0 | -100 | -100% | N/A |
+
+Dividing by zero has no answer, so the screen shows N/A. More use than planned is a warning, not proof of waste.
+
+## 4. Features
+
+Every feature has the same headings, so you can find answers quickly. API answers follow the common shape in `design/05_API_CONTRACT.md`.
+
+### M3.1 Projects and sites
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Requests come without saying which project or block they are for.
+- **Why we need it:** Material, cost and access all depend on project and site.
+- **How to use it:** The administrator creates the project with its first site. The project manager adds sites and phases.
+
+**Rules and calculations.** A project has one or more sites (D30). Staff see only assigned sites. A site cannot be closed while it holds material or has an unfinished request, delivery or return. After closing, its records can no longer be posted or reversed (D58). For a genuine error, the project manager opens the site for correction with a reason, and closes it again (D59). A project on hold accepts no new work, but deliveries on the way, use, returns and corrections can be finished (D62).
+
+> **Example:** Project "Harbour Heights" has Site A and Site B. Site A staff cannot open Site B records.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Projects | `/projects` | List + side form |
+| Project details, sites and phases | `/projects/:id` | Details |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| See projects (only assigned projects) | `GET /api/v1/projects` | - | - |
+| Details | `GET /api/v1/projects/:id` | - | - |
+| Create | `POST /api/v1/projects` | name, client, location, dates, first site | - |
+| Edit projects | `PATCH /api/v1/projects/:id` | changed fields, version | - |
+| Change status (PLANNED to ACTIVE. ACTIVE to ON_HOLD and back (D62). ACTIVE to COMPLETED only when all sites are closed (D58). COMPLETED to ACTIVE) | `POST /api/v1/projects/:id/change-status` | status, reason | - |
+| Sites of the project | `GET /api/v1/projects/:id/sites` | - | - |
+| Add a site | `POST /api/v1/projects/:id/sites` | name, address | - |
+| Edit sites (phases: name, status, progress) | `PATCH /api/v1/sites/:id` | name, address, phases, version | - |
+| Close (ACTIVE or UNDER_CORRECTION to CLOSED. Refused while it holds material, or a request, delivery, missing quantity or return is unfinished (D58)) | `POST /api/v1/sites/:id/close` | reason | - |
+| Open for correction (CLOSED to UNDER_CORRECTION. Refused while the project is COMPLETED (D59)) | `POST /api/v1/sites/:id/open-for-correction` | reason | - |
+
+**Example request:** `POST /api/v1/projects`
+
+```json
+{ "name": "Harbour Heights", "clientName": "Example Client", "location": "Colombo", "startDate": "2027-01-05",
+  "firstSite": { "name": "Site A" } }
+```
+
+**Answer:** `{ "data": { "id": "...", "code": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/site/pages/` | The screens above |
+| Calls to the server | `client/src/modules/site/api/projectApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/site/routes/project.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/site/controllers/project.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/site/actions/ProjectActions.js` | Class `ProjectActions`. Runs each action in one transaction |
+| Model | `server/src/modules/site/models/project.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`projects`: construction projects. Must be unique or fast to find: code.
+
+| Field | Type |
+|---|---|
+| `code` | text, unique |
+| `name`, `clientName`, `location` | text |
+| `startDate`, `endDate` | date |
+| `status` | status |
+
+`sites`: places inside a project, with phases. Must be unique or fast to find: project + code.
+
+| Field | Type |
+|---|---|
+| `projectId` | link to projects |
+| `code` | text |
+| `name`, `address` | text |
+| `status` | status |
+| `activityVersion` | number |
+| `phases` | list of ID, name, status, progress |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `site.project.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Finance officer, Finance manager, Administrator, Owner / auditor |
+| `site.project.create` | Administrator |
+| `site.project.manage` | Project manager |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `NOT_FOUND` | It does not exist, or it is not yours to see |
+| `WRONG_STATUS` | This step is not possible in the current status |
+| `OLD_VERSION` | Somebody changed the record after you opened it |
+
+**OOP.** **Abstraction:** other modules ask `requireActiveSite` and do not read the collection.
+
+**Other modules**
+
+- It calls: None outside M3.
+- It is called by: M2 uses `ProjectRecords.requireActiveSite`, M1 and M4 use `ProjectRecords.requireActiveProject`.
+
+**Transaction.** One record and its audit entry. If one part fails, everything is cancelled.
+
+**Test it alone.** Log in as Site A staff and open a Site B address: 404.
+
+**Show it in the viva.** Show two sites and different access.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M3.2 Material plans
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Sites ask for material without a plan, so overuse is not noticed.
+- **Why we need it:** You can measure variance only if there is a plan.
+- **How to use it:** Choose a site. Add phase, material, quantity and waste limit. Submit. The project manager approves.
+
+**Rules and calculations.** Changes after approval need an approved revision. A plan cannot go below the quantity already requested (F011).
+
+> **Example:** Plan 500 bags, 200 already requested: a revision to 150 is refused, 300 is accepted.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Material plans | `/material-plans` | List |
+| Material plan form | `/material-plans/new` | Multi-line form |
+| Material plan details and revision | `/material-plans/:id` | Details + approval |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/material-plans` | - | - |
+| Details | `GET /api/v1/material-plans/:id` | - | - |
+| Create draft | `POST /api/v1/material-plans` | siteId, lines[phaseId, materialId, quantity, wasteLimit] | - |
+| Edit draft | `PATCH /api/v1/material-plans/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/material-plans/:id` | version | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/material-plans/:id/submit` | - | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/material-plans/:id/approve` | - | - |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/material-plans/:id/reject` | reason | - |
+| Request revision (APPROVED to APPROVED (revision waiting)) | `POST /api/v1/material-plans/:id/request-revision` | lines, reason | - |
+| Decide revision (APPROVED (revision waiting) to APPROVED) | `POST /api/v1/material-plans/:id/decide-revision` | approve or reject, reason | Yes |
+| Cancel (DRAFT to CANCELLED) | `POST /api/v1/material-plans/:id/cancel` | reason | - |
+
+**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+
+**Example request:** `POST /api/v1/material-plans`
+
+```json
+{ "siteId": "...", "lines": [{ "phaseId": "...", "materialId": "...", "quantity": "500", "wasteLimit": "5.00" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/site/pages/` | The screens above |
+| Calls to the server | `client/src/modules/site/api/materialPlanApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/site/routes/materialPlan.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/site/controllers/materialPlan.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/site/actions/MaterialPlanActions.js` | Class `MaterialPlanActions`. Runs each action in one transaction |
+| Model | `server/src/modules/site/models/materialPlan.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`materialPlans`: planned quantities. Must be unique or fast to find: number; site.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `siteId` | link to sites |
+| `projectId` | link to projects |
+| `status` | status |
+| `pendingRevision` | lines, reason, by |
+| `history` | earlier versions |
+| `lines` | 1 to 20 material lines: phaseId; materialId (link to materials) and a copy of its code, name and unit; plannedQuantity; wasteLimitPercent, in hundredths; requestedQuantity |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `site.plan.read` | Site engineer / supervisor, Project manager, Owner / auditor |
+| `site.plan.prepare` | Site engineer / supervisor |
+| `site.plan.approve` | Project manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `SAME_PERSON` | You cannot approve your own work |
+| `EXCEEDS_REQUEST` | More than the request or plan allows |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Encapsulation:** planned quantity changes only through an approved revision.
+
+**Other modules**
+
+- It calls: `MaterialRecords.requireActive`.
+- It is called by: None.
+
+**Transaction.** Approval and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Revise below the requested quantity: refused.
+
+**Show it in the viva.** Show the plan and its approval.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M3.3 Site requests
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Urgent phone requests are lost or repeated.
+- **Why we need it:** A request starts the complete ConstructFlow process.
+- **How to use it:** Choose the plan, warehouse, date and quantity. Submit. The project manager approves.
+
+**Rules and calculations.** Quantity must be inside the plan. The manager approves the full quantity or rejects with a reason. Both submissions stay in the history (D65). Approval checks the budget and reserves available stock. Closing releases what is still reserved and ends the allocation of its requisitions. Issued orders stay open (D58).
+
+> **Example:** 200 bags approved, 80 available: 80 are reserved, 120 are the shortage.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Site requests | `/site-requests` | List |
+| Site request form | `/site-requests/new` | Multi-line form |
+| Site request details | `/site-requests/:id` | Details + approval |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/site-requests` | - | - |
+| Details | `GET /api/v1/site-requests/:id` | - | - |
+| Create draft | `POST /api/v1/site-requests` | materialPlanId, warehouseId, priority, requiredDate, lines[planLineId, quantity] | - |
+| Edit draft | `PATCH /api/v1/site-requests/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/site-requests/:id` | version | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/site-requests/:id/submit` | - | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/site-requests/:id/approve` | estimated price, only for a material never bought (D54) | Yes |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/site-requests/:id/reject` | reason | - |
+| Close (APPROVED, PARTLY_DELIVERED to CLOSED) | `POST /api/v1/site-requests/:id/close` | reason | Yes |
+| Cancel (DRAFT, SUBMITTED to CANCELLED) | `POST /api/v1/site-requests/:id/cancel` | reason | - |
+
+**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+
+**Example request:** `POST /api/v1/site-requests`
+
+```json
+{ "materialPlanId": "...", "warehouseId": "...", "priority": "HIGH", "requiredDate": "2026-12-30",
+  "lines": [{ "planLineId": "...", "quantity": "200" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/site/pages/` | The screens above |
+| Calls to the server | `client/src/modules/site/api/siteRequestApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/site/routes/siteRequest.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/site/controllers/siteRequest.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/site/actions/SiteRequestActions.js` | Class `SiteRequestActions`. Runs each action in one transaction |
+| Model | `server/src/modules/site/models/siteRequest.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`siteRequests`: what a site asks for. Must be unique or fast to find: number; site + status.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `materialPlanId` | link to materialPlans |
+| `siteId` | link to sites |
+| `projectId` | link to projects |
+| `warehouseId` | link to warehouses |
+| `priority` | fixed list |
+| `requiredDate` | date |
+| `status` | status |
+| `approval` | by, time, reason |
+| `lines` | 1 to 20 material lines: planLineId; materialId (link to materials) and a copy of its code, name and unit; requestedQuantity; expectedUnitPriceCents; requisitionedQuantity, being bought now (D57); reservedQuantity; dispatchedQuantity; receivedQuantity; lostQuantity; broughtBackQuantity; closedQuantity |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `site.request.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Finance manager, Owner / auditor |
+| `site.request.prepare` | Site engineer / supervisor |
+| `site.request.approve` | Project manager. Not the person who did the previous step |
+| `site.request.close` | Project manager |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `BUDGET_EXCEEDED` | Not enough budget |
+| `SAME_PERSON` | You cannot approve your own work |
+| `EXCEEDS_REQUEST` | More than the request or plan allows |
+
+**OOP.** **Encapsulation:** all quantities of a line are changed only by `RequestRecords`, so they always fit together.
+
+**Other modules**
+
+- It calls: `BudgetRecords.checkAndHold`, `CostingService.getExpectedPrice`, `StockRecords.reserve`, `StockRecords.release`, `RequisitionRecords.endClaims`.
+- It is called by: M1 and M2 use `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.addDispatched`.
+
+**Transaction.** Request, reservation, budget check and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Use fake stock of 80. Approve 200. Check that the shortage is 120.
+
+**Show it in the viva.** Approve 200 bags and show 80 reserved and 120 short.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M3.4 Site receipts
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** The warehouse says 100 were sent, but the site says 95 arrived.
+- **Why we need it:** The site balance and project cost must use what really arrived.
+- **How to use it:** Open the dispatched issue. Press "Confirm delivery". Enter accepted, missing and reason.
+
+**Rules and calculations.** accepted + missing = dispatched. One confirmation for each dispatch. This is the moment the project is charged.
+
+> **Example:** 100 dispatched, 95 accepted, 5 missing. The project is charged for 95 only.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Site receipts | `/site-receipts` | List |
+| Confirm delivery | `/site-receipts/new` | Multi-line form |
+| Site receipt details | `/site-receipts/:id` | Details |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| See site receipts | `GET /api/v1/site-receipts` | - | - |
+| Details | `GET /api/v1/site-receipts/:id` | - | - |
+| Create site receipts (confirms and posts in one step) | `POST /api/v1/site-receipts` | materialIssueId, receivedDate, lines[issueLineId, accepted, missing, reason] | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/site-receipts/:id/reverse` | reason | Yes |
+| See site balances | `GET /api/v1/site-balances` | - | - |
+
+**Example request:** `POST /api/v1/site-receipts`
+
+```json
+{ "materialIssueId": "...", "receivedDate": "2026-12-26",
+  "lines": [{ "issueLineId": "...", "accepted": "95", "missing": "5", "reason": "NOT_ON_VEHICLE" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/site/pages/` | The screens above |
+| Calls to the server | `client/src/modules/site/api/siteReceiptApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/site/routes/siteReceipt.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/site/controllers/siteReceipt.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/site/actions/SiteReceiptActions.js` | Class `SiteReceiptActions`. Runs each action in one transaction |
+| Model | `server/src/modules/site/models/siteReceipt.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`siteReceipts`: what really arrived at a site. Must be unique or fast to find: number; issue (active).
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `materialIssueId` | link to materialIssues |
+| `siteId` | link to sites |
+| `projectId` | link to projects |
+| `receivedDate` | date |
+| `status` | status |
+| `lines` | 1 to 20 material lines: issueLineId; materialId (link to materials) and a copy of its code, name and unit; acceptedQuantity; missingQuantity; missingReason |
+
+`siteBalances`: how much is at each site now. Must be unique or fast to find: site + material.
+
+| Field | Type |
+|---|---|
+| `siteId` | link to sites |
+| `materialId` | link to materials |
+| `onHandQuantity` | quantity |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `site.receipt.read` | Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Owner / auditor |
+| `site.receipt.confirm` | Site engineer / supervisor |
+| `site.receipt.reverse` | Project manager. Not the person who did the previous step |
+| `site.stock.read` | Site engineer / supervisor, Project manager, Finance manager, Owner / auditor |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `WRONG_STATUS` | This step is not possible in the current status |
+| `INVALID_INPUT` | A field is missing or wrong |
+| `DUPLICATE_NUMBER` | This number or record already exists |
+
+**OOP.** **Composition:** one action coordinates services of three modules.
+
+**Other modules**
+
+- It calls: `TransitRecords.confirmIssue`, `CostingService.record`.
+- It is called by: None.
+
+**Transaction.** Issue, discrepancy, site balance, request, value and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Use fake `TransitRecords`. Confirm the same issue twice: second is refused.
+
+**Show it in the viva.** Confirm 95 of 100 and show both sides.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M3.5 Consumption
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Nobody records what the material was used for.
+- **Why we need it:** Real use must be compared with the plan.
+- **How to use it:** Choose the plan line. Enter quantity, date and activity. Post.
+
+**Rules and calculations.** Cannot use more than the site holds. No future dates (D37). It adds no new project cost, only changes "on site" to "used".
+
+> **Example:** Site has 200. Use 185. Site balance = 15. At LKR 1,912 each, consumption cost is 353,720.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Consumption | `/consumptions` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/consumptions` | - | - |
+| Details | `GET /api/v1/consumptions/:id` | - | - |
+| Create draft | `POST /api/v1/consumptions` | planLineId, quantity, usedDate, activity | - |
+| Edit draft | `PATCH /api/v1/consumptions/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/consumptions/:id` | version | - |
+| Post (DRAFT to POSTED) | `POST /api/v1/consumptions/:id/post` | - | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/consumptions/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/consumptions`
+
+```json
+{ "planLineId": "...", "quantity": "185", "usedDate": "2026-12-27", "activity": "Column concrete" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/site/pages/` | The screens above |
+| Calls to the server | `client/src/modules/site/api/consumptionApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/site/routes/consumption.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/site/controllers/consumption.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/site/actions/ConsumptionActions.js` | Class `ConsumptionActions`. Runs each action in one transaction |
+| Model | `server/src/modules/site/models/consumption.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`consumptions`: material used in work. Must be unique or fast to find: number; plan line.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `siteId` | link to sites |
+| `materialPlanId` | link to materialPlans |
+| `planLineId` | line |
+| `materialId` | link to materials |
+| `quantity` | quantity |
+| `usedDate` | date |
+| `activity` | text |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `site.usage.read` | Site engineer / supervisor, Project manager, Owner / auditor |
+| `site.usage.post` | Site engineer / supervisor |
+| `site.usage.reverse` | Project manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INSUFFICIENT_STOCK` | Not enough stock |
+| `INVALID_INPUT` | A field is missing or wrong |
+
+**OOP.** **Reuse:** use, waste and returns all use `SiteStockRecords`.
+
+**Other modules**
+
+- It calls: `CostingService.record`.
+- It is called by: None.
+
+**Transaction.** Site balance, value and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Use 201 from 200: refused.
+
+**Show it in the viva.** Post 185 and show the site balance.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M3.6 Waste
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Waste is hidden inside normal use.
+- **Why we need it:** Waste costs money and can be reduced only when it is visible.
+- **How to use it:** Choose the plan line. Enter quantity, date and reason. Post.
+
+**Rules and calculations.** waste rate = waste / (use + waste) x 100. Above the limit on the plan, a warning is shown. If both are zero, show N/A.
+
+> **Example:** Used 185, wasted 5: 5 / 190 x 100 = 2.6%. Waste cost = 5 x 1,912 = 9,560.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Waste | `/wastes` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/wastes` | - | - |
+| Details | `GET /api/v1/wastes/:id` | - | - |
+| Create draft | `POST /api/v1/wastes` | planLineId, quantity, wasteDate, reason | - |
+| Edit draft | `PATCH /api/v1/wastes/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/wastes/:id` | version | - |
+| Post (DRAFT to POSTED) | `POST /api/v1/wastes/:id/post` | - | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/wastes/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/wastes`
+
+```json
+{ "planLineId": "...", "quantity": "5", "wasteDate": "2026-12-27", "reason": "SPILLAGE" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/site/pages/` | The screens above |
+| Calls to the server | `client/src/modules/site/api/wasteApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/site/routes/waste.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/site/controllers/waste.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/site/actions/WasteActions.js` | Class `WasteActions`. Runs each action in one transaction |
+| Model | `server/src/modules/site/models/waste.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`wastes`: material wasted. Must be unique or fast to find: number; plan line.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `siteId` | link to sites |
+| `materialPlanId` | link to materialPlans |
+| `planLineId` | line |
+| `materialId` | link to materials |
+| `quantity` | quantity |
+| `wasteDate` | date |
+| `reason` | text |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `site.usage.read` | Site engineer / supervisor, Project manager, Owner / auditor |
+| `site.usage.post` | Site engineer / supervisor |
+| `site.usage.reverse` | Project manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INSUFFICIENT_STOCK` | Not enough stock |
+| `INVALID_INPUT` | A field is missing or wrong |
+
+**OOP.** **Single responsibility:** `wasteRate.js` only calculates.
+
+**Other modules**
+
+- It calls: `CostingService.record`.
+- It is called by: None.
+
+**Transaction.** Site balance, value and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Unit test `wasteRate.js` with 185 and 5, and with 0 and 0.
+
+**Show it in the viva.** Show the waste rate and its cost.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M3.7 Site returns
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Extra material is left at the site.
+- **Why we need it:** Unused material still has value.
+- **How to use it:** Choose material, quantity and warehouse. Dispatch. The warehouse confirms it.
+
+**Rules and calculations.** Cannot return more than the site holds. The project pays until the warehouse accepts good material.
+
+> **Example:** 200 received, 185 used, 5 wasted: 10 can be returned.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Site returns | `/site-returns` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/site-returns` | - | - |
+| Details | `GET /api/v1/site-returns/:id` | - | - |
+| Create draft | `POST /api/v1/site-returns` | siteId, warehouseId, materialId, quantity, reason, correctsId | - |
+| Edit draft | `PATCH /api/v1/site-returns/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/site-returns/:id` | version | - |
+| Dispatch (DRAFT to DISPATCHED) | `POST /api/v1/site-returns/:id/dispatch` | - | Yes |
+| Reverse (DISPATCHED to REVERSED) | `POST /api/v1/site-returns/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/site-returns`
+
+```json
+{ "siteId": "...", "warehouseId": "...", "materialId": "...", "quantity": "10", "reason": "NOT_NEEDED" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/site/pages/` | The screens above |
+| Calls to the server | `client/src/modules/site/api/siteReturnApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/site/routes/siteReturn.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/site/controllers/siteReturn.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/site/actions/SiteReturnActions.js` | Class `SiteReturnActions`. Runs each action in one transaction |
+| Model | `server/src/modules/site/models/siteReturn.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`siteReturns`: material sent back. Must be unique or fast to find: number; warehouse + status; corrected record (active).
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `siteId` | link to sites |
+| `warehouseId` | link to warehouses |
+| `materialId` | link to materials |
+| `quantity` | quantity |
+| `reason` | text |
+| `correctsId` | link to (optional) siteReturns |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `site.return.read` | Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Owner / auditor |
+| `site.return.dispatch` | Site engineer / supervisor |
+| `site.return.reverse` | Project manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INSUFFICIENT_STOCK` | Not enough stock |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Dependency injection:** costing can be replaced by a fake in tests.
+
+**Other modules**
+
+- It calls: `CostingService.record`.
+- It is called by: M2 uses `SiteReturnRecords.markReceived`.
+
+**Transaction.** Site balance, value and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Return 11 when 10 remain: refused.
+
+**Show it in the viva.** Return 10 bags and show that the site balance is 0.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+## 5. Working with other components
+
+Full details of each connection are in `MASTER_SYSTEM_GUIDE.md`, section 9.
+
+### You start it and call others
+
+| ID | Action | You call | If it fails |
+|---|---|---|---|
+| I1 | Approve a site request | `CostingService.getExpectedPrice` (M4), `BudgetRecords.checkAndHold` (M4), `StockRecords.reserve` (M2) | Request stays SUBMITTED. Nothing is reserved |
+| I7 | Confirm a delivery at the site | `TransitRecords.confirmIssue` (M2), `CostingService.record` (M4) | Material stays in transit. The project is not charged |
+| I9 | Record use or waste | `CostingService.record` (M4) | Site balance stays as before |
+| I10 | Return material to the warehouse | `CostingService.record` (M4) | The failed step changes nothing |
+| I15 | Check a material before using it | `MaterialRecords.requireActive` (M2), `MaterialRecords.get` (M2) | The form shows which line is wrong |
+| I18 | Close a site request | `RequisitionRecords.endClaims` (M1), `StockRecords.release` (M2) | Request stays open, stock stays reserved, allocation stays active |
+| I20 | Reverse a dispatch, delivery, transfer, use, return or decision | `TransitRecords.undoConfirm` (M2), `CostingService.reverse` (M4) | Everything stays as it was before the reversal |
+| I21 | Check a warehouse or project before using it | `StockRecords.requireActiveWarehouse` (M2) | The form shows which field is wrong |
+
+### Others start it and call you
+
+| ID | Action | Started by | Your method that runs |
+|---|---|---|---|
+| I2 | Create a requisition from a shortage | M1 | `RequestRecords.getLine`, `RequestRecords.addRequisitioned` |
+| I3 | Issue a purchase order | M1 | `RequestRecords.setExpectedPrice` |
+| I4 | Post a goods receipt | M2 | `RequestRecords.removeRequisitioned`, `RequestRecords.addReserved` |
+| I5 | Reverse a goods receipt | M2 | `RequestRecords.removeReserved`, `RequestRecords.addRequisitioned` |
+| I6 | Dispatch material to a site | M2 | `RequestRecords.addDispatched` |
+| I8 | Decide about missing material | M2 | `RequestRecords.addLost`, `RequestRecords.addBroughtBack` |
+| I10 | Return material to the warehouse | M3, then M2 | `SiteReturnRecords.markReceived` |
+| I13 | Show the budget position | M4 | `RequestRecords.getCommitted` |
+| I17 | Reject a requisition, or cancel an approved one | M1 | `RequestRecords.removeRequisitioned` |
+| I19 | Close an order short | M1 | `RequestRecords.removeRequisitioned` |
+| I20 | Reverse a dispatch, delivery, transfer, use, return or decision | M2 and M3 | `RequestRecords.removeDispatched`, `SiteReturnRecords.undoReceived`, `RequestRecords.removeLost`, `RequestRecords.removeBroughtBack` |
+| I21 | Check a warehouse or project before using it | M1, M3 and M4 | `ProjectRecords.requireActiveProject` |
+| I23 | Run the reconciliation check | M4 | `RequestRecords.getCheckFigures`, `SiteStockRecords.getCheckFigures` |
+| I24 | List what waits for my approval | M1 | `SiteApprovals.getWaitingApprovals` |
+
+When another component calls you, **your** record service checks **your** rules and changes **your** data, using their open transaction. If you refuse, their whole action is cancelled.
+
+## 6. Demonstration, about 5 minutes
+
+*Possible only after implementation. Practise with the demo data.*
+
+1. Say in one sentence what your component does.
+2. Approve 200 bags and show 80 reserved and 120 short.
+3. Confirm 95 of 100 and show both sides.
+4. Show the waste rate and its cost.
+5. Show one blocked action and explain which rule stopped it.
+6. Open the code of "Confirm delivery" and follow it from button to database.
+
+## 7. Exercises
+
+Try first, then open the answer.
+
+### Calculations
+
+<details><summary>Received 500, used 350, wasted 20, returned 30. Site balance?</summary>
+
+500 - 350 - 20 - 30 = 100
+
+</details>
+
+<details><summary>Plan 400, used 410, wasted 10. Variance %?</summary>
+
+420 - 400 = 20. 20 / 400 x 100 = +5%
+
+</details>
+
+<details><summary>Used 95, wasted 5. Waste rate?</summary>
+
+5 / 100 x 100 = 5%
+
+</details>
+
+<details><summary>Approved 200, available 130. Shortage?</summary>
+
+70
+
+</details>
+
+<details><summary>Plan 500, already requested 350. Largest new request?</summary>
+
+150
+
+</details>
+
+<details><summary>Dispatched 60, accepted 58. Missing?</summary>
+
+2
+
+</details>
+
+### API and database
+
+<details><summary>Which collection does site requests use, and which other collections does it point to?</summary>
+
+`siteRequests`. It points to: `materialPlans`, `sites`, `projects`, `warehouses`, `materials`.
+
+</details>
+
+<details><summary>What does `POST /api/v1/site-receipts` do, and which permission does it need?</summary>
+
+It runs `SiteReceiptActions.confirm`. Permission: `site.receipt.confirm`.
+
+</details>
+
+<details><summary>Which HTTP code do you get for wrong input, missing permission, a record that is not yours, and a broken business rule?</summary>
+
+422, 403, 404 and 409.
+
+</details>
+
+<details><summary>Why does editing send a `version`?</summary>
+
+If somebody else saved first, the version is old and the server answers 409, so their change is not lost.
+
+</details>
+
+### Debugging
+
+For each problem say: what could cause it, and where would you look?
+
+<details><summary>Variance shows "Infinity%".</summary>
+
+A plan of zero is not handled. The answer must be N/A.
+
+Look in: `variance.js` and its unit test. *(planned file names)*
+
+</details>
+
+<details><summary>A site engineer opens another site by changing the address.</summary>
+
+The scope check is missing. The correct answer is 404.
+
+Look in: `siteRequest.controller.js`, `common/auth`. *(planned file names)*
+
+</details>
+
+<details><summary>A delivery is confirmed, but the project cost is unchanged.</summary>
+
+Was the event sent to `CostingService.record` in the same transaction?
+
+Look in: `SiteReceiptActions.js`. *(planned file names)*
+
+</details>
+
+<details><summary>Bags and cubic metres are added in one total.</summary>
+
+Totals must be grouped by unit.
+
+Look in: `SiteReports.js`. *(planned file names)*
+
+</details>
+
+### Find it in the code
+
+*Available after implementation. The owner adds the correct file and line, then the others try it.*
+
+1. Where does `SiteReceiptActions.confirm` open its transaction?
+2. Where is "not the same person" checked?
+3. Which line sends the success record to the audit log?
+4. Where are services given to `SiteRequestActions` through the constructor?
+5. Which test proves that a rollback leaves nothing behind?
+6. Change one limit in `variance.js`. Which test fails, and why? Then undo it.
+
+## 8. Viva questions
+
+### Your component
+
+<details><summary>Why is a material plan needed?</summary>
+
+Without a planned quantity you cannot say whether use was too high.
+
+</details>
+
+<details><summary>Is use above the plan the same as waste?</summary>
+
+No. It may come from a changed design. Waste is recorded separately with a reason.
+
+</details>
+
+<details><summary>When does the project start paying for material?</summary>
+
+When the site confirms the receipt. Not when it is bought, used or paid.
+
+</details>
+
+<details><summary>Why can a site not use more than it holds?</summary>
+
+Site stock can never be below zero. More use means a missing receipt or wrong entry.
+
+</details>
+
+<details><summary>Why do sites belong to projects?</summary>
+
+One project can have several places. Stock belongs to a site, the budget to the project.
+
+</details>
+
+<details><summary>What if the warehouse is out of stock?</summary>
+
+Available stock is reserved. The rest becomes a shortage, and M1 can create a requisition.
+
+</details>
+
+<details><summary>What does N/A mean on your report?</summary>
+
+The calculation would divide by zero, so no percentage exists.
+
+</details>
+
+<details><summary>Which services do you call in other modules?</summary>
+
+`StockRecords`, `TransitRecords` and `MaterialRecords` of M2, `BudgetRecords` and `CostingService` of M4.
+
+</details>
+
+### Security, OOP and errors
+
+<details><summary>What is OOP, and where do you use it?</summary>
+
+Organising code into classes that keep data and rules together. We use encapsulation (record services), dependency injection (constructors), inheritance (error classes) and polymorphism (PDF and CSV exporters).
+
+</details>
+
+<details><summary>What is the difference between authentication and authorization?</summary>
+
+Authentication asks who you are (login). Authorization asks what you may do (permission and scope).
+
+</details>
+
+<details><summary>What is a transaction?</summary>
+
+A group of changes that all succeed or all fail.
+
+</details>
+
+<details><summary>How are errors handled?</summary>
+
+Services throw a typed error. One central handler turns it into a clear answer. Unexpected errors show only a request ID.
+
+</details>
+
+<details><summary>Why validate on the server when the form already checks?</summary>
+
+Anybody can send a request without our form. The browser check is only for convenience.
+
+</details>
+
+<details><summary>How are passwords stored?</summary>
+
+Only as an Argon2id hash. Nobody can read the original password.
+
+</details>
+
+<details><summary>Why does a record outside my scope return 404?</summary>
+
+A 403 would confirm that the record exists.
+
+</details>
+
+<details><summary>What is a fake service?</summary>
+
+A small stand-in used only in development and tests. The real service must pass the same tests.
+
+</details>
+
+## 9. Who did what
+
+Filled only from real work. Write the truth, also when a teammate or an AI tool helped. Check it with the Git history.
+
+| Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
+|---|---|---|---|---|---|
+| | *No code yet* | | | | |
+
+## 10. Changes to this guide
+
+| Date | Change |
+|---|---|
+| 2026-12-25 | First version, from the design. Everything is planned |

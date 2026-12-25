@@ -1,0 +1,28 @@
+# Files that Git must never save. A pattern without a leading "/" also applies in subfolders.
+
+# Secrets and settings. Only .env.example (setting names, no values) may be saved.
+.env
+.env.*
+!.env.example
+
+# Private files, different on each laptop
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Downloaded packages
+node_modules/
+
+# Build and test results (created again from the code)
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+*.log
+
+# Copies of the planning package for sharing
+handover/
+
+# Files made by the operating system
+Thumbs.db
+.DS_Store

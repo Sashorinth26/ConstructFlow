@@ -1,0 +1,1142 @@
+# M2 Inventory guide
+
+**Owner:** Member 2 (name not assigned yet)
+**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
+
+## How to read this guide
+
+| State | Meaning |
+|---|---|
+| Planned | Approved or proposed design. The code may not exist |
+| Implemented | The code is in `main`. File paths and method names here are checked against it |
+| Tested | Automatic tests pass. The test files are named here |
+
+File paths marked "planned" come from the design. They become facts only when "Implemented" says Yes.
+
+**Contents:** 1 Your component, 2 One button click, 3 Difficult logic, 4 Features, 5 Working with other components, 6 Demonstration, 7 Exercises, 8 Viva questions, 9 Who did what
+
+## 1. Your component in simple words
+
+Inventory means stock. Your component knows **how much material is in each warehouse, and where every bag went**.
+
+**Story:** A lorry brings 120 bags. Your component checks them, adds only the good ones to stock, sends material to the site, and follows any bag that goes missing on the way.
+
+```mermaid
+flowchart LR
+  A[Purchase order] --> B[Goods receipt] --> C[Warehouse stock]
+  C --> D[Material issue] --> E[On the way] --> F[Site]
+  E --> G[Missing: discrepancy]
+  F --> H[Return receipt] --> C
+  C --> I[Transfer or count]
+```
+
+| Part | Names |
+|---|---|
+| Your folders | `server/src/modules/inventory/`, `client/src/modules/inventory/`, `shared/src/inventory/` |
+| Your collections | `materials`, `warehouses`, `stockBalances`, `reservations`, `stockMovements`, `goodsReceipts`, `materialIssues`, `warehouseTransfers`, `stockAdjustments`, `returnReceipts`, `transitDiscrepancies` |
+| Your action services | `MaterialActions`, `WarehouseActions`, `GoodsReceiptActions`, `MaterialIssueActions`, `WarehouseTransferActions`, `StockAdjustmentActions`, `ReturnReceiptActions`, `TransitDiscrepancyActions` |
+| Your record services | `MaterialRecords`, `StockRecords`, `TransitRecords`, `InventoryApprovals` |
+| Your calculations | `replenishment.js`, `stockRules.js` |
+| Your difficult queries | `StockBalanceRepository`, `StockMovementRepository` |
+| Your shared work for the team | The quantity helper, document numbers, demo data, the local database setup, and PDF and CSV exports |
+
+## 2. What happens when you click a button
+
+Example: the user presses **"Post receipt"**. *(Planned journey. Real code and line numbers are added after implementation.)*
+
+| Step | Where | What happens |
+|---|---|---|
+| 1 | React page | The button asks for confirmation, then calls `goodsReceiptApi.js` |
+| 2 | `goodsReceiptApi.js` | Sends `POST /api/v1/goods-receipts/:id/post` with the security token and a key that stops repeats |
+| 3 | Middleware | Checks: logged in? Token correct? Permission? Input valid? |
+| 4 | Controller | Reads the input and the user, then calls `GoodsReceiptActions.post` |
+| 5 | Action service | Checks assignment, status and "different person". Opens one transaction |
+| 6 | Inside the transaction | Asks `OrderRecords.addAccepted` of M1. Adds stock with `StockRecords.receive`. Asks `CostingService.record` of M4. Changes the status to POSTED |
+| 7 | Models | Mongoose saves the changes in MongoDB |
+| 8 | Audit log | "Who did what" is saved in the same transaction |
+| 9 | Commit | Everything becomes permanent together. On any error, nothing is saved |
+| 10 | Back to React | The answer arrives. The list refreshes and the stock is now higher |
+
+## 3. Difficult logic, step by step
+
+These parts are special to you. Study them first.
+
+### 3.1 On hand, reserved and available
+
+`available = on hand - reserved`
+
+| Event | On hand | Reserved | Available |
+|---|---|---|---|
+| Opening stock | 80 | 0 | 80 |
+| Site request approved, 80 reserved | 80 | 80 | 0 |
+| 120 bags accepted and reserved for the same request | 200 | 200 | 0 |
+| 200 bags dispatched | 0 | 0 | 0 |
+
+Reserved bags are still in the building, but they are promised to somebody.
+
+### 3.2 Missing deliveries
+
+| Event | In warehouse | On the way | At site | Company loss |
+|---|---|---|---|---|
+| Start | 200 | 0 | 0 | 0 |
+| 100 dispatched | 100 | 100 | 0 | 0 |
+| Site confirms 95 | 100 | 5 | 95 | 0 |
+| Finance manager authorizes the loss | 100 | 0 | 95 | 5 |
+| Replacement of 5 sent and confirmed | 95 | 0 | 100 | 5 |
+
+The four numbers always add up to 200. No bag appears or disappears.
+
+### 3.3 Two people, one last bag
+
+10 bags are available. Two storekeepers send 8 at the same moment. The database changes stock only *if enough is available at that moment*. The first change leaves 2. The second finds only 2, so it is refused with `INSUFFICIENT_STOCK`. Without this check, stock would become -6.
+
+### 3.4 Replenishment
+
+`projected = available + incoming refill`. If projected is not above the reorder level, suggest `target - projected`.
+
+On hand 200, reserved 120, incoming 20, reorder level 150, target 300: available = 80, projected = 100, suggestion = **200**.
+
+## 4. Features
+
+Every feature has the same headings, so you can find answers quickly. API answers follow the common shape in `design/05_API_CONTRACT.md`.
+
+### M2.1 Materials
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** The same material has different names and units in different places.
+- **Why we need it:** Quantities can be compared only when the unit is fixed.
+- **How to use it:** Open Materials. Press "Add material". Choose category, unit and decimals. Save.
+
+**Rules and calculations.** Unit and decimals are locked after the first use (D14). A used material is deactivated, never deleted. Inactive blocks only new work. Existing orders, deliveries and corrections can be finished (D61).
+
+> **Example:** Cement: unit bag, 0 decimals, so 1.5 is refused. Sand: unit m³, 3 decimals, so 1.5 is saved as 1500 thousandths.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Materials | `/materials` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/materials` | - | - |
+| Details | `GET /api/v1/materials/:id` | - | - |
+| Create | `POST /api/v1/materials` | name, category, unit, decimals | - |
+| Edit | `PATCH /api/v1/materials/:id` | changed fields, version | - |
+| Deactivate (blocks new work only (D61)) | `POST /api/v1/materials/:id/deactivate` | reason | - |
+| Activate | `POST /api/v1/materials/:id/activate` | - | - |
+
+**Example request:** `POST /api/v1/materials`
+
+```json
+{ "name": "Portland cement 50 kg", "category": "CEMENT", "unit": "BAG", "decimals": 0 }
+```
+
+**Answer:** `{ "data": { "id": "...", "code": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/inventory/pages/` | The screens above |
+| Calls to the server | `client/src/modules/inventory/api/materialApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/inventory/routes/material.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/inventory/controllers/material.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/inventory/actions/MaterialActions.js` | Class `MaterialActions`. Runs each action in one transaction |
+| Model | `server/src/modules/inventory/models/material.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`materials`: cement, steel, sand and so on. Must be unique or fast to find: code.
+
+| Field | Type |
+|---|---|
+| `code` | text, unique |
+| `name` | text |
+| `category` | fixed list |
+| `unit` | fixed list |
+| `decimals` | 0 to 3 |
+| `firstUsedAt` | time, locks unit and decimals |
+| `active` | yes/no |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `inventory.material.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Finance officer, Finance manager, Owner / auditor |
+| `inventory.material.manage` | Warehouse manager |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INVALID_INPUT` | A field is missing or wrong |
+| `DUPLICATE_NUMBER` | This number or record already exists |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Encapsulation:** the unit lock is one rule in one place.
+
+**Other modules**
+
+- It calls: None outside M2.
+- It is called by: M1 and M3 use `MaterialRecords.requireActive` for new work. M1, M3 and M4 use `MaterialRecords.get` for existing work.
+
+**Transaction.** One record and its audit entry. If one part fails, everything is cancelled.
+
+**Test it alone.** Enter 1.5 bags: refused. Enter 1.5 m³: accepted.
+
+**Show it in the viva.** Show why the unit field is locked on a used material.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M2.2 Warehouses and stock levels
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Nobody knows how much stock each warehouse really has.
+- **Why we need it:** Buying and sending depend on correct stock.
+- **How to use it:** The administrator creates the warehouse. The warehouse manager posts opening stock once, and sets reorder and target levels.
+
+**Rules and calculations.** available = on hand - reserved. Opening stock needs a unit cost and is possible once per material. Suggest = target - projected, if projected <= reorder level. An inactive warehouse accepts no new work, but its existing work can be finished (D61).
+
+> **Example:** On hand 200, reserved 120: available 80. Incoming refill 20: projected 100. Reorder 150, target 300: suggest 200.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Warehouses | `/warehouses` | List + side form |
+| Stock balances, opening stock, levels | `/stock` | List + side form |
+| Stock movements | `/stock/movements` | List |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/warehouses` | - | - |
+| Details | `GET /api/v1/warehouses/:id` | - | - |
+| Create | `POST /api/v1/warehouses` | name, address | - |
+| Edit | `PATCH /api/v1/warehouses/:id` | changed fields, version | - |
+| Deactivate (refused while it holds stock. Blocks new work only (D61)) | `POST /api/v1/warehouses/:id/deactivate` | reason | - |
+| Activate | `POST /api/v1/warehouses/:id/activate` | - | - |
+| See stock balances (on hand, reserved, available) | `GET /api/v1/stock-balances` | - | - |
+| Change stock balances settings | `PUT /api/v1/stock-balances/settings` | warehouseId, materialId, reorderLevel, targetLevel, version | - |
+| Create opening stock (once per warehouse and material) | `POST /api/v1/opening-stock` | warehouseId, materialId, quantity, unitCost | Yes |
+| See stock movements | `GET /api/v1/stock-movements` | - | - |
+
+**Example request:** `POST /api/v1/opening-stock`
+
+```json
+{ "warehouseId": "...", "materialId": "...", "quantity": "80", "unitCost": "1900.00" }
+```
+
+**Answer:** `{ "data": { "id": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/inventory/pages/` | The screens above |
+| Calls to the server | `client/src/modules/inventory/api/warehouseApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/inventory/routes/warehouse.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/inventory/controllers/warehouse.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/inventory/actions/WarehouseActions.js` | Class `WarehouseActions`. Runs each action in one transaction |
+| Model | `server/src/modules/inventory/models/warehouse.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`warehouses`: storage places. Must be unique or fast to find: code.
+
+| Field | Type |
+|---|---|
+| `code` | text, unique |
+| `name`, `address` | text |
+| `active` | yes/no |
+
+`stockBalances`: how much is in each warehouse now. Must be unique or fast to find: warehouse + material.
+
+| Field | Type |
+|---|---|
+| `warehouseId` | link to warehouses |
+| `materialId` | link to materials |
+| `onHandQuantity` | quantity |
+| `reservedQuantity` | quantity |
+| `reorderLevel` | quantity |
+| `targetLevel` | quantity |
+
+`reservations`: stock promised to a site request. Must be unique or fast to find: request line + balance.
+
+| Field | Type |
+|---|---|
+| `stockBalanceId` | link to stockBalances |
+| `siteRequestId` | link to siteRequests |
+| `siteRequestLineId` | line |
+| `quantity` | quantity |
+
+`stockMovements`: history of every stock change. Must be unique or fast to find: source + line + type + balance; balance + time.
+
+| Field | Type |
+|---|---|
+| `stockBalanceId` | link to stockBalances |
+| `type` | fixed list |
+| `signedQuantity` | quantity |
+| `quantityAfter` | quantity |
+| `sourceType`, `sourceId`, `sourceLineId` | source |
+| `occurredAt` | time |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `inventory.warehouse.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Finance manager, Administrator, Owner / auditor |
+| `inventory.warehouse.manage` | Administrator |
+| `inventory.stock.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Project manager, Finance manager, Owner / auditor |
+| `inventory.stock.configure` | Warehouse manager |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `DUPLICATE_NUMBER` | This number or record already exists |
+| `OLD_VERSION` | Somebody changed the record after you opened it |
+
+**OOP.** **Encapsulation:** nobody can set stock directly. `StockRecords` offers only safe methods.
+
+**Other modules**
+
+- It calls: `CostingService.record`, `OrderRecords.getOpenRefill`, `RequisitionRecords.getUnorderedRefill`.
+- It is called by: M1 and M3 use `StockRecords.getAvailable`.
+
+**Transaction.** Opening stock saves balance, movement and value together. If one part fails, everything is cancelled.
+
+**Test it alone.** Unit test `replenishment.js` with the example.
+
+**Show it in the viva.** Show available stock and explain the suggestion of 200.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M2.3 Goods receipts
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Deliveries are signed without checking, and damaged goods enter stock.
+- **Why we need it:** Only good material that was ordered should become stock.
+- **How to use it:** The storekeeper opens the order, presses "Receive goods", and enters delivered, accepted and rejected. The warehouse manager checks and posts.
+
+**Rules and calculations.** delivered = accepted + rejected. Accepted <= open order quantity (D18). Only accepted enters stock. Goods bought for an open request are reserved for it, and lower what is still being bought by the same number, in the same transaction (D57). If the request was closed, they become free stock (D58).
+
+> **Example:** Ordered 120. Delivered 120, accepted 118, rejected 2. Stock rises by 118. Value rises by 118 x 1,920 = 226,560. Two bags are still open.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Goods receipts | `/goods-receipts` | List |
+| Goods receipt form | `/goods-receipts/new` | Multi-line form |
+| Goods receipt details | `/goods-receipts/:id` | Details + posting |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/goods-receipts` | - | - |
+| Details | `GET /api/v1/goods-receipts/:id` | - | - |
+| Create draft | `POST /api/v1/goods-receipts` | purchaseOrderId, deliveryNoteNumber, receivedDate, lines[orderLineId, delivered, accepted, rejected, reason] | - |
+| Edit draft | `PATCH /api/v1/goods-receipts/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/goods-receipts/:id` | version | - |
+| Post (DRAFT to POSTED) | `POST /api/v1/goods-receipts/:id/post` | - | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/goods-receipts/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/goods-receipts`
+
+```json
+{ "purchaseOrderId": "...", "deliveryNoteNumber": "DN-5521", "receivedDate": "2026-12-25",
+  "lines": [{ "orderLineId": "...", "delivered": "120", "accepted": "118", "rejected": "2", "reason": "TORN_BAGS" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/inventory/pages/` | The screens above |
+| Calls to the server | `client/src/modules/inventory/api/goodsReceiptApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/inventory/routes/goodsReceipt.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/inventory/controllers/goodsReceipt.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/inventory/actions/GoodsReceiptActions.js` | Class `GoodsReceiptActions`. Runs each action in one transaction |
+| Model | `server/src/modules/inventory/models/goodsReceipt.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`goodsReceipts`: deliveries from suppliers (grn). Must be unique or fast to find: number; order.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `purchaseOrderId` | link to purchaseOrders |
+| `warehouseId` | link to warehouses |
+| `deliveryNoteNumber` | text |
+| `receivedDate` | date |
+| `status` | status |
+| `lines` | 1 to 20 material lines: orderLineId; materialId (link to materials) and a copy of its code, name and unit; deliveredQuantity; acceptedQuantity; releasedQuantity, accepted for the site request (D58); rejectedQuantity; rejectReason |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `inventory.receipt.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Finance officer, Finance manager, Owner / auditor |
+| `inventory.receipt.prepare` | Storekeeper |
+| `inventory.receipt.post` | Warehouse manager. Not the person who did the previous step |
+| `inventory.receipt.reverse` | Warehouse manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `EXCEEDS_ORDER` | More than the order allows |
+| `SAME_PERSON` | You cannot approve your own work |
+| `HAS_DEPENDENT_RECORDS` | Later records depend on this one |
+
+**OOP.** **Composition and dependency injection:** `GoodsReceiptActions` is built from the services it needs.
+
+**Other modules**
+
+- It calls: `OrderRecords.addAccepted`, `RequestRecords.removeRequisitioned`, `RequestRecords.addReserved`, `CostingService.record`.
+- It is called by: M1 uses `StockRecords.getReceiptFacts`. M4 checks the order totals that this creates.
+
+**Transaction.** Order total, stock, movement, reservation, value and audit are saved together, or none. If one part fails, everything is cancelled.
+
+**Test it alone.** Use fake `OrderRecords` and `CostingService`. Make costing fail: stock must not change.
+
+**Show it in the viva.** Post a receipt, then show stock, movement and order total.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M2.4 Material issues
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Material leaves the warehouse without a record, or never arrives.
+- **Why we need it:** The company must know where every bag is.
+- **How to use it:** The storekeeper opens an approved request and prepares the issue. The warehouse manager dispatches it. Missing quantity appears under Transit discrepancies.
+
+**Rules and calculations.** Cannot send more than on hand or approved. Missing material stays in transit until the finance manager decides. A replacement is a new issue after the decision (D11). A project on hold gets no new dispatch. The correct entry after a reversal is allowed, if it names the reversed issue (D62).
+
+> **Example:** 100 sent, 95 arrive. 5 stay in transit. After the loss is authorized, 5 more can be sent. The project pays for 100, the company loss is 5.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Material issues | `/material-issues` | List |
+| Material issue form | `/material-issues/new` | Multi-line form |
+| Material issue details | `/material-issues/:id` | Details + dispatch |
+| Transit discrepancies | `/transit-discrepancies` | List + decision panel |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/material-issues` | - | - |
+| Details | `GET /api/v1/material-issues/:id` | - | - |
+| Create draft | `POST /api/v1/material-issues` | siteRequestId, vehicleNumber, replacesDiscrepancyId, correctsId, lines[requestLineId, quantity] | - |
+| Edit draft | `PATCH /api/v1/material-issues/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/material-issues/:id` | version | - |
+| Dispatch (DRAFT to DISPATCHED) | `POST /api/v1/material-issues/:id/dispatch` | - | Yes |
+| Reverse (DISPATCHED to REVERSED) | `POST /api/v1/material-issues/:id/reverse` | reason | Yes |
+| See reservations | `GET /api/v1/reservations` | - | - |
+| See transit discrepancies | `GET /api/v1/transit-discrepancies` | - | - |
+| Details | `GET /api/v1/transit-discrepancies/:id` | - | - |
+| Confirm found (OPEN to FOUND) | `POST /api/v1/transit-discrepancies/:id/confirm-found` | note | Yes |
+| Decide (OPEN, FOUND to LOSS_AUTHORIZED or RETURNED_TO_STOCK) | `POST /api/v1/transit-discrepancies/:id/decide` | decision, note | Yes |
+| Reverse (LOSS_AUTHORIZED to FOUND) | `POST /api/v1/transit-discrepancies/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/material-issues`
+
+```json
+{ "siteRequestId": "...", "vehicleNumber": "LX-0000", "lines": [{ "requestLineId": "...", "quantity": "100" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/inventory/pages/` | The screens above |
+| Calls to the server | `client/src/modules/inventory/api/materialIssueApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/inventory/routes/materialIssue.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/inventory/controllers/materialIssue.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/inventory/actions/MaterialIssueActions.js` | Class `MaterialIssueActions`. Runs each action in one transaction |
+| Model | `server/src/modules/inventory/models/materialIssue.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`materialIssues`: material sent to sites. Must be unique or fast to find: number; request; site + status; corrected record (active).
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `siteRequestId` | link to siteRequests |
+| `siteId` | link to sites |
+| `projectId` | link to projects |
+| `warehouseId` | link to warehouses |
+| `vehicleNumber` | text |
+| `replacesDiscrepancyId` | link to (optional) transitDiscrepancies |
+| `correctsId` | link to (optional) materialIssues |
+| `status` | status |
+| `lines` | 1 to 20 material lines: requestLineId; materialId (link to materials) and a copy of its code, name and unit; dispatchedQuantity; receivedQuantity; missingQuantity |
+
+`transitDiscrepancies`: material missing on the way. Must be unique or fast to find: number; source + line (active); status.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `materialIssueId` | link to (optional) materialIssues |
+| `warehouseTransferId` | link to (optional) warehouseTransfers |
+| `sourceLineId` | line |
+| `materialId` | link to materials |
+| `missingQuantity` | quantity |
+| `reasonCode`, `note` | text |
+| `reportedBy` | link to users |
+| `foundBy` | link to (optional) users |
+| `decision` | type, by, time, note |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `inventory.issue.read` | Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Owner / auditor |
+| `inventory.issue.prepare` | Storekeeper |
+| `inventory.issue.dispatch` | Warehouse manager. Not the person who did the previous step |
+| `inventory.issue.reverse` | Warehouse manager. Not the person who did the previous step |
+| `inventory.stock.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Project manager, Finance manager, Owner / auditor |
+| `inventory.discrepancy.read` | Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Finance manager, Owner / auditor |
+| `inventory.discrepancy.confirmFound` | Warehouse manager |
+| `inventory.discrepancy.decide` | Finance manager. Not the person who did the previous step |
+| `inventory.discrepancy.reverse` | Finance manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INSUFFICIENT_STOCK` | Not enough stock |
+| `EXCEEDS_REQUEST` | More than the request or plan allows |
+| `DISCREPANCY_OPEN` | Missing material is not decided yet |
+
+**OOP.** **Abstraction:** M3 calls `confirmIssue` and does not know how discrepancies are stored.
+
+**Other modules**
+
+- It calls: `RequestRecords.addDispatched`, `RequestRecords.addLost`, `CostingService.record`.
+- It is called by: M3 uses `TransitRecords.confirmIssue`.
+
+**Transaction.** Stock, reservation, request line, value and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Send two issues of 8 from 10 available at the same moment: one must fail.
+
+**Show it in the viva.** Send 100, receive 95, then try a replacement before the decision.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M2.5 Warehouse transfers
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** One warehouse buys material that another already has.
+- **Why we need it:** Moving stock is cheaper than buying.
+- **How to use it:** Choose both warehouses, material and quantity. The manager dispatches. The other warehouse receives.
+
+**Rules and calculations.** Only available stock can move. Value moves unchanged. Missing quantity becomes a discrepancy.
+
+> **Example:** 50 sent, 48 received: 2 stay in transit until the decision.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Warehouse transfers | `/warehouse-transfers` | List + side form |
+| Transfer details | `/warehouse-transfers/:id` | Details + receive |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/warehouse-transfers` | - | - |
+| Details | `GET /api/v1/warehouse-transfers/:id` | - | - |
+| Create draft | `POST /api/v1/warehouse-transfers` | fromWarehouseId, toWarehouseId, materialId, quantity, correctsId | - |
+| Edit draft | `PATCH /api/v1/warehouse-transfers/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/warehouse-transfers/:id` | version | - |
+| Dispatch (DRAFT to DISPATCHED) | `POST /api/v1/warehouse-transfers/:id/dispatch` | - | Yes |
+| Receive (DISPATCHED to RECEIVED) | `POST /api/v1/warehouse-transfers/:id/receive` | receivedQuantity, missingQuantity, reason | Yes |
+| Reverse (DISPATCHED, RECEIVED to REVERSED or DISPATCHED) | `POST /api/v1/warehouse-transfers/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/warehouse-transfers`
+
+```json
+{ "fromWarehouseId": "...", "toWarehouseId": "...", "materialId": "...", "quantity": "50" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/inventory/pages/` | The screens above |
+| Calls to the server | `client/src/modules/inventory/api/warehouseTransferApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/inventory/routes/warehouseTransfer.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/inventory/controllers/warehouseTransfer.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/inventory/actions/WarehouseTransferActions.js` | Class `WarehouseTransferActions`. Runs each action in one transaction |
+| Model | `server/src/modules/inventory/models/warehouseTransfer.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`warehouseTransfers`: material moved between warehouses. Must be unique or fast to find: number; corrected record (active); to warehouse + status.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `fromWarehouseId` | link to warehouses |
+| `toWarehouseId` | link to warehouses |
+| `materialId` | link to materials |
+| `quantity` | quantity |
+| `receivedQuantity` | quantity |
+| `missingQuantity` | quantity |
+| `correctsId` | link to (optional) warehouseTransfers |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `inventory.transfer.read` | Storekeeper, Warehouse manager, Finance manager, Owner / auditor |
+| `inventory.transfer.prepare` | Storekeeper |
+| `inventory.transfer.dispatch` | Warehouse manager. Not the person who did the previous step |
+| `inventory.transfer.receive` | Warehouse manager |
+| `inventory.transfer.reverse` | Warehouse manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INSUFFICIENT_STOCK` | Not enough stock |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Reuse:** the same `StockRecords` methods serve issues, transfers and returns.
+
+**Other modules**
+
+- It calls: `CostingService.record`.
+- It is called by: None.
+
+**Transaction.** Each step saves stock, movement and value together. If one part fails, everything is cancelled.
+
+**Test it alone.** Transfer more than available: refused.
+
+**Show it in the viva.** Show stock in both warehouses before, during and after.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M2.6 Stock adjustments
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Physical stock and the system slowly become different.
+- **Why we need it:** Decisions need the real quantity.
+- **How to use it:** Count the material. Enter the counted quantity and reason. The manager posts.
+
+**Rules and calculations.** Only for count differences, never to correct a goods receipt (D10). Difference is calculated by the server.
+
+> **Example:** System 100, counted 97: difference = -3.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Stock adjustments | `/stock-adjustments` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/stock-adjustments` | - | - |
+| Details | `GET /api/v1/stock-adjustments/:id` | - | - |
+| Create draft | `POST /api/v1/stock-adjustments` | warehouseId, materialId, countedQuantity, reason | - |
+| Edit draft | `PATCH /api/v1/stock-adjustments/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/stock-adjustments/:id` | version | - |
+| Post (DRAFT to POSTED) | `POST /api/v1/stock-adjustments/:id/post` | - | Yes |
+
+**Example request:** `POST /api/v1/stock-adjustments`
+
+```json
+{ "warehouseId": "...", "materialId": "...", "countedQuantity": "97", "reason": "MONTHLY_COUNT" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/inventory/pages/` | The screens above |
+| Calls to the server | `client/src/modules/inventory/api/stockAdjustmentApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/inventory/routes/stockAdjustment.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/inventory/controllers/stockAdjustment.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/inventory/actions/StockAdjustmentActions.js` | Class `StockAdjustmentActions`. Runs each action in one transaction |
+| Model | `server/src/modules/inventory/models/stockAdjustment.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`stockAdjustments`: differences found by counting. Must be unique or fast to find: number.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `stockBalanceId` | link to stockBalances |
+| `systemQuantity` | quantity |
+| `countedQuantity` | quantity |
+| `differenceQuantity` | quantity, calculated |
+| `reason` | text |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `inventory.adjustment.read` | Storekeeper, Warehouse manager, Finance manager, Owner / auditor |
+| `inventory.adjustment.prepare` | Storekeeper |
+| `inventory.adjustment.post` | Warehouse manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `SAME_PERSON` | You cannot approve your own work |
+| `OLD_VERSION` | Somebody changed the record after you opened it |
+| `INSUFFICIENT_STOCK` | Not enough stock |
+
+**OOP.** **Encapsulation:** the difference is calculated by the service, never accepted from the browser.
+
+**Other modules**
+
+- It calls: `CostingService.record`.
+- It is called by: None.
+
+**Transaction.** Balance, movement and value together. If one part fails, everything is cancelled.
+
+**Test it alone.** Count less than the reserved quantity: check that the rule refuses it.
+
+**Show it in the viva.** Post a difference of -3 and show the movement.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M2.7 Return receipts
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Unused material stays at the site and is forgotten.
+- **Why we need it:** Good returned material can be used again.
+- **How to use it:** Open a dispatched site return. Enter usable, unusable and missing. The manager posts.
+
+**Rules and calculations.** usable + unusable + missing = returned quantity. Only usable enters stock and reduces the project cost (D12, D41).
+
+> **Example:** 10 returned: 8 usable, 2 damaged. Stock rises by 8. The project keeps the cost of 2.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Return receipts | `/return-receipts` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/return-receipts` | - | - |
+| Details | `GET /api/v1/return-receipts/:id` | - | - |
+| Create draft | `POST /api/v1/return-receipts` | siteReturnId, usable, unusable, missing, reason | - |
+| Edit draft | `PATCH /api/v1/return-receipts/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/return-receipts/:id` | version | - |
+| Post (DRAFT to POSTED) | `POST /api/v1/return-receipts/:id/post` | - | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/return-receipts/:id/reverse` | reason | Yes |
+
+**Example request:** `POST /api/v1/return-receipts`
+
+```json
+{ "siteReturnId": "...", "usable": "8", "unusable": "2", "missing": "0", "reason": "WET_BAGS" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/inventory/pages/` | The screens above |
+| Calls to the server | `client/src/modules/inventory/api/returnReceiptApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/inventory/routes/returnReceipt.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/inventory/controllers/returnReceipt.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/inventory/actions/ReturnReceiptActions.js` | Class `ReturnReceiptActions`. Runs each action in one transaction |
+| Model | `server/src/modules/inventory/models/returnReceipt.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`returnReceipts`: material received back from sites. Must be unique or fast to find: number; site return (active).
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `siteReturnId` | link to siteReturns |
+| `warehouseId` | link to warehouses |
+| `usableQuantity` | quantity |
+| `unusableQuantity` | quantity |
+| `missingQuantity` | quantity |
+| `reason` | text |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `inventory.returnReceipt.read` | Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Owner / auditor |
+| `inventory.returnReceipt.prepare` | Storekeeper |
+| `inventory.returnReceipt.post` | Warehouse manager. Not the person who did the previous step |
+| `inventory.returnReceipt.reverse` | Warehouse manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INVALID_INPUT` | A field is missing or wrong |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Dependency injection:** site returns and costing are given to the class, not created inside it.
+
+**Other modules**
+
+- It calls: `SiteReturnRecords.markReceived`, `CostingService.record`.
+- It is called by: None.
+
+**Transaction.** Stock, site return, value and audit together. If one part fails, everything is cancelled.
+
+**Test it alone.** Use a fake return of 10. Enter 8 + 1 + 0: refused, because the total is 9.
+
+**Show it in the viva.** Receive 8 good and 2 damaged, then show the project cost.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+## 5. Working with other components
+
+Full details of each connection are in `MASTER_SYSTEM_GUIDE.md`, section 9.
+
+### You start it and call others
+
+| ID | Action | You call | If it fails |
+|---|---|---|---|
+| I4 | Post a goods receipt | `OrderRecords.addAccepted` (M1), `RequestRecords.removeRequisitioned` (M3), `RequestRecords.addReserved` (M3), `CostingService.record` (M4) | Stock, order, allocation and value all stay as before |
+| I5 | Reverse a goods receipt | `OrderRecords.removeAccepted` (M1), `RequestRecords.removeReserved` (M3), `RequestRecords.addRequisitioned` (M3), `CostingService.reverse` (M4) | Refused with `HAS_DEPENDENT_RECORDS` |
+| I6 | Dispatch material to a site | `RequestRecords.addDispatched` (M3), `CostingService.record` (M4) | Material stays in the warehouse |
+| I8 | Decide about missing material | `RequestRecords.addLost` (M3), `RequestRecords.addBroughtBack` (M3), `CostingService.record` (M4) | Discrepancy stays open |
+| I10 | Return material to the warehouse | `CostingService.record` (M4), `SiteReturnRecords.markReceived` (M3) | The failed step changes nothing |
+| I14 | Show replenishment suggestions | `OrderRecords.getOpenRefill` (M1), `RequisitionRecords.getUnorderedRefill` (M1) | An error is shown, no partial suggestion |
+| I16 | Transfer, count or post opening stock | `CostingService.record` (M4) | Stock stays as before |
+| I20 | Reverse a dispatch, delivery, transfer, use, return or decision | `RequestRecords.removeDispatched` (M3), `SiteReturnRecords.undoReceived` (M3), `RequestRecords.removeLost` (M3), `RequestRecords.removeBroughtBack` (M3), `CostingService.reverse` (M4) | Everything stays as it was before the reversal |
+
+### Others start it and call you
+
+| ID | Action | Started by | Your method that runs |
+|---|---|---|---|
+| I1 | Approve a site request | M3 | `StockRecords.reserve` |
+| I7 | Confirm a delivery at the site | M3 | `TransitRecords.confirmIssue` |
+| I15 | Check a material before using it | M1, M3 and M4 | `MaterialRecords.requireActive`, `MaterialRecords.get` |
+| I18 | Close a site request | M3 | `StockRecords.release` |
+| I20 | Reverse a dispatch, delivery, transfer, use, return or decision | M2 and M3 | `TransitRecords.undoConfirm` |
+| I21 | Check a warehouse or project before using it | M1, M3 and M4 | `StockRecords.requireActiveWarehouse` |
+| I22 | Show supplier performance | M1 | `StockRecords.getReceiptFacts` |
+| I23 | Run the reconciliation check | M4 | `StockRecords.getCheckFigures`, `TransitRecords.getCheckFigures` |
+| I24 | List what waits for my approval | M1 | `InventoryApprovals.getWaitingApprovals` |
+
+When another component calls you, **your** record service checks **your** rules and changes **your** data, using their open transaction. If you refuse, their whole action is cancelled.
+
+## 6. Demonstration, about 5 minutes
+
+*Possible only after implementation. Practise with the demo data.*
+
+1. Say in one sentence what your component does.
+2. Post a receipt, then show stock, movement and order total.
+3. Send 100, receive 95, then try a replacement before the decision.
+4. Show one blocked action and explain which rule stopped it.
+5. Open the code of "Post receipt" and follow it from button to database.
+
+## 7. Exercises
+
+Try first, then open the answer.
+
+### Calculations
+
+<details><summary>On hand 150, reserved 60. Available?</summary>
+
+150 - 60 = 90
+
+</details>
+
+<details><summary>Delivered 100, rejected 7. How many enter stock?</summary>
+
+100 - 7 = 93
+
+</details>
+
+<details><summary>System 240, counted 236. Difference?</summary>
+
+-4
+
+</details>
+
+<details><summary>Available 40, incoming 30, reorder 100, target 250. Suggestion?</summary>
+
+Projected 70, below 100: 250 - 70 = 180
+
+</details>
+
+<details><summary>60 sent, 57 received. How many need a decision?</summary>
+
+3
+
+</details>
+
+<details><summary>Returned 20: usable 15, missing 1. Unusable?</summary>
+
+20 - 15 - 1 = 4
+
+</details>
+
+### API and database
+
+<details><summary>Which collection does goods receipts use, and which other collections does it point to?</summary>
+
+`goodsReceipts`. It points to: `purchaseOrders`, `warehouses`, `materials`.
+
+</details>
+
+<details><summary>What does `POST /api/v1/goods-receipts/:id/post` do, and which permission does it need?</summary>
+
+It runs `GoodsReceiptActions.post`. Permission: `inventory.receipt.post`.
+
+</details>
+
+<details><summary>Which HTTP code do you get for wrong input, missing permission, a record that is not yours, and a broken business rule?</summary>
+
+422, 403, 404 and 409.
+
+</details>
+
+<details><summary>Why does editing send a `version`?</summary>
+
+If somebody else saved first, the version is old and the server answers 409, so their change is not lost.
+
+</details>
+
+### Debugging
+
+For each problem say: what could cause it, and where would you look?
+
+<details><summary>Stock rises twice after one receipt.</summary>
+
+Was the button pressed twice? Check the status check and the `Idempotency-Key`. A movement for the same line must be unique.
+
+Look in: `GoodsReceiptActions.js`, `stockMovement.model.js`. *(planned file names)*
+
+</details>
+
+<details><summary>The balance says 95, but movements add up to 100.</summary>
+
+Something changed the balance without a movement. Search for updates outside `StockRecords`.
+
+Look in: `StockRecords.js`. *(planned file names)*
+
+</details>
+
+<details><summary>A storekeeper sees another warehouse.</summary>
+
+The scope check or the list filter is missing.
+
+Look in: `goodsReceipt.controller.js`, `common/auth`. *(planned file names)*
+
+</details>
+
+<details><summary>1.5 bags are accepted.</summary>
+
+The unit's decimals are not checked on the server.
+
+Look in: `shared/src/quantity.js`. *(planned file names)*
+
+</details>
+
+### Find it in the code
+
+*Available after implementation. The owner adds the correct file and line, then the others try it.*
+
+1. Where does `GoodsReceiptActions.post` open its transaction?
+2. Where is "not the same person" checked?
+3. Which line sends the success record to the audit log?
+4. Where are services given to `GoodsReceiptActions` through the constructor?
+5. Which test proves that a rollback leaves nothing behind?
+6. Change one limit in `replenishment.js`. Which test fails, and why? Then undo it.
+
+## 8. Viva questions
+
+### Your component
+
+<details><summary>Why does only accepted quantity enter stock?</summary>
+
+Rejected goods belong to the supplier and cannot be used. Counting them would show stock that does not exist.
+
+</details>
+
+<details><summary>What is the difference between on hand and available?</summary>
+
+On hand is in the building. Available is on hand minus what is promised to approved requests.
+
+</details>
+
+<details><summary>Why do you keep movements and a balance?</summary>
+
+The balance is fast to read. Movements explain how it became that number. They must always agree.
+
+</details>
+
+<details><summary>Why not correct a wrong receipt with a stock adjustment?</summary>
+
+The order and the cost would stay wrong. A linked reversal corrects all of them together.
+
+</details>
+
+<details><summary>How do you stop negative stock?</summary>
+
+The change and the check happen in one database step, inside a transaction.
+
+</details>
+
+<details><summary>What happens to material that never arrives?</summary>
+
+It stays in transit until the finance manager decides. Then it is found or becomes a company loss.
+
+</details>
+
+<details><summary>Is replenishment AI?</summary>
+
+No. It is a simple formula using levels that a manager sets.
+
+</details>
+
+<details><summary>Why does your module not calculate costs?</summary>
+
+M4 owns value. You report the quantity event and M4 records its value in the same transaction.
+
+</details>
+
+### Security, OOP and errors
+
+<details><summary>What is OOP, and where do you use it?</summary>
+
+Organising code into classes that keep data and rules together. We use encapsulation (record services), dependency injection (constructors), inheritance (error classes) and polymorphism (PDF and CSV exporters).
+
+</details>
+
+<details><summary>What is the difference between authentication and authorization?</summary>
+
+Authentication asks who you are (login). Authorization asks what you may do (permission and scope).
+
+</details>
+
+<details><summary>What is a transaction?</summary>
+
+A group of changes that all succeed or all fail.
+
+</details>
+
+<details><summary>How are errors handled?</summary>
+
+Services throw a typed error. One central handler turns it into a clear answer. Unexpected errors show only a request ID.
+
+</details>
+
+<details><summary>Why validate on the server when the form already checks?</summary>
+
+Anybody can send a request without our form. The browser check is only for convenience.
+
+</details>
+
+<details><summary>How are passwords stored?</summary>
+
+Only as an Argon2id hash. Nobody can read the original password.
+
+</details>
+
+<details><summary>Why does a record outside my scope return 404?</summary>
+
+A 403 would confirm that the record exists.
+
+</details>
+
+<details><summary>What is a fake service?</summary>
+
+A small stand-in used only in development and tests. The real service must pass the same tests.
+
+</details>
+
+## 9. Who did what
+
+Filled only from real work. Write the truth, also when a teammate or an AI tool helped. Check it with the Git history.
+
+| Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
+|---|---|---|---|---|---|
+| | *No code yet* | | | | |
+
+## 10. Changes to this guide
+
+| Date | Change |
+|---|---|
+| 2026-12-25 | First version, from the design. Everything is planned |

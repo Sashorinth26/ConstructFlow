@@ -1,0 +1,1014 @@
+# M1 Procurement guide
+
+**Owner:** Member 1 (name not assigned yet)
+**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
+
+## How to read this guide
+
+| State | Meaning |
+|---|---|
+| Planned | Approved or proposed design. The code may not exist |
+| Implemented | The code is in `main`. File paths and method names here are checked against it |
+| Tested | Automatic tests pass. The test files are named here |
+
+File paths marked "planned" come from the design. They become facts only when "Implemented" says Yes.
+
+**Contents:** 1 Your component, 2 One button click, 3 Difficult logic, 4 Features, 5 Working with other components, 6 Demonstration, 7 Exercises, 8 Viva questions, 9 Who did what
+
+## 1. Your component in simple words
+
+Procurement means buying. Your component decides **what to buy, from whom, and at what price**, and keeps the official order.
+
+**Story:** A site needs 200 bags of cement. The warehouse has only 80 free. Your component buys the missing 120: it asks three suppliers for prices, compares them fairly, and issues an official purchase order.
+
+```mermaid
+flowchart LR
+  A[Approved shortage] --> B[Requisition] --> C[RFQ] --> D[Quotations] --> E[Comparison] --> F[Purchase order] --> G[Supplier evaluation]
+  G -. rating .-> E
+```
+
+| Part | Names |
+|---|---|
+| Your folders | `server/src/modules/procurement/`, `client/src/modules/procurement/`, `shared/src/procurement/` |
+| Your collections | `suppliers`, `requisitions`, `rfqs`, `quotations`, `purchaseOrders`, `supplierEvaluations` |
+| Your action services | `SupplierActions`, `RequisitionActions`, `RfqActions`, `QuotationActions`, `PurchaseOrderActions`, `SupplierEvaluationActions` |
+| Your record services | `SupplierRecords`, `RequisitionRecords`, `OrderRecords`, `ProcurementApprovals` |
+| Your calculations | `supplierScoring.js`, `supplierPerformance.js` |
+| Your difficult queries | `PurchaseOrderRepository` |
+| Your shared work for the team | Login, sessions, users, permissions and scope, audit log, security settings, the line items editor and file uploads (Stage C) |
+
+## 2. What happens when you click a button
+
+Example: the user presses **"Issue order"**. *(Planned journey. Real code and line numbers are added after implementation.)*
+
+| Step | Where | What happens |
+|---|---|---|
+| 1 | React page | The button asks for confirmation, then calls `purchaseOrderApi.js` |
+| 2 | `purchaseOrderApi.js` | Sends `POST /api/v1/purchase-orders/:id/issue` with the security token and a key that stops repeats |
+| 3 | Middleware | Checks: logged in? Token correct? Permission? Input valid? |
+| 4 | Controller | Reads the input and the user, then calls `PurchaseOrderActions.issue` |
+| 5 | Action service | Checks assignment, status and "different person". Opens one transaction |
+| 6 | Inside the transaction | Checks that the status is APPROVED. Asks `BudgetRecords.checkAndHold` of M4. Sets the real price with `RequestRecords.setExpectedPrice` of M3. Changes the status to ISSUED |
+| 7 | Models | Mongoose saves the changes in MongoDB |
+| 8 | Audit log | "Who did what" is saved in the same transaction |
+| 9 | Commit | Everything becomes permanent together. On any error, nothing is saved |
+| 10 | Back to React | The answer arrives. The list refreshes and the order is now ISSUED |
+
+## 3. Difficult logic, step by step
+
+These parts are special to you. Study them first.
+
+### 3.1 Supplier scoring
+
+Three things are compared: price (50 points), delivery days (30) and rating (20).
+
+| | Price | Days | Rating | Price points | Delivery points | Quality points | Score |
+|---|---|---|---|---|---|---|---|
+| A | 1,950 | 5 | 4.5 | 50 x 1900/1950 = 48.72 | 30 x 3/5 = 18.00 | 20 x 4.5/5 = 18.00 | **84.7** |
+| B | 1,900 | 7 | 4.0 | 50 x 1900/1900 = 50.00 | 30 x 3/7 = 12.86 | 20 x 4.0/5 = 16.00 | **78.9** |
+| C | 1,920 | 3 | 4.8 | 50 x 1900/1920 = 49.48 | 30 x 3/3 = 30.00 | 20 x 4.8/5 = 19.20 | **98.7** |
+
+The best value in each column gets full points. Others get a share. With several materials, "price" is the total of the whole quotation, including the delivery charge.
+
+### 3.2 Ordered, accepted and billed
+
+Every order line keeps three totals: `billed <= accepted <= ordered`.
+
+| Event | Ordered | Accepted | Billed | Can still receive | Can still bill |
+|---|---|---|---|---|---|
+| Order issued | 120 | 0 | 0 | 120 | 0 |
+| 70 arrive and are accepted | 120 | 70 | 0 | 50 | 70 |
+| Supplier bills 70 | 120 | 70 | 70 | 50 | 0 |
+| 50 more arrive | 120 | 120 | 70 | 0 | 50 |
+
+M2 asks for "accepted" to change, and M4 asks for "billed" to change. Only your `OrderRecords` changes them.
+
+### 3.3 Order quantity and request allocation
+
+**Two different questions (D58)**
+
+| | Outstanding on the order | Active allocation, "being bought" |
+|---|---|---|
+| Question | How much must the **supplier** still deliver? | How much of that is **for this site request**? |
+| Belongs to | Purchase order, M1 | Site request, M3, and the requisition line, M1 |
+| Calculated | ordered - accepted - closed short | sum of `claimedQuantity` |
+| Ends | Goods accepted, order cancelled or closed short | The same, **or the site request is closed** |
+
+| Event | Outstanding | Allocation | Reserved | Free stock |
+|---|---|---|---|---|
+| Order of 120 issued | 120 | 120 | 0 | 0 |
+| **Site request closed** | 120 | **0** | 0 | 0 |
+| 70 accepted | 50 | 0 | 0 | 70 |
+| Order closed short | 0 | 0 | 0 | 70 |
+
+The allocation ended **once**, when the request was closed. The receipt finds nothing left to release. While the request is open, both numbers move together: after 70 accepted, both are 50 and 70 are reserved.
+
+## 4. Features
+
+Every feature has the same headings, so you can find answers quickly. API answers follow the common shape in `design/05_API_CONTRACT.md`.
+
+### M1.1 Suppliers
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Staff keep supplier details in different notebooks and phones.
+- **Why we need it:** Orders, prices and bills must all point to one correct supplier.
+- **How to use it:** Open Suppliers. Press "Add supplier". Fill the side form. Save.
+
+**Rules and calculations.** Code is created by the system. An inactive supplier cannot get new quotations or orders, but old bills can still be paid (D39). Rating is calculated, never typed (D34).
+
+> **Example:** 10 completed orders, 9 on time: on-time rate = 9 / 10 x 100 = 90%. Evaluations 4.50 and 4.70: rating = 4.60. No evaluations: 3.0 is used for scoring and "New" is shown (D51).
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Suppliers | `/suppliers` | List + side form |
+| Supplier details and performance | `/suppliers/:id` | Details |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/suppliers` | - | - |
+| Details | `GET /api/v1/suppliers/:id` | - | - |
+| Create | `POST /api/v1/suppliers` | name, contact, categories | - |
+| Edit | `PATCH /api/v1/suppliers/:id` | changed fields, version | - |
+| Deactivate (blocks new quotations and orders only) | `POST /api/v1/suppliers/:id/deactivate` | reason | - |
+| Activate | `POST /api/v1/suppliers/:id/activate` | - | - |
+| Performance (on-time rate, rejection rate, rating) | `GET /api/v1/suppliers/:id/performance` | - | - |
+
+**Example request:** `POST /api/v1/suppliers`
+
+```json
+{ "name": "Lanka Build Supplies", "contactName": "N. Perera", "categories": ["CEMENT"] }
+```
+
+**Answer:** `{ "data": { "id": "...", "code": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/procurement/pages/` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/supplierApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/procurement/routes/supplier.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/procurement/controllers/supplier.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/procurement/actions/SupplierActions.js` | Class `SupplierActions`. Runs each action in one transaction |
+| Model | `server/src/modules/procurement/models/supplier.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`suppliers`: companies we buy from. Must be unique or fast to find: code.
+
+| Field | Type |
+|---|---|
+| `code` | text, unique |
+| `name` | text |
+| `contactName`, `phone`, `email`, `address` | text |
+| `categories` | list |
+| `ratingHundredths` | number, calculated |
+| `ratingCount` | number |
+| `active` | yes/no |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `procurement.supplier.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Finance officer, Finance manager, Owner / auditor |
+| `procurement.supplier.manage` | Procurement officer, Procurement manager |
+| `procurement.supplier.deactivate` | Procurement manager |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `DUPLICATE_NUMBER` | This number or record already exists |
+| `OLD_VERSION` | Somebody changed the record after you opened it |
+| `INVALID_INPUT` | A field is missing or wrong |
+
+**OOP.** **Encapsulation:** only `SupplierRecords` decides whether a supplier can be used.
+
+**Other modules**
+
+- It calls: `AuditService.write`.
+- It is called by: M1 only, through `SupplierRecords.requireActive`.
+
+**Transaction.** One record and its audit entry. If one part fails, everything is cancelled.
+
+**Test it alone.** Create a supplier, deactivate it, then try to add a quotation for it: it must be refused.
+
+**Show it in the viva.** Show a supplier, its rating and its on-time rate.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M1.2 Requisitions
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Purchasing starts from phone calls, so nobody knows what was approved.
+- **Why we need it:** Nothing should be bought without an approved reason.
+- **How to use it:** Open an approved site request with a shortage, or a replenishment suggestion. Press "Create requisition". Check the lines. Submit.
+
+**Rules and calculations.** A site requisition needs a project. A refill requisition must not have one (D13). Quantity cannot be more than the open shortage. The creator cannot approve. Submitting takes the quantity from the shortage. Rejecting it, or cancelling an approved one, gives back exactly what is still claimed. A draft claims nothing (D57).
+
+> **Example:** 200 bags approved, 80 reserved from stock: shortage = 200 - 80 = 120. A requisition for 121 is refused.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Requisitions | `/requisitions` | List |
+| Requisition form | `/requisitions/new` | Multi-line form |
+| Requisition details | `/requisitions/:id` | Details + approval |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/requisitions` | - | - |
+| Details | `GET /api/v1/requisitions/:id` | - | - |
+| Create draft | `POST /api/v1/requisitions` | sourceType, siteRequestId, warehouseId, requiredDate, lines[siteRequestLineId, materialId, quantity] | - |
+| Edit draft | `PATCH /api/v1/requisitions/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/requisitions/:id` | version | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/requisitions/:id/submit` | - | Yes |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/requisitions/:id/approve` | - | - |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/requisitions/:id/reject` | reason | Yes |
+| Cancel (DRAFT, APPROVED to CANCELLED) | `POST /api/v1/requisitions/:id/cancel` | reason | Yes |
+
+**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+
+**Example request:** `POST /api/v1/requisitions`
+
+```json
+{ "sourceType": "SITE_REQUEST", "siteRequestId": "...", "warehouseId": "...", "requiredDate": "2026-12-30",
+  "lines": [{ "siteRequestLineId": "...", "materialId": "...", "quantity": "120" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/procurement/pages/` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/requisitionApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/procurement/routes/requisition.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/procurement/controllers/requisition.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/procurement/actions/RequisitionActions.js` | Class `RequisitionActions`. Runs each action in one transaction |
+| Model | `server/src/modules/procurement/models/requisition.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`requisitions`: approved wish to buy. Must be unique or fast to find: number; status + warehouse.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `sourceType` | SITE_REQUEST or REPLENISHMENT |
+| `siteRequestId` | link to (optional) siteRequests |
+| `projectId` | link to (optional) projects |
+| `warehouseId` | link to warehouses |
+| `requiredDate` | date |
+| `status` | status |
+| `approval` | by, time, reason |
+| `lines` | 1 to 20 material lines: siteRequestLineId, only for a site request; materialId (link to materials) and a copy of its code, name and unit; quantity; claimedQuantity, active allocation for the site request (D57); allocationEnded, true once the site request is closed (D58); orderedQuantity |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `procurement.requisition.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Project manager, Finance manager, Owner / auditor |
+| `procurement.requisition.prepare` | Procurement officer, Warehouse manager |
+| `procurement.requisition.approve` | Procurement manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `EXCEEDS_REQUEST` | More than the request or plan allows |
+| `SAME_PERSON` | You cannot approve your own work |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Dependency injection:** `RequisitionActions` receives `RequestRecords` from outside, so a fake can replace it in tests.
+
+**Other modules**
+
+- It calls: `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.removeRequisitioned`, `MaterialRecords.requireActive`.
+- It is called by: M2 reads `RequisitionRecords.getUnorderedRefill`, M3 calls `RequisitionRecords.endClaims`.
+
+**Transaction.** Requisition and request line are saved together. If one part fails, everything is cancelled.
+
+**Test it alone.** Use a fake `RequestRecords` with 120 open. Try 120 and 121.
+
+**Show it in the viva.** Create the 120-bag requisition from the shortage.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M1.3 RFQs
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Suppliers get different information by phone, so their prices cannot be compared.
+- **Why we need it:** Every supplier must price the same materials and quantities.
+- **How to use it:** Open an approved requisition. Press "Request quotations". Choose suppliers and a due date. Send.
+
+**Rules and calculations.** Weights are price, delivery and quality, and must total 100. Only the procurement manager changes them, before the first quotation (D25).
+
+> **Example:** 50 + 30 + 20 = 100 is accepted. 60 + 30 + 20 = 110 is refused.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| RFQs | `/rfqs` | List |
+| RFQ form | `/rfqs/new` | Form |
+| RFQ details and quotation comparison | `/rfqs/:id` | Comparison |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/rfqs` | - | - |
+| Details | `GET /api/v1/rfqs/:id` | - | - |
+| Create draft | `POST /api/v1/rfqs` | requisitionId, supplierIds, dueDate, lineIds | - |
+| Edit draft | `PATCH /api/v1/rfqs/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/rfqs/:id` | version | - |
+| Weights (before the first quotation) | `PUT /api/v1/rfqs/:id/weights` | price, delivery, quality (total 100) | - |
+| Send (DRAFT to SENT) | `POST /api/v1/rfqs/:id/send` | - | - |
+| Close (SENT to CLOSED) | `POST /api/v1/rfqs/:id/close` | reason | - |
+| Cancel (DRAFT, SENT to CANCELLED) | `POST /api/v1/rfqs/:id/cancel` | reason | - |
+| Comparison (scores and ranking, calculated) | `GET /api/v1/rfqs/:id/comparison` | - | - |
+
+**Example request:** `POST /api/v1/rfqs`
+
+```json
+{ "requisitionId": "...", "supplierIds": ["...", "...", "..."], "dueDate": "2026-12-28", "lineIds": ["..."] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/procurement/pages/` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/rfqApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/procurement/routes/rfq.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/procurement/controllers/rfq.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/procurement/actions/RfqActions.js` | Class `RfqActions`. Runs each action in one transaction |
+| Model | `server/src/modules/procurement/models/rfq.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`rfqs`: price request sent to suppliers. Must be unique or fast to find: number; requisition.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `requisitionId` | link to requisitions |
+| `supplierIds` | links to suppliers |
+| `dueDate` | date |
+| `weights` | price, delivery, quality |
+| `weightsLockedAt` | time |
+| `status` | status |
+| `lines` | 1 to 20 material lines: requisitionLineId; materialId (link to materials) and a copy of its code, name and unit; quantity |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `procurement.rfq.read` | Procurement officer, Procurement manager, Owner / auditor |
+| `procurement.rfq.manage` | Procurement officer |
+| `procurement.rfq.setWeights` | Procurement manager |
+| `procurement.quotation.read` | Procurement officer, Procurement manager, Finance manager, Owner / auditor |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INVALID_INPUT` | A field is missing or wrong |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Encapsulation:** weights are changed only through one method that checks the lock.
+
+**Other modules**
+
+- It calls: None outside M1.
+- It is called by: None.
+
+**Transaction.** RFQ and audit entry. If one part fails, everything is cancelled.
+
+**Test it alone.** Record one quotation, then try to change the weights: refused.
+
+**Show it in the viva.** Send one RFQ to three suppliers.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M1.4 Quotations
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Choosing a supplier only by price can bring late or poor materials.
+- **Why we need it:** The company needs a fair and visible reason for every choice.
+- **How to use it:** Open the RFQ. Add each supplier's prices. Open the comparison. Select one. Give a reason if it is not the top score.
+
+**Rules and calculations.** score = 50 x lowest price / price + 30 x fewest days / days + 20 x rating / 5. Price is the full total with delivery charge. Every line must have a price. The highest score is only a recommendation.
+
+> **Example:** Supplier C: 1,920, 3 days, rating 4.8. Lowest price is 1,900, fewest days is 3. Score = 49.48 + 30 + 19.2 = 98.7. A = 84.7, B = 78.9. Discount: 2,000 less 4% = 1,920 net.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| RFQ details and quotation comparison | `/rfqs/:id` | Comparison |
+| Quotation form | `/quotations/new` | Multi-line form |
+| Quotation details | `/quotations/:id` | Details |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/quotations` | - | - |
+| Details | `GET /api/v1/quotations/:id` | - | - |
+| Create draft | `POST /api/v1/quotations` | rfqId, supplierId, validUntil, deliveryDays, deliveryCharge, lines[rfqLineId, unitPrice, discount] | - |
+| Edit draft | `PATCH /api/v1/quotations/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/quotations/:id` | version | - |
+| Record (DRAFT to RECORDED) | `POST /api/v1/quotations/:id/record` | - | - |
+| Withdraw (RECORDED to WITHDRAWN) | `POST /api/v1/quotations/:id/withdraw` | reason | - |
+| Select (RECORDED to SELECTED) | `POST /api/v1/quotations/:id/select` | reason, if not the top score | - |
+
+**Example request:** `POST /api/v1/quotations`
+
+```json
+{ "rfqId": "...", "supplierId": "...", "validUntil": "2027-01-10", "deliveryDays": 3, "deliveryCharge": "0.00",
+  "lines": [{ "rfqLineId": "...", "unitPrice": "2000.00", "discount": "4.00" }] }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/procurement/pages/` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/quotationApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/procurement/routes/quotation.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/procurement/controllers/quotation.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/procurement/actions/QuotationActions.js` | Class `QuotationActions`. Runs each action in one transaction |
+| Model | `server/src/modules/procurement/models/quotation.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`quotations`: prices offered by a supplier. Must be unique or fast to find: RFQ + supplier (active).
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `rfqId` | link to rfqs |
+| `supplierId` | link to suppliers |
+| `supplierReference` | text |
+| `validUntil` | date |
+| `deliveryDays` | number |
+| `ratingSnapshot` | number |
+| `deliveryChargeCents` | money |
+| `totalCents` | money, calculated |
+| `status` | status |
+| `selection` | score, rank, by, reason |
+| `lines` | 1 to 20 material lines: rfqLineId; materialId (link to materials) and a copy of its code, name and unit; quantity; unitPriceCents; discountPercent, in hundredths; netUnitPriceCents, calculated |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `procurement.quotation.read` | Procurement officer, Procurement manager, Finance manager, Owner / auditor |
+| `procurement.quotation.record` | Procurement officer |
+| `procurement.quotation.select` | Procurement officer |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `INVALID_INPUT` | A field is missing or wrong |
+| `WRONG_STATUS` | This step is not possible in the current status |
+
+**OOP.** **Single responsibility:** `supplierScoring.js` only calculates. It is a plain function, because it keeps no data. Not everything needs a class.
+
+**Other modules**
+
+- It calls: None outside M1.
+- It is called by: None.
+
+**Transaction.** Selecting changes all quotations of the RFQ together. If one part fails, everything is cancelled.
+
+**Test it alone.** Unit test `supplierScoring.js` with the three suppliers. No database is needed.
+
+**Show it in the viva.** Show the comparison and explain why C wins although B is cheaper.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M1.5 Purchase orders
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Orders by phone lead to wrong prices and disputes.
+- **Why we need it:** The order is the official promise. Receipts and bills are checked against it.
+- **How to use it:** Open the selected quotation. Press "Create order". Submit. A manager approves. Press "Issue".
+
+**Rules and calculations.** Prices are copied from the quotation by the server. After issue, price and quantity never change. Issue checks the budget. Accepted <= ordered, billed <= accepted.
+
+> **Example:** 120 bags x LKR 1,920 = LKR 230,400. If 70 arrive, status is PARTLY_RECEIVED and 50 are open.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Purchase orders | `/purchase-orders` | List |
+| Purchase order form | `/purchase-orders/new` | Form |
+| Purchase order details | `/purchase-orders/:id` | Details + approval |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/purchase-orders` | - | - |
+| Details | `GET /api/v1/purchase-orders/:id` | - | - |
+| Create draft. Prices are copied by the server | `POST /api/v1/purchase-orders` | quotationId, promisedDate | - |
+| Edit draft | `PATCH /api/v1/purchase-orders/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/purchase-orders/:id` | version | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/purchase-orders/:id/submit` | - | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/purchase-orders/:id/approve` | - | - |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/purchase-orders/:id/reject` | reason | - |
+| Issue (APPROVED to ISSUED) | `POST /api/v1/purchase-orders/:id/issue` | - | Yes |
+| Close short (ISSUED, PARTLY_RECEIVED to CLOSED_SHORT) | `POST /api/v1/purchase-orders/:id/close-short` | lineIds, reason | Yes |
+| Cancel (DRAFT, APPROVED, ISSUED to CANCELLED) | `POST /api/v1/purchase-orders/:id/cancel` | reason | Yes |
+| Pdf (print) | `GET /api/v1/purchase-orders/:id/pdf` | - | - |
+
+**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+
+**Example request:** `POST /api/v1/purchase-orders`
+
+```json
+{ "quotationId": "...", "promisedDate": "2026-12-29" }
+```
+
+**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/procurement/pages/` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/purchaseOrderApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/procurement/routes/purchaseOrder.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/procurement/controllers/purchaseOrder.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/procurement/actions/PurchaseOrderActions.js` | Class `PurchaseOrderActions`. Runs each action in one transaction |
+| Model | `server/src/modules/procurement/models/purchaseOrder.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`purchaseOrders`: official orders. Must be unique or fast to find: number; quotation (active); supplier + status.
+
+| Field | Type |
+|---|---|
+| `number` | text, unique |
+| `quotationId` | link to quotations |
+| `requisitionId` | link to requisitions |
+| `supplierId` | link to suppliers |
+| `projectId` | link to (optional) projects |
+| `warehouseId` | link to warehouses |
+| `promisedDate` | date |
+| `deliveryChargeCents` | money |
+| `billedDeliveryCents` | money |
+| `status` | status |
+| `approval` | by, time, reason |
+| `issuedAt` | time |
+| `lines` | 1 to 20 material lines: quotationLineId; requisitionLineId; siteRequestLineId, only for a site request; materialId (link to materials) and a copy of its code, name and unit; orderedQuantity; netUnitPriceCents; acceptedQuantity; billedQuantity; closedQuantity |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `procurement.order.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Project manager, Finance officer, Finance manager, Owner / auditor |
+| `procurement.order.prepare` | Procurement officer |
+| `procurement.order.approve` | Procurement manager. Not the person who did the previous step |
+| `procurement.order.issue` | Procurement officer, Procurement manager |
+| `procurement.order.close` | Procurement manager |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `BUDGET_EXCEEDED` | Not enough budget |
+| `SAME_PERSON` | You cannot approve your own work |
+| `EXCEEDS_ORDER` | More than the order allows |
+
+**OOP.** **Encapsulation:** other modules cannot set accepted or billed totals. They must ask `OrderRecords`.
+
+**Other modules**
+
+- It calls: `BudgetRecords.checkAndHold`, `RequestRecords.setExpectedPrice`, `RequestRecords.removeRequisitioned`, `StockRecords.requireActiveWarehouse`, `ProjectRecords.requireActiveProject`.
+- It is called by: M2 and M4 use `OrderRecords.addAccepted`, `OrderRecords.addBilled`, `OrderRecords.getLine`.
+
+**Transaction.** Issue saves the order, requisition total, expected price and budget check together. If one part fails, everything is cancelled.
+
+**Test it alone.** Use a fake `BudgetRecords` that refuses: the order must stay APPROVED.
+
+**Show it in the viva.** Issue the 120-bag order and show that the price cannot be edited.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+### M1.6 Supplier evaluations
+
+| Planned | Implemented | Tested | Commit checked |
+|---|---|---|---|
+| Yes | No | No | - |
+
+- **Problem:** Bad deliveries are forgotten by the next order.
+- **Why we need it:** Past performance should influence the next choice.
+- **How to use it:** Open a completed order. Press "Evaluate". Give marks from 1 to 5. A manager finalizes it.
+
+**Rules and calculations.** One evaluation for each order. Average of quality, delivery and service. Finalizing recalculates the supplier rating.
+
+> **Example:** Marks 5, 4 and 4: average = 13 / 3 = 4.33.
+
+**Screens**
+
+| Screen | Address | Type |
+|---|---|---|
+| Supplier evaluations | `/supplier-evaluations` | List + side form |
+
+**What a user can do**
+
+| Action | Request | Input | Repeat key |
+|---|---|---|---|
+| List, search, filter, page | `GET /api/v1/supplier-evaluations` | - | - |
+| Details | `GET /api/v1/supplier-evaluations/:id` | - | - |
+| Create draft | `POST /api/v1/supplier-evaluations` | purchaseOrderId, quality, delivery, service, comment | - |
+| Edit draft | `PATCH /api/v1/supplier-evaluations/:id` | changed fields, version | - |
+| Delete a draft that was never submitted | `DELETE /api/v1/supplier-evaluations/:id` | version | - |
+| Finalize (DRAFT to FINALIZED) | `POST /api/v1/supplier-evaluations/:id/finalize` | - | - |
+
+**Example request:** `POST /api/v1/supplier-evaluations`
+
+```json
+{ "purchaseOrderId": "...", "quality": 5, "delivery": 4, "service": 4, "comment": "One day late" }
+```
+
+**Answer:** `{ "data": { "id": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+
+**Files (planned paths)**
+
+| Layer | File | Job |
+|---|---|---|
+| Pages | `client/src/modules/procurement/pages/` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/supplierEvaluationApi.js` | Sends requests and refreshes lists |
+| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
+| Route | `server/src/modules/procurement/routes/supplierEvaluation.routes.js` | Login, permission and validation for each address |
+| Controller | `server/src/modules/procurement/controllers/supplierEvaluation.controller.js` | Reads the request and calls one action |
+| Action service | `server/src/modules/procurement/actions/SupplierEvaluationActions.js` | Class `SupplierEvaluationActions`. Runs each action in one transaction |
+| Model | `server/src/modules/procurement/models/supplierEvaluation.model.js` | Shape of the record in MongoDB |
+
+**Database**
+
+`supplierEvaluations`: marks given after an order. Must be unique or fast to find: purchase order.
+
+| Field | Type |
+|---|---|
+| `supplierId` | link to suppliers |
+| `purchaseOrderId` | link to purchaseOrders |
+| `quality`, `delivery`, `service` | 1 to 5 |
+| `averageHundredths` | number, calculated |
+| `comment` | text |
+| `status` | status |
+
+**Security**
+
+| Permission | Who has it |
+|---|---|
+| `procurement.evaluation.read` | Procurement officer, Procurement manager, Owner / auditor |
+| `procurement.evaluation.record` | Procurement officer |
+| `procurement.evaluation.finalize` | Procurement manager. Not the person who did the previous step |
+
+Every request also needs login and, where it applies, an assigned project, site or warehouse.
+
+**Common errors**
+
+| Code | Meaning |
+|---|---|
+| `DUPLICATE_NUMBER` | This number or record already exists |
+| `SAME_PERSON` | You cannot approve your own work |
+
+**OOP.** **Abstraction:** the action asks for a new rating without knowing how it is calculated.
+
+**Other modules**
+
+- It calls: None outside M1.
+- It is called by: None.
+
+**Transaction.** Evaluation and supplier rating are saved together. If one part fails, everything is cancelled.
+
+**Test it alone.** Finalize two evaluations and check the new rating.
+
+**Show it in the viva.** Show the rating before and after an evaluation.
+
+**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+
+## 5. Working with other components
+
+Full details of each connection are in `MASTER_SYSTEM_GUIDE.md`, section 9.
+
+### You start it and call others
+
+| ID | Action | You call | If it fails |
+|---|---|---|---|
+| I2 | Create a requisition from a shortage | `RequestRecords.getLine` (M3), `RequestRecords.addRequisitioned` (M3) | Requisition stays a draft |
+| I3 | Issue a purchase order | `BudgetRecords.checkAndHold` (M4), `RequestRecords.setExpectedPrice` (M3) | Order stays APPROVED |
+| I15 | Check a material before using it | `MaterialRecords.requireActive` (M2), `MaterialRecords.get` (M2) | The form shows which line is wrong |
+| I17 | Reject a requisition, or cancel an approved one | `RequestRecords.removeRequisitioned` (M3) | Requisition and request stay as before |
+| I19 | Close an order short | `RequestRecords.removeRequisitioned` (M3) | Order stays open |
+| I21 | Check a warehouse or project before using it | `StockRecords.requireActiveWarehouse` (M2), `ProjectRecords.requireActiveProject` (M3) | The form shows which field is wrong |
+| I22 | Show supplier performance | `StockRecords.getReceiptFacts` (M2) | An error is shown, no partial rate |
+| I24 | List what waits for my approval | `InventoryApprovals.getWaitingApprovals` (M2), `SiteApprovals.getWaitingApprovals` (M3), `FinanceApprovals.getWaitingApprovals` (M4) | An error is shown, no partial list |
+
+### Others start it and call you
+
+| ID | Action | Started by | Your method that runs |
+|---|---|---|---|
+| I4 | Post a goods receipt | M2 | `OrderRecords.addAccepted` |
+| I5 | Reverse a goods receipt | M2 | `OrderRecords.removeAccepted` |
+| I11 | Approve an invoice | M4 | `OrderRecords.getLine`, `OrderRecords.addBilled`, `OrderRecords.addBilledDelivery` |
+| I12 | Void an invoice | M4 | `OrderRecords.removeBilled`, `OrderRecords.removeBilledDelivery` |
+| I13 | Show the budget position | M4 | `OrderRecords.getUnbilledDelivery` |
+| I14 | Show replenishment suggestions | M2 | `OrderRecords.getOpenRefill`, `RequisitionRecords.getUnorderedRefill` |
+| I18 | Close a site request | M3 | `RequisitionRecords.endClaims` |
+| I23 | Run the reconciliation check | M4 | `OrderRecords.getCheckFigures`, `RequisitionRecords.getCheckFigures` |
+
+When another component calls you, **your** record service checks **your** rules and changes **your** data, using their open transaction. If you refuse, their whole action is cancelled.
+
+## 6. Demonstration, about 5 minutes
+
+*Possible only after implementation. Practise with the demo data.*
+
+1. Say in one sentence what your component does.
+2. Show the comparison and explain why C wins although B is cheaper.
+3. Issue the 120-bag order and show that the price cannot be edited.
+4. Show one blocked action and explain which rule stopped it.
+5. Open the code of "Issue order" and follow it from button to database.
+
+## 7. Exercises
+
+Try first, then open the answer.
+
+### Calculations
+
+<details><summary>Lowest price 500, this price 625. How many price points?</summary>
+
+50 x 500 / 625 = 40
+
+</details>
+
+<details><summary>Fewest days 4, this supplier needs 6. Delivery points?</summary>
+
+30 x 4 / 6 = 20
+
+</details>
+
+<details><summary>Rating 3.0 (new supplier). Quality points?</summary>
+
+20 x 3 / 5 = 12
+
+</details>
+
+<details><summary>Unit price 2,500 with 4% discount. Net price?</summary>
+
+2,500 x 0.96 = 2,400
+
+</details>
+
+<details><summary>Ordered 300, accepted 290, billed 200. How many can still be billed?</summary>
+
+290 - 200 = 90
+
+</details>
+
+<details><summary>8 completed orders, 6 on time. On-time rate?</summary>
+
+6 / 8 x 100 = 75%
+
+</details>
+
+### API and database
+
+<details><summary>Which collection does quotations use, and which other collections does it point to?</summary>
+
+`quotations`. It points to: `rfqs`, `suppliers`, `materials`.
+
+</details>
+
+<details><summary>What does `POST /api/v1/purchase-orders/:id/issue` do, and which permission does it need?</summary>
+
+It runs `PurchaseOrderActions.issue`. Permission: `procurement.order.issue`.
+
+</details>
+
+<details><summary>Which HTTP code do you get for wrong input, missing permission, a record that is not yours, and a broken business rule?</summary>
+
+422, 403, 404 and 409.
+
+</details>
+
+<details><summary>Why does editing send a `version`?</summary>
+
+If somebody else saved first, the version is old and the server answers 409, so their change is not lost.
+
+</details>
+
+### Debugging
+
+For each problem say: what could cause it, and where would you look?
+
+<details><summary>All suppliers get the same delivery points.</summary>
+
+Check that each quotation uses its own days, and that the smallest is found among valid quotations only.
+
+Look in: `supplierScoring.js` and its unit test. *(planned file names)*
+
+</details>
+
+<details><summary>A requisition for 121 bags is accepted, but only 120 are open.</summary>
+
+Is the limit checked inside the transaction by `RequestRecords.addRequisitioned`, or only on the screen?
+
+Look in: `RequisitionActions.js`. *(planned file names)*
+
+</details>
+
+<details><summary>A user approves their own order.</summary>
+
+The "different person" check must compare the logged-in user with the creator on the server.
+
+Look in: `PurchaseOrderActions.js`. *(planned file names)*
+
+</details>
+
+<details><summary>The order total is one cent wrong.</summary>
+
+Look for decimal arithmetic. Money must be whole cents through the shared `Money` helper.
+
+Look in: `quotation.model.js`, `shared/src/money.js`. *(planned file names)*
+
+</details>
+
+### Find it in the code
+
+*Available after implementation. The owner adds the correct file and line, then the others try it.*
+
+1. Where does `PurchaseOrderActions.issue` open its transaction?
+2. Where is "not the same person" checked?
+3. Which line sends the success record to the audit log?
+4. Where are services given to `RfqActions` through the constructor?
+5. Which test proves that a rollback leaves nothing behind?
+6. Change one limit in `supplierScoring.js`. Which test fails, and why? Then undo it.
+
+## 8. Viva questions
+
+### Your component
+
+<details><summary>Is supplier scoring artificial intelligence?</summary>
+
+No. It is a fixed formula with visible weights. The same input always gives the same score.
+
+</details>
+
+<details><summary>Why can the officer choose a supplier that is not first?</summary>
+
+The score is a recommendation. A person decides, but must give a reason, which is saved.
+
+</details>
+
+<details><summary>Why are the weights locked after the first quotation?</summary>
+
+Otherwise somebody could change them to make a chosen supplier win.
+
+</details>
+
+<details><summary>Why can an issued order not be edited?</summary>
+
+The supplier, warehouse and finance already use it. Changing it would break receipts and invoices.
+
+</details>
+
+<details><summary>What happens when only part of an order arrives?</summary>
+
+The status becomes PARTLY_RECEIVED and the rest stays open.
+
+</details>
+
+<details><summary>Why does a new supplier get 3.0?</summary>
+
+It has no evaluations. 3.0 is neutral, and the "New" label tells the buyer.
+
+</details>
+
+<details><summary>Who may approve a purchase order?</summary>
+
+A procurement manager who did not create it.
+
+</details>
+
+<details><summary>Which services do you call in other modules?</summary>
+
+`RequestRecords` of M3, `MaterialRecords` of M2 and `BudgetRecords` of M4.
+
+</details>
+
+### Security, OOP and errors
+
+<details><summary>What is OOP, and where do you use it?</summary>
+
+Organising code into classes that keep data and rules together. We use encapsulation (record services), dependency injection (constructors), inheritance (error classes) and polymorphism (PDF and CSV exporters).
+
+</details>
+
+<details><summary>What is the difference between authentication and authorization?</summary>
+
+Authentication asks who you are (login). Authorization asks what you may do (permission and scope).
+
+</details>
+
+<details><summary>What is a transaction?</summary>
+
+A group of changes that all succeed or all fail.
+
+</details>
+
+<details><summary>How are errors handled?</summary>
+
+Services throw a typed error. One central handler turns it into a clear answer. Unexpected errors show only a request ID.
+
+</details>
+
+<details><summary>Why validate on the server when the form already checks?</summary>
+
+Anybody can send a request without our form. The browser check is only for convenience.
+
+</details>
+
+<details><summary>How are passwords stored?</summary>
+
+Only as an Argon2id hash. Nobody can read the original password.
+
+</details>
+
+<details><summary>Why does a record outside my scope return 404?</summary>
+
+A 403 would confirm that the record exists.
+
+</details>
+
+<details><summary>What is a fake service?</summary>
+
+A small stand-in used only in development and tests. The real service must pass the same tests.
+
+</details>
+
+## 9. Who did what
+
+Filled only from real work. Write the truth, also when a teammate or an AI tool helped. Check it with the Git history.
+
+| Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
+|---|---|---|---|---|---|
+| | *No code yet* | | | | |
+
+## 10. Changes to this guide
+
+| Date | Change |
+|---|---|
+| 2026-12-25 | First version, from the design. Everything is planned |
