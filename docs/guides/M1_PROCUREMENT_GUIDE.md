@@ -51,6 +51,74 @@ F1 prepares the repository before any feature exists. Your part is the guards th
 
 **What to explain in the viva:** how each rule finds a broken border, and what it cannot find. The master guide, section 4.1, shows the code, the files and the limits.
 
+### 1.2 Audit log (step F10)
+
+**State:** written on `m1/login-permissions` and Tested. Implemented when pull request 6 is merged. Tests: `server/tests/auth/audit.test.js`, 17.
+
+The **audit log** is a diary of who did what, when, and with which result. Lines are only added, never changed.
+
+All in `server/src/common/audit/AuditService.js`:
+
+| Method | Line | What it does |
+|---|---|---|
+| `write(entry, session)` | 87 | Saves a success **inside** the transaction. Without an open transaction it throws. If the action is cancelled, the success line disappears too |
+| `writeRefused(entry)` | 96 | Saves a refusal or failure **on its own**, so it stays after a cancelled transaction (T-A05) |
+| `refuseChange` | 32, 45 to 50 | Every Mongoose way to change or delete an entry throws |
+| `withoutSecrets` | 56 | Removes passwords, tokens and cookies before saving |
+
+A **transaction** is a group of database changes that all happen or none happen. **Limit:** someone with direct database access can still change entries. The security plan lists a hash chain as a later idea.
+
+### 1.3 Users, login and sessions (step F8)
+
+**State:** written on `m1/login-permissions` and Tested. Implemented when pull request 6 is merged. There is no screen yet (F13). Tests: `login.test.js`, `users.test.js` and `createAdmin.test.js` in `server/tests/auth/`.
+
+A **hash** is a one-way fingerprint: you can check a password against it, but not read the password back. A **session** is the server's memory that you are logged in. A **cookie** is the small value the browser sends back with every request.
+
+What happens at login (`server/src/common/auth/AuthActions.js`, `login`, line 60):
+
+1. The address limit counts the try (20 wrong in 15 minutes).
+2. `#takeAttempt` (line 33) counts the try on the account **in one database step, before** the password is checked. So 15 tries at the same moment still get only 5.
+3. The password is checked with Argon2id (`passwords.js`, line 14). An unknown email is checked against a dummy hash and gets the same answer.
+4. In one transaction: a new session (`SessionService.js`, `create`, line 47) and the audit entry.
+5. The browser gets the cookie (HttpOnly, Secure, SameSite=Strict). Only a hash of its token is saved.
+
+On each later request `load` (line 69) reads the session and the user again. It ends the session after 30 minutes without activity, after 8 hours, or when the user is inactive.
+
+**CSRF** means another website making your browser send a request. Two locks: the request must come from our own address (`security/origin.js`), and must carry the CSRF token that only our pages can read. Login has no token, because there is no session yet; the origin check protects it.
+
+**Temporary password:** made by the server, returned once, saved only as a hash. Until it is changed, only change-password, me and logout work.
+
+**Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 128); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 109) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
+
+**First administrator:** `npm run create-admin`. It asks for the password and does not show it.
+
+**One email rule** (`shared/src/email.js`): the login, user management and `create-admin` use the same one, so nobody can be created with an address the login would refuse, such as `admin@constructflow`.
+
+Addresses, under `/api/v1`: `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/change-password`, `/auth/sessions`, `/users`, `/audit-logs` (`design/05_API_CONTRACT.md`). A list answers `{ data: [...], meta: { requestId, total, page, pageSize } }`.
+
+**Limits:** the address limit is kept in memory and starts again when the server restarts. The common password list is short (D75).
+
+### 1.4 Permission and scope (step F9)
+
+**State:** written on `m1/login-permissions` and Tested on test routes. Implemented when pull request 6 is merged. No module records exist yet. Tests: `server/tests/auth/access.test.js`, 32.
+
+Two different questions: **permission** (may your role do this?) gives 403 when not. **Scope** (is this record in your place?) gives 404 when not, so the record's existence is not revealed.
+
+A route says both, or the server does not start (`access.js`, `checkRoute`, line 29):
+
+```js
+{ method: 'get', path: '/test-issues/:id',
+  access: permission('test.issue.read'),     // or PUBLIC, LOGGED_IN
+  places: ['warehouse', 'site'],             // or noPlace('why none')
+  async handler(req, res) {
+    await req.scope.require({ warehouse: issue.warehouseId, site: issue.siteId });
+  } }
+```
+
+`ScopeService.js`: the table `LIMITED` (line 9) says which kinds of place limit which role. `require` (line 58) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 90) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
+
+**For module owners:** call `req.scope` in every route that has places. Nothing notices if you forget (F041). Add your permissions to `PERMISSIONS` in `shared/src/roles.js`, or ask M1.
+
 ## 2. What happens when you click a button
 
 Example: the user presses **"Issue order"**. *(Planned journey. Real code and line numbers are added after implementation.)*
@@ -1019,6 +1087,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
 | 2026-12-25 | F1: repository, module borders, checks (section 1.1) | Owned by M1. Claude Code wrote the files under the direction of Sashorinth Nimalanathan | 1 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-25 | F10 audit log, F8 login and users, F9 permission and scope (1.2 to 1.4) | Owned by M1. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 6 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1027,3 +1096,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Added section 1.1 about step F1 |
 | 2026-12-25 | F1 marked Implemented. Added the secret scan before a push |
+| 2026-12-25 | Added sections 1.2 to 1.4 about steps F10, F8 and F9 |

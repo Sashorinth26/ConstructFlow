@@ -6,6 +6,7 @@ import { readEnv, SettingsError } from '../../src/config/env.js';
 const good = {
   NODE_ENV: 'development',
   PORT: '3000',
+  APP_ORIGIN: 'http://localhost:3000',
   MONGODB_URI: 'mongodb://127.0.0.1:27017/constructflow_test?replicaSet=rs0',
 };
 
@@ -26,6 +27,7 @@ describe('readEnv', () => {
       port: 3000,
       mongodbUri: good.MONGODB_URI,
       host: '127.0.0.1',
+      appOrigin: good.APP_ORIGIN,
     });
   });
 
@@ -42,7 +44,7 @@ describe('readEnv', () => {
     expect(readEnv({ ...good, MONGODB_URI: uri }).mongodbUri).toBe(uri);
   });
 
-  it.each(['NODE_ENV', 'PORT', 'MONGODB_URI'])('names %s when it is missing or empty', (name) => {
+  it.each(['NODE_ENV', 'PORT', 'APP_ORIGIN', 'MONGODB_URI'])('names %s when it is missing or empty', (name) => {
     expect(messageFor({ ...good, [name]: undefined })).toContain(`${name} is missing`);
     expect(messageFor({ ...good, [name]: '' })).toContain(`${name} is missing`);
   });
@@ -53,6 +55,8 @@ describe('readEnv', () => {
     ['PORT', '0'],
     ['PORT', '70000'],
     ['PORT', '30.5'],
+    ['APP_ORIGIN', 'ftp://hunter2.example.test'],
+    ['APP_ORIGIN', 'https://hunter2.example.test/path'],
     ['MONGODB_URI', 'http://admin:hunter2@db.example.test/live'],
     ['MONGODB_URI', 'mongodb://admin:hunter2@db.example.test'],
     ['MONGODB_URI', 'mongodb://admin:hunter2@db.example.test/?replicaSet=rs0'],

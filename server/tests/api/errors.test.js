@@ -1,21 +1,26 @@
 // F4: every error has the same shape, and nothing private leaves the server or enters the log.
-import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
 import { createApp } from '../../src/app.js';
+import { noPlace, PUBLIC } from '../../src/common/auth/access.js';
 import * as errors from '../../src/common/errors/errors.js';
 import { validate } from '../../src/common/http/validate.js';
 
+const ORIGIN = 'http://localhost:3000';
 const SECRET = 'mongodb://admin:hunter2@db.example.test/live';
 const logged = [];
 let server;
 let base;
 
-function testRouter() {
-  const router = express.Router();
+// Every test route is public: these tests are about errors, not about logins.
+function testRoutes() {
+  const routes = [];
+  const add = (method) => (path, ...handlers) =>
+    routes.push({ method, path, access: PUBLIC, places: noPlace('test'), middleware: handlers.slice(0, -1), handler: handlers.at(-1) });
+  const router = { get: add('get'), post: add('post') };
   const thrown = {
     malformed: () => new errors.MalformedRequestError(),
     login: () => new errors.NotLoggedInError(),
@@ -30,9 +35,11 @@ function testRouter() {
   router.get('/throw/:kind', (req) => {
     throw thrown[req.params.kind]();
   });
-  router.all('/crash', async () => {
+  const crash = async () => {
     throw new Error(`cannot reach ${SECRET}\n    at fake ${SECRET}`);
-  });
+  };
+  router.get('/crash', crash);
+  router.post('/crash', crash);
   router.get('/crash-text', () => {
     throw SECRET;
   });
@@ -53,11 +60,11 @@ function testRouter() {
   router.get('/things', validate({ query: z.strictObject({ search: z.string().optional() }) }), (req, res) => {
     res.json({ data: req.valid });
   });
-  return router;
+  return routes;
 }
 
 beforeAll(async () => {
-  const app = createApp({ routers: [testRouter()], logger: { error: (entry) => logged.push(entry) } });
+  const app = createApp({ routes: testRoutes(), appOrigin: ORIGIN, logger: { error: (entry) => logged.push(entry) } });
   // As on a laptop. In "test" mode Express would hide what it prints by itself.
   app.set('env', 'development');
   await new Promise((done) => {
@@ -76,7 +83,7 @@ async function call(path, options = {}) {
   return { status: response.status, headers: response.headers, text, body: JSON.parse(text) };
 }
 const post = (path, body) =>
-  call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  call(path, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN }, body });
 
 function expectError(answer, status, code) {
   expect(answer.status).toBe(status);
@@ -144,7 +151,7 @@ describe('errors before any route', () => {
   it('unknown character set', async () => {
     const answer = await call(`/api/v1/things/${ID}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json; charset=nonsense' },
+      headers: { 'content-type': 'application/json; charset=nonsense', origin: ORIGIN },
       body: '{}',
     });
     expectError(answer, 400, 'MALFORMED_REQUEST');

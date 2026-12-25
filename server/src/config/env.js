@@ -13,6 +13,10 @@ const SETTINGS = {
     expected: 'must be a whole number from 1 to 65535',
     isValid: (value) => /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535,
   },
+  APP_ORIGIN: {
+    expected: 'must be the address of the website, such as http://localhost:3000, with nothing after it',
+    isValid: (value) => /^https?:\/\/[^/\s?#]+$/.test(value),
+  },
   MONGODB_URI: {
     expected: 'must be a mongodb:// or mongodb+srv:// address that ends with a database name',
     // The database name is required: without it MongoDB silently uses "test".
@@ -39,6 +43,7 @@ export function readEnv(source = process.env) {
     nodeEnv: source.NODE_ENV,
     port: Number(source.PORT),
     mongodbUri: source.MONGODB_URI,
+    appOrigin: source.APP_ORIGIN,
     // Only this computer can reach a development or test server. In production the
     // server runs in a container and has to accept connections from outside it (D50).
     host: source.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1',

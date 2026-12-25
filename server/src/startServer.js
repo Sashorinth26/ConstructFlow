@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import mongoose from 'mongoose';
 
 import { createApp } from './app.js';
+import { createContainer } from './container.js';
 
 const CONNECT_TIMEOUT_MS = 5000;
 
@@ -64,7 +65,10 @@ export async function startServer(settings) {
   await connect(settings.mongodbUri);
   try {
     await assertTransactions(mongoose.connection);
-    const server = await listen(createApp(), settings);
+    const services = createContainer(mongoose.connection);
+    await services.prepare();
+    const app = createApp({ ...services, appOrigin: settings.appOrigin });
+    const server = await listen(app, settings);
     async function stop() {
       // Finishes the requests that are running, then closes the database connection.
       await new Promise((done) => server.close(done));
