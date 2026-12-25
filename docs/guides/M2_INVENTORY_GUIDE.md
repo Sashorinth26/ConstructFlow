@@ -108,7 +108,7 @@ There is no automatic test for this yet.
 
 ### 1.2 Quantities (step F6)
 
-**State:** written on `m4/transactions-and-numbers` and tested. Implemented when its pull request is merged. Tests: `shared/tests/quantity.test.js`, 49 tests. Also loaded once by hand in Microsoft Edge.
+**State:** Implemented (pull request 5) and tested. Tests: `shared/tests/quantity.test.js`, 49 tests. Also loaded once by hand in Microsoft Edge.
 
 A quantity is kept as a whole number of **thousandths** (1.5 m³ is 1500) and travels as text (`"1.500"`).
 

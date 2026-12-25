@@ -10,17 +10,17 @@ In this kind of system the biggest risk is staff fraud and mistakes: fake invoic
 
 | Done | Feature | What it does | Source |
 |---|---|---|---|
-| [ ] | Argon2id password hashing | Stolen database does not reveal passwords | Doc |
-| [ ] | Server-side sessions | HttpOnly, Secure, SameSite cookie. New session ID at login. Logout really ends it (D01, accepted) | Doc |
-| [ ] | CSRF token and origin check | Other websites cannot act as a logged-in user | Doc |
-| [ ] | Login rate limit | Slows password guessing. Same error message whether or not the account exists | Doc |
-| [ ] | Permission on every route | Named permissions such as `inventory.grn.post`. Denied by default | Doc |
+| [x] | Argon2id password hashing | Stolen database does not reveal passwords | Doc |
+| [x] | Server-side sessions | HttpOnly, Secure, SameSite cookie. New session ID at login. Logout really ends it (D01, accepted) | Doc |
+| [x] | CSRF token and origin check | Other websites cannot act as a logged-in user | Doc |
+| [x] | Login rate limit | Slows password guessing. Same error message whether or not the account exists | Doc |
+| [x] | Permission on every route | Named permissions such as `inventory.grn.post`. Denied by default | Doc |
 | [ ] | Project and warehouse scope | Site A's engineer cannot open Site B's record by changing the URL | Doc |
-| [ ] | Admin-created accounts only | No public sign-up. Temporary password must be changed at first login | Doc + New |
-| [ ] | Instant deactivation | Disabling a user or changing their role ends their sessions immediately | Doc |
-| [ ] | Roles and places are protected | Nobody changes their own. Administrator is never combined with another role. The last active administrator stays, also when two act at the same moment (D60) | New |
-| [ ] | Idle and maximum session time | Shared site-office computers do not stay logged in. Suggested: 30 minutes idle, 8 hours maximum | Doc + New |
-| [ ] | Password rules | Minimum 12 characters, common passwords refused, no forced monthly change | New |
+| [x] | Admin-created accounts only | No public sign-up. Temporary password must be changed at first login | Doc + New |
+| [x] | Instant deactivation | Disabling a user or changing their role ends their sessions immediately | Doc |
+| [x] | Roles and places are protected | Nobody changes their own. Administrator is never combined with another role. The last active administrator stays, also when two act at the same moment (D60) | New |
+| [x] | Idle and maximum session time | Shared site-office computers do not stay logged in. Suggested: 30 minutes idle, 8 hours maximum | Doc + New |
+| [x] | Password rules | Minimum 12 characters, common passwords refused, no forced monthly change | New |
 
 ## 2. Must: fraud and business control
 
@@ -41,10 +41,10 @@ In this kind of system the biggest risk is staff fraud and mistakes: fake invoic
 | Done | Feature | What it does | Source |
 |---|---|---|---|
 | [ ] | Strict Zod validation | Unknown fields and MongoDB operators such as `$ne` are rejected | Doc |
-| [ ] | Security headers | Helmet with a content security policy | Doc |
+| [x] | Security headers | Helmet with a content security policy | Doc |
 | [ ] | Safe errors | User sees a message and request ID, never a stack trace | Doc |
-| [ ] | Audit log | Who, what, when, result, reason. No screen or route can edit or delete it | Doc |
-| [ ] | Failed access is logged | 403s and failed logins are recorded, not only successes | New |
+| [x] | Audit log | Who, what, when, result, reason. No screen or route can edit or delete it | Doc |
+| [x] | Failed access is logged | 403s and failed logins are recorded, not only successes | New |
 | [ ] | Safe CSV export | Cells starting with `=`, `+`, `-` or `@` cannot run as formulas in Excel | Doc |
 | [ ] | Exports follow permissions | Same scope as the screen, and every export is logged | Doc |
 | [ ] | Secrets outside Git | `.env` ignored, checked at startup. Secret scan before each push | Doc + New |

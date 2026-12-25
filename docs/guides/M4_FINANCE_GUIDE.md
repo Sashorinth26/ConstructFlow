@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-25:** all finance **features** are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are written, see sections 1.1 to 1.3.
+**State on 2026-12-25:** all finance **features** are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -63,7 +63,7 @@ flowchart LR
 
 ### 1.2 Transactions (step F5)
 
-**State:** written on `m4/transactions-and-numbers` and tested. Implemented when its pull request is merged. Tests: `server/tests/transactions/TransactionRunner.test.js`, 11 tests. No business code uses it yet.
+**State:** Implemented (pull request 5) and tested. Tests: `server/tests/transactions/TransactionRunner.test.js`, 11 tests. No business code uses it yet.
 
 A **transaction** is a group of database changes that are all saved, or none. A **session** is the label that ties each database call to that group.
 
@@ -85,7 +85,7 @@ const result = await transactions.run(async (session) => {
 
 ### 1.3 Money (step F7)
 
-**State:** written on `m4/transactions-and-numbers` and tested. Implemented when its pull request is merged. Tests: `shared/tests/money.test.js`, 26 tests.
+**State:** Implemented (pull request 5) and tested. Tests: `shared/tests/money.test.js`, 26 tests.
 
 Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers cannot store many decimal numbers exactly, so no decimals are used. **BigInt**, JavaScript's whole-number type without a size limit, does the multiplying.
 
@@ -1062,7 +1062,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
 | 2026-12-25 | F3: settings check and server start | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
-| 2026-12-25 | F5: transaction helper. F7: money helper | Sashorinth Nimalanathan (directed) | Branch `m4/transactions-and-numbers` | Claude Code wrote the code and tests | Not checked yet |
+| 2026-12-25 | F5: transaction helper. F7: money helper | Sashorinth Nimalanathan (directed) | 5 | Claude Code wrote the code and tests | Not checked yet |
 
 ## 10. Changes to this guide
 
