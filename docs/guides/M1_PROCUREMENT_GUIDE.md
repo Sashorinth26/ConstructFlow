@@ -46,7 +46,7 @@ F1 prepares the repository before any feature exists. Your part is the guards th
 |---|---|---|
 | Import border (T-A03) | Tested on `m1/foundation`. Implemented when merged | `scripts/lint-rules/tests/module-borders.test.js`, 92 tests |
 | Database border (T-S05) | Tested on `m1/foundation`. Implemented when merged | `scripts/lint-rules/tests/data-borders.test.js`, 49 tests |
-| `.github/` and `.claude/` files | Written, not merged | No automatic test |
+| `.github/` and `.claude/` files | Written, not merged | No automatic test. `checks.yml` passed on pull request 1 |
 
 **What to explain in the viva:** how each rule finds a broken border, and what it cannot find. The master guide, section 4.1, shows the code, the files and the limits.
 
@@ -1017,7 +1017,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
-| 2026-12-25 | F1: repository, module borders, checks (section 1.1) | Owned by M1. Claude Code wrote the files under the direction of Sashorinth Nimalanathan | `m1/foundation` | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-25 | F1: repository, module borders, checks (section 1.1) | Owned by M1. Claude Code wrote the files under the direction of Sashorinth Nimalanathan | 1 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 

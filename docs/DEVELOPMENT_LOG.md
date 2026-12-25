@@ -8,6 +8,7 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
 - **Done:** `shared/` may not import `server/` or `client/`. `npm audit` fails only for high or critical problems. F037 recorded. Guides, `PROJECT_STATUS.md`, `README.md` and old status lines updated.
 - **Checked:** 141 tests pass and lint passes on this computer (Windows).
+- **First run on GitHub (Linux):** pull request 1, both jobs passed. gitleaks: 16 commits scanned, no leaks. https://github.com/Sashorinth26/ConstructFlow/pull/1
 - **Not done:** Merge. Protection of `main`. F036 and F037.
 
 ## 2026-12-25: F1 steps 7 and 8, GitHub and Claude Code files

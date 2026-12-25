@@ -1046,7 +1046,7 @@ flowchart LR
 
 ### Automatic checks and reviews (step F1)
 
-**State:** written on `m1/foundation`, not merged. **CI** means checks that GitHub runs on its own computer for each pull request.
+**State:** written on `m1/foundation`, not merged. Both jobs of `checks.yml` passed on pull request 1. **CI** means checks that GitHub runs on its own computer for each pull request.
 
 | File | What it does |
 |---|---|
