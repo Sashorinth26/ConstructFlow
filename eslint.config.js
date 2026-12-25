@@ -3,6 +3,7 @@ import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 
+import dataBorders from './scripts/lint-rules/data-borders.js';
 import moduleBorders from './scripts/lint-rules/module-borders.js';
 
 export default defineConfig([
@@ -54,7 +55,7 @@ export default defineConfig([
   {
     files: ['**/*.{js,mjs,cjs,jsx}'],
     linterOptions: { noInlineConfig: true },
-    plugins: { borders: { rules: { modules: moduleBorders } } },
-    rules: { 'borders/modules': 'error' },
+    plugins: { borders: { rules: { modules: moduleBorders, data: dataBorders } } },
+    rules: { 'borders/modules': 'error', 'borders/data': 'error' },
   },
 ]);

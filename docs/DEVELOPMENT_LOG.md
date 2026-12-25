@@ -2,6 +2,15 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F1 steps 5 and 6, module borders
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the rules and tests and ran the commands under their direction.
+- **Done:** `shared/` accepts only names that exist in Node and the browser. Import border (T-A03, D67) and database border (T-S05, D66) in `scripts/lint-rules/`. Inline lint comments are switched off.
+- **Checked:** 105 tests pass, lint passes. Each border was broken in a temporary file and lint failed. With a rule switched off, 37 (import) and 38 (database) tests failed.
+- **Known limits, found by probing:** not detected: names or paths built while the program runs, `index.js` passing on its own models, a model defined on another module's collection, `populate` done by a helper outside the modules, `require` under another name. Review must cover these.
+- **Not done:** `.github/`, `.claude/`, guides. Not run on Linux yet. `m1/foundation` is not pushed.
+
 ## 2026-12-25: F1 step 4, lint and test settings
 
 - **Phase:** 1
