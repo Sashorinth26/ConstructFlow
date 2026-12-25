@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-25: the features are PLANNED. No server, database or screen exists yet.** The tooling of step F1 is described in sections 4.1, 15, 16 and 17. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-25: the features are PLANNED. There is no business screen or database record yet.** The tooling (step F1), the development database (F2) and, on `m4/server-start`, an empty server with its error handling (F3, F4) exist. They are described in sections 13 and 15 to 17. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -1013,6 +1013,8 @@ Not everything is a class. Pure calculations and React components are functions,
 | `ConflictError` | 409 | Only 20 bags are left on this order |
 | Anything else | 500 | "Something went wrong. Request ID: ..." No technical details are shown |
 
+**What exists now (step F4):** written on `m4/server-start` and tested. Implemented when its pull request is merged. The handler also uses 400 (broken JSON), 413 (body over 100 kB), 401 and 429. Every answer has `code`, `message`, `fieldErrors` and `requestId`. Details: M3 guide, section 1.1.
+
 ## 14. Transactions, atomicity and two users at once
 
 - **Transaction:** a group of changes treated as one.
@@ -1079,11 +1081,22 @@ Then close and reopen VS Code, so that the terminal can find `gitleaks`.
 
 ## 16. Install and run
 
-**The application cannot be started yet.** Today the checks can be run (`npm ci`, then `npm run lint` and `npm test`) and the development database can be started: `docker compose up -d --wait` in the project folder, with Docker Desktop running. Stop it with `docker compose down`, which keeps the data. The database is for development only: no password, reachable from this computer only. The demo database needs a login. **State:** written on `m2/database`, tested by hand on one laptop. How it works, for someone new to Docker: M2 guide, section 1.1. Planned steps for the whole application:
+**There is no application to use yet**, but the empty server can be started. In the project folder, with Docker Desktop running (PowerShell):
+
+```powershell
+npm ci
+Copy-Item .env.example .env   # once only; never commit .env
+docker compose up -d --wait   # start the development database
+npm start                     # start the server; Ctrl+C stops it
+```
+
+It listens on `http://127.0.0.1:3000` and has no routes, so every address answers "not found". `docker compose down` stops the database and keeps the data. The database is for development only: no password, reachable from this computer only. The demo database needs a login.
+
+**State:** database Implemented (pull request 3), tried on one laptop, see the M2 guide, section 1.1. Server start written on `m4/server-start` and tested. Implemented when its pull request is merged, see the M4 guide, section 1.1. Planned steps for the whole application:
 
 1. Install Node.js (current LTS), Git and Docker Desktop.
 2. Copy the repository with Git.
-3. Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
+3. Copy `.env.example` to `.env`. Never commit `.env`.
 4. Install the packages.
 5. Start the database.
 6. Load the demo data.
@@ -1102,7 +1115,7 @@ Also to be added in Phase 1: common installation problems and their solutions.
 | Flow | All four modules | Request to payment, final cost 363,280 |
 | End to end | Real browser | Log in and post a receipt |
 
-A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** T-A03 and T-S05, as 141 automatic tests in `scripts/lint-rules/tests/`, all passing. **No business test has been run, because there is no business code yet.**
+**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 192 automatic tests: the module borders (T-A03, T-S05, 141), errors and validation (25), settings and server start (26, including T-A01). On Windows 190 pass and 2 signal tests are skipped. **No business test has been run, because there is no business code yet.**
 
 ## 18. Demonstration of the whole system, about 12 minutes
 
@@ -1233,4 +1246,5 @@ Update this table when a feature changes state. Details are in the member guides
 | Date | Change |
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
+| 2026-12-25 | Steps F2 to F4: database, server start, errors (13, 16, 17) |
 | 2026-12-25 | Step F1: module borders (4.1), automatic checks (15), commands (16), first test results (17) |

@@ -43,7 +43,7 @@ flowchart LR
 
 ### 1.1 Your database on your laptop (step F2)
 
-**State:** written on `m2/database` and tested by hand on **one** Windows laptop. Implemented when its pull request is merged. The other members' laptops have not been tried.
+**State:** Implemented (pull request 3). Tested by hand on **one** Windows laptop. The other members' laptops have not been tried.
 
 **Words**
 
@@ -86,7 +86,7 @@ After restarting the computer, open Docker Desktop and run the start command aga
 | `failed to connect to the docker API` or similar | Docker Desktop is not running | Open it and wait |
 | `port is already allocated` | Another program uses port 27017, perhaps a MongoDB installed on Windows | Stop that program, then start again |
 
-**The address** for the server is in `.env.example`: `mongodb://127.0.0.1:27017/constructflow?replicaSet=rs0`. No server reads it yet (step F3).
+**The address** for the server is in `.env.example`: `mongodb://127.0.0.1:27017/constructflow?replicaSet=rs0`. The server reads it from your `.env` file (step F3, M4 guide, section 1.1).
 
 **Safety.** This database is **for development only**. It has no password, so `docker-compose.yml` opens it on `127.0.0.1`, which means this computer only. Any program on your computer can read it, so never put real company data in it. The demo database (MongoDB Atlas) **needs a login**, and its address must never be saved in Git.
 

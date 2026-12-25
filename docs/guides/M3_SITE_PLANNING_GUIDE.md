@@ -1,7 +1,7 @@
 # M3 Site planning and utilization guide
 
 **Owner:** Member 3 (name not assigned yet)
-**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are written, see section 1.1.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -42,6 +42,42 @@ flowchart LR
 | Your calculations | `variance.js`, `wasteRate.js` |
 | Your difficult queries | `SiteRequestRepository`, `SiteUsageRepository` |
 | Your shared work for the team | The page layout, menu, shared screen components, error handling and input validation |
+
+### 1.1 Errors, request ID and validation (step F4)
+
+**State:** written on `m4/server-start` and tested. Implemented when its pull request is merged. Tests: `server/tests/api/errors.test.js`, 25 tests.
+
+**Words.** A **middleware** is a small function every request passes through. A **request ID** is a new number for each request, to find it again in the log. A **schema** is a description of the allowed input. **Zod** is the library that checks input against a schema.
+
+**The journey of a request**
+
+| Step | Code | What it does |
+|---|---|---|
+| 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
+| 2 | `createApp`, `server/src/app.js:15` | Reads JSON up to 100 kB |
+| 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
+| 4 | `createApp` | An unknown address throws `NotFoundError` |
+| 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:29` | Turns every error into the same answer |
+
+Every error answer looks like this:
+
+```json
+{ "error": { "code": "EXCEEDS_ORDER", "message": "Only 20 bags are left.", "fieldErrors": [], "requestId": "..." } }
+```
+
+The codes and their statuses are in `shared/src/errorCodes.js`, so the website can use the same names. The classes are in `server/src/common/errors/errors.js`. All of them inherit from `AppError`, and it refuses a code that does not belong to its status.
+
+**How to use it in your module**
+
+```js
+router.post('/things', validate({ body: z.strictObject({ name: z.string().min(1) }) }), controller);
+// in a service:
+throw new ConflictError('WRONG_STATUS', 'Only a draft can be submitted.');
+```
+
+Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead of refusing them.
+
+**Privacy.** For an unexpected error the user sees only a general sentence and the request ID. The log keeps the request ID, the method, the kind of error and the places in the code (`safeDetails`, `server/src/common/errors/errorHandler.js:19`). It does **not** keep the message, the body or the address, because they can hold private data. The price: finding the cause can take longer.
 
 ## 2. What happens when you click a button
 
@@ -1132,10 +1168,11 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
-| | *No code yet* | | | | |
+| 2026-12-25 | F4: errors, request ID, validation | Sashorinth Nimalanathan (directed) | Branch `m4/server-start` | Claude Code wrote the code and tests | Not checked yet |
 
 ## 10. Changes to this guide
 
 | Date | Change |
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
+| 2026-12-25 | Added section 1.1 about step F4 |

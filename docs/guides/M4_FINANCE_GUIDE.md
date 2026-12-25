@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+**State on 2026-12-25:** all finance **features** are PLANNED. Your shared server start (step F3) is written, see section 1.1.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -39,6 +39,27 @@ flowchart LR
 | Your calculations | `threeWayMatch.js`, `averageCost.js`, `commitments.js`, `aging.js` |
 | Your difficult queries | `CostEntryRepository`, `InvoiceRepository` |
 | Your shared work for the team | The transaction helper, repeated-request protection, money helper, server start, connection of services and test database |
+
+### 1.1 Server start (step F3)
+
+**State:** written on `m4/server-start` and tested. Implemented when its pull request is merged. Tests: `server/tests/unit/env.test.js` (18) and `server/tests/start/start.test.js` (8; the two signal tests are skipped on Windows).
+
+**What happens when the server starts**
+
+| Step | Code | If it fails |
+|---|---|---|
+| 1. Read the settings | `readEnv`, `server/src/config/env.js:30` | Stops and names every missing or wrong setting, never its value |
+| 2. Connect | `connect`, `server/src/startServer.js:38` | "Cannot connect to the database" |
+| 3. Try a transaction | `assertTransactions`, `server/src/startServer.js:21` | "The database does not support transactions" (T-A01) |
+| 4. Listen | `listen`, `server/src/startServer.js:47` | "The port ... is already used" |
+
+`startServer` (`server/src/startServer.js:63`) runs steps 2 to 4 and gives back `stop`. `main` in `server/src/server.js:7` calls it, and on Ctrl+C or `SIGTERM` (a request to stop) finishes the running requests, closes the database and ends. After 10 seconds it ends anyway.
+
+**Why try a real transaction?** Only the database knows if it can do one. A database that is not a replica set refuses even a transaction that only reads.
+
+**Settings** (names in `.env.example`): `NODE_ENV`, `PORT`, `MONGODB_URI`. In development and test the server listens on `127.0.0.1`, so only this computer can reach it. In production it listens on `0.0.0.0`, all network addresses, because it runs in a container (D50).
+
+**Test database.** `startTestDatabase` (`server/tests/setup/testDatabase.js:31`) starts a container named `constructflow-test-...` with its data in memory, on a free port, and removes it afterwards. The tests never use the development database. If a test run is killed, such a container can stay behind: remove it by its exact name.
 
 ## 2. What happens when you click a button
 
@@ -1001,10 +1022,11 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
-| | *No code yet* | | | | |
+| 2026-12-25 | F3: settings check and server start | Sashorinth Nimalanathan (directed) | Branch `m4/server-start` | Claude Code wrote the code and tests | Not checked yet |
 
 ## 10. Changes to this guide
 
 | Date | Change |
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
+| 2026-12-25 | Added section 1.1 about step F3 |
