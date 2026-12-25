@@ -2,6 +2,14 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F3 server start and F4 errors
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, tasks F3 (owned by M4) and F4 (owned by M3). Claude Code wrote the code and tests, ran them and merged pull request 3 with their permission.
+- **Done:** Pull request 3 merged, so F2 is Implemented. Error classes, one error handler, request ID, Zod validation, decision D70 (400 and 413). Settings check, server start with a transaction check, clean stop. `express` 5.3.0, `mongoose` 9.13.6 and `zod` 4.6.7 added. `checks.yml` downloads the database image before the tests.
+- **Tested on one Windows laptop:** lint passes; 190 tests pass, 2 signal tests skipped. Important protections were switched off one at a time and tests failed each time.
+- **Not done:** `npm start` with a real `.env` file was not run. F5. F037.
+
 ## 2026-12-25: F2, development database as a replica set
 
 - **Phase:** 1

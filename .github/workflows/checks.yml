@@ -25,6 +25,9 @@ jobs:
       - run: npm ci
       # Includes the module borders (T-A03, T-S05).
       - run: npm run lint
+      # The tests start their own throw-away databases in Docker. The image and its
+      # version come from docker-compose.yml.
+      - run: docker compose pull mongo
       - run: npm test
       # Does nothing until a workspace has a build script.
       - run: npm run build --workspaces --if-present

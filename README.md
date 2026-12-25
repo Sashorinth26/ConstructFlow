@@ -5,7 +5,7 @@ Integrated construction material and procurement management system. SLIIT ISP pr
 Follows construction materials from site request to purchase, warehouse, site use, invoice and payment.
 
 **Stack:** React, Tailwind CSS, Node.js, Express, MongoDB. No AI/ML.
-**Status:** foundation phase. The tooling of step F1 exists. There is no application yet: no server or screens. The development database can be started with `docker compose up -d --wait` (see the M2 guide, section 1.1). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+**Status:** foundation phase. The tooling of step F1 exists. There is no application yet: no business features or screens. An empty server can be started with `npm start` (see the master guide, section 16). The development database can be started with `docker compose up -d --wait` (see the M2 guide, section 1.1). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 | File or folder | Purpose |
 |---|---|
@@ -35,7 +35,7 @@ Needs Node.js 22.13 or newer in the 22 line, 24, or 26 and later.
 ```bash
 npm ci         # install exactly the versions in package-lock.json
 npm run lint   # code rules, including the module borders
-npm test       # automatic tests
+npm test       # automatic tests (Docker Desktop must be running)
 ```
 
 Switch on the secret scan before each push, once on each laptop (Windows):

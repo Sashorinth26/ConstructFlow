@@ -19,6 +19,7 @@
   },
   "scripts": {
     "lint": "eslint .",
+    "start": "npm start --workspace server",
     "test": "vitest run"
   }
 }
