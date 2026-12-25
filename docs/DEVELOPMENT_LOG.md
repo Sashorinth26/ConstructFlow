@@ -8,7 +8,8 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Member:** Sashorinth Nimalanathan, tasks F8, F9 and F10 (owned by M1). Claude Code wrote the code and tests and ran them; it merged pull request 5 with their permission.
 - **Done:** Pull request 5 merged, so F5 to F7 are Implemented. `AuditService`; users, sessions, login, temporary passwords, D60 rules, `scripts/create-admin.js`; named permissions and `ScopeService`. Decisions D74 to D76. `argon2` 0.45.3 and `helmet` 9.0.0 added with the user's approval. New setting `APP_ORIGIN`. Files of other owners changed (the user approves them, D69): `app.js`, `container.js`, `startServer.js`, `config/env.js`, `http/answer.js`, `vitest.config.js`, `.env.example`, test setup.
 - **Tested on one Windows laptop:** lint passes; 384 tests pass, 2 signal tests skipped. Important checks were switched off one at a time. Two tests did not notice at first (8 hour limit; administrator lock) and were corrected. The test time limit was raised to 60 seconds, because older tests went over 5 seconds beside the database tests.
-- **Not done:** Screens (F11). No business module. `create-admin` and `npm start` were not run on the development database. F037 to F044.
+- **Corrected after the user's review of pull request 6:** `create-admin` accepted an email (`admin@constructflow`) that the login refused. One shared rule now, with tests that every created user can log in. F044 and the M1 guide named the login screen F11; it is F13.
+- **Not done:** Screens (F13). No business module. `create-admin` and `npm start` were not run on the development database. F037 to F044.
 
 ## 2026-12-25: F5 transactions, F6 quantities, F7 money
 

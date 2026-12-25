@@ -47,7 +47,7 @@ Severity: **High** = wrong stock, money or access. **Medium** = feature works ba
 | F041 | 2026-12-25 | Scope | Medium | A route must name its places, but nothing detects a service that never calls `req.scope` | Test every module route with a user of another place (T-A04), and review each route |
 | F042 | 2026-12-25 | Security, deployment | Medium | The address limit uses the connection's address. Behind a proxy all users would share one | Set Express `trust proxy` for the real hosting. In the deployment step |
 | F043 | 2026-12-25 | Security, audit | Low | A request with a wrong origin and no login adds an audit entry, with no limit on how many | Add a general request limit, or log these only in the technical log |
-| F044 | 2026-12-25 | Website | Low | Not tried in a browser: the `__Host-` Secure cookie on `http://localhost` | Try it with the first login screen (F11), in each browser the team uses |
+| F044 | 2026-12-25 | Website | Low | Not tried in a browser: the `__Host-` Secure cookie on `http://localhost` | Try it with the first login screen (F13), in each browser the team uses |
 
 ## Entry format
 

@@ -1,4 +1,5 @@
 // User management by the administrator, with the rules of D60. Owner: M1.
+import { cleanEmail, EMAIL_MESSAGE, isEmail } from '@constructflow/shared/src/email.js';
 import { ADMIN_ROLE } from '@constructflow/shared/src/roles.js';
 
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors/errors.js';
@@ -10,6 +11,12 @@ const PROTECTED = ['roles', 'projectIds', 'siteIds', 'warehouseIds'];
 
 const sameList = (a, b) => [...a].sort().join() === [...b].sort().join();
 const unique = (list) => [...new Set(list)];
+
+// Checked here too, not only by the routes: create-admin has no route.
+function checkEmail(email) {
+  if (isEmail(email)) return cleanEmail(email);
+  throw new ValidationError(EMAIL_MESSAGE, [{ field: 'email', message: EMAIL_MESSAGE }]);
+}
 
 function checkRoles(roles) {
   let message = null;
@@ -156,12 +163,13 @@ export class UserActions {
     const user = await this.#change('user.create', actor, undefined, requestId, async (dbSession) => {
       const roles = unique(input.roles);
       checkRoles(roles);
+      const email = checkEmail(input.email);
       if (roles.includes(ADMIN_ROLE)) await this.#lockAdmins(actor, dbSession);
       const [created] = await this.#users.create(
         [
           {
             name: input.name,
-            email: input.email,
+            email,
             roles,
             projectIds: unique(input.projectIds ?? []),
             siteIds: unique(input.siteIds ?? []),
@@ -206,6 +214,7 @@ export class UserActions {
         throw new ConflictError('OLD_VERSION', 'Somebody else changed this user. Load it again.');
       }
       const set = { ...fields };
+      if (set.email !== undefined) set.email = checkEmail(set.email);
       for (const name of PROTECTED) {
         if (set[name]) set[name] = unique(set[name]);
       }
@@ -249,7 +258,8 @@ export class UserActions {
   }
 
   // Used once by scripts/create-admin.js. There is no web address for it.
-  async createFirstAdministrator({ name, email, password }) {
+  async createFirstAdministrator({ name, email: typed, password }) {
+    const email = checkEmail(typed);
     checkNewPassword(password, { name, email });
     const passwordHash = await hashPassword(password);
     return this.#transactions.run(async (dbSession) => {

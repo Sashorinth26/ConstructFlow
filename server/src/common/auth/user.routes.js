@@ -5,13 +5,14 @@ import { z } from 'zod';
 import { answer } from '../http/answer.js';
 import { validate } from '../http/validate.js';
 import { noPlace, permission } from './access.js';
+import { emailField } from './emailField.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.');
 const idParams = z.strictObject({ id });
 
 const fields = {
   name: z.string().trim().min(1).max(100),
-  email: z.email().max(254),
+  email: emailField,
   roles: z.array(z.enum(ROLES)).min(1).max(ROLES.length),
   projectIds: z.array(id).max(200),
   siteIds: z.array(id).max(200),

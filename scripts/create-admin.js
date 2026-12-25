@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 import mongoose from 'mongoose';
 
+import { EMAIL_MESSAGE, isEmail } from '../shared/src/email.js';
+
 import { readEnv, SettingsError } from '../server/src/config/env.js';
 import { createContainer } from '../server/src/container.js';
 import { AppError } from '../server/src/common/errors/errors.js';
@@ -52,8 +54,12 @@ export async function run({ args, input, output, env }) {
     prompter = createPrompter(input, output);
     const name = await prompter.ask('Full name: ');
     const email = await prompter.ask('Email: ');
-    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) {
-      say('A name and an email address are needed.');
+    if (!name) {
+      say('A name is needed. Nothing was created.');
+      return 1;
+    }
+    if (!isEmail(email)) {
+      say(`Nothing was created. ${EMAIL_MESSAGE}`);
       return 1;
     }
     const password = await prompter.ask('Password (at least 12 characters, not shown): ', { secret: true });

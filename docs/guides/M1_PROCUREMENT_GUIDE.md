@@ -70,7 +70,7 @@ A **transaction** is a group of database changes that all happen or none happen.
 
 ### 1.3 Users, login and sessions (step F8)
 
-**State:** written on `m1/login-permissions` and Tested. Implemented when pull request 6 is merged. There is no screen yet (F11). Tests: `login.test.js`, `users.test.js` and `createAdmin.test.js` in `server/tests/auth/`.
+**State:** written on `m1/login-permissions` and Tested. Implemented when pull request 6 is merged. There is no screen yet (F13). Tests: `login.test.js`, `users.test.js` and `createAdmin.test.js` in `server/tests/auth/`.
 
 A **hash** is a one-way fingerprint: you can check a password against it, but not read the password back. A **session** is the server's memory that you are logged in. A **cookie** is the small value the browser sends back with every request.
 
@@ -91,6 +91,8 @@ On each later request `load` (line 69) reads the session and the user again. It 
 **Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 128); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 109) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
 
 **First administrator:** `npm run create-admin`. It asks for the password and does not show it.
+
+**One email rule** (`shared/src/email.js`): the login, user management and `create-admin` use the same one, so nobody can be created with an address the login would refuse, such as `admin@constructflow`.
 
 Addresses, under `/api/v1`: `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/change-password`, `/auth/sessions`, `/users`, `/audit-logs` (`design/05_API_CONTRACT.md`). A list answers `{ data: [...], meta: { requestId, total, page, pageSize } }`.
 

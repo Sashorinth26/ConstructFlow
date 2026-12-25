@@ -5,11 +5,12 @@ import { answer } from '../http/answer.js';
 import { validate } from '../http/validate.js';
 import { clearSessionCookie, readSessionToken, setSessionCookie } from '../security/cookies.js';
 import { LOGGED_IN, noPlace, PUBLIC } from './access.js';
+import { emailField } from './emailField.js';
 import { csrfTokenFor } from './SessionService.js';
 
 // Login rules are not checked here: the answer must not say what a password looks like.
 const password = z.string().min(1).max(128);
-const loginBody = z.strictObject({ email: z.email().max(254), password });
+const loginBody = z.strictObject({ email: emailField, password });
 const changeBody = z.strictObject({ currentPassword: password, newPassword: z.string().max(1000) });
 const idParams = z.strictObject({ id: z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.') });
 

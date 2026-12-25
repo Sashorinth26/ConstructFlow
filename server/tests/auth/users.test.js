@@ -66,6 +66,50 @@ describe('creating users', () => {
   });
 });
 
+describe('one email rule: who can be created can log in', () => {
+  const addresses = [
+    ['First.Last+site@Example.co.lk', true],
+    ['  padded@example.test  ', true],
+    ["o'brien@example.test", true],
+    ['admin@constructflow', false],
+    ['a@b', false],
+    ['two@@example.test', false],
+    ['with space@example.test', false],
+    ['two..dots@example.test', false],
+    ['ádmin@example.test', false],
+    [`${'x'.repeat(250)}@example.test`, false],
+  ];
+  const logIn = (email, password) => t.call('POST', '/auth/login', { body: { email, password } });
+
+  it.each(addresses)('first administrator %j', async (email, accepted) => {
+    await t.users().deleteMany({});
+    const attempt = users.createFirstAdministrator({ name: 'First', email, password: PASSWORD });
+    if (!accepted) {
+      await expect(attempt).rejects.toMatchObject({ code: 'INVALID_INPUT', fieldErrors: [{ field: 'email' }] });
+      expect(await t.users().countDocuments()).toBe(0);
+      return;
+    }
+    await attempt;
+    expect((await logIn(email, PASSWORD)).status).toBe(200);
+  });
+
+  it.each(addresses)('user made by the administrator %j', async (email, accepted) => {
+    const made = await t.call('POST', '/users', { as: admin, body: { name: 'Someone', email, roles: ['PO'] } });
+    expect(made.status).toBe(accepted ? 201 : 422);
+    if (accepted) expect((await logIn(email, made.data.temporaryPassword)).status).toBe(200);
+    // Also without the route in front.
+    else await expect(newUser(email, ['PO'])).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
+
+  it('keeps the rule when an email is changed', async () => {
+    const { user } = await newUser('po@example.test', ['PO']);
+    await expect(
+      users.update(actor(), user.id, { version: user.version, email: 'po@constructflow' }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect((await users.get(user.id)).email).toBe('po@example.test');
+  });
+});
+
 describe('D60: nobody changes their own roles, places or active state', () => {
   const place = 'a'.repeat(24);
   it.each([

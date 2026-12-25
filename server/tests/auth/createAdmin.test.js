@@ -54,9 +54,9 @@ async function type(answers, args = []) {
   return { code, screen };
 }
 
-const answers = (password = PASSWORD, again = password) => [
+const answers = (password = PASSWORD, again = password, email = 'first@example.test') => [
   ['Full name: ', 'First Admin'],
-  ['Email: ', 'first@example.test'],
+  ['Email: ', email],
   ['(at least 12 characters, not shown): ', password],
   ['Password again: ', again],
 ];
@@ -79,6 +79,7 @@ describe('create-admin', () => {
   it.each([
     ['two different passwords', answers(PASSWORD, 'Blue-kettle-41-rivers'), 'not the same'],
     ['a weak password', answers('password1234'), 'too common'],
+    ['an email the login would refuse', answers(PASSWORD, PASSWORD, 'admin@constructflow'), 'full email address'],
   ])('creates nothing with %s', async (_label, typed, message) => {
     const result = await type(typed);
     expect(result.code).toBe(1);
