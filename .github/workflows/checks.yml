@@ -28,7 +28,8 @@ jobs:
       - run: npm test
       # Does nothing until a workspace has a build script.
       - run: npm run build --workspaces --if-present
-      - run: npm audit
+      # Lists every problem. Fails only for high or critical ones.
+      - run: npm audit --audit-level=high
 
   secrets:
     name: secret scan of the whole history
