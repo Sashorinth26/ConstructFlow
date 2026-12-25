@@ -44,9 +44,10 @@ F1 prepares the repository before any feature exists. Your part is the guards th
 
 | Part | State | Proof |
 |---|---|---|
-| Import border (T-A03) | Tested on `m1/foundation`. Implemented when merged | `scripts/lint-rules/tests/module-borders.test.js`, 92 tests |
-| Database border (T-S05) | Tested on `m1/foundation`. Implemented when merged | `scripts/lint-rules/tests/data-borders.test.js`, 49 tests |
-| `.github/` and `.claude/` files | Written, not merged | No automatic test. `checks.yml` passed on pull request 1 |
+| Import border (T-A03) | Implemented and Tested | `scripts/lint-rules/tests/module-borders.test.js`, 92 tests |
+| Database border (T-S05) | Implemented and Tested | `scripts/lint-rules/tests/data-borders.test.js`, 49 tests |
+| `.github/` and `.claude/` files | Implemented | No automatic test. `checks.yml` passed on `main` |
+| Secret scan before a push (F036) | Written. Implemented when merged | Tested by hand, see the master guide, section 15 |
 
 **What to explain in the viva:** how each rule finds a broken border, and what it cannot find. The master guide, section 4.1, shows the code, the files and the limits.
 
@@ -1025,3 +1026,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Added section 1.1 about step F1 |
+| 2026-12-25 | F1 marked Implemented. Added the secret scan before a push |

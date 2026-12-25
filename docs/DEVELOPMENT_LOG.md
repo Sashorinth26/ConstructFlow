@@ -2,6 +2,14 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F1 merged, secret scan before a push (F036)
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan. Claude Code wrote the files and ran the commands under their direction, and merged pull request 1 with their permission.
+- **Done:** Pull request 1 squash merged, `main` protected. gitleaks 8.30.1 installed with winget. `.githooks/pre-push` added and switched on for this repository. F036 moved to `FIXED.md`.
+- **Checked:** Both checks passed on `main`, 141 tests. The hook was tested by hand in a temporary repository; an ordinary weak password was not detected.
+- **Not done:** F2. F037.
+
 ## 2026-12-25: F1 last border, checks and documents
 
 - **Phase:** 1

@@ -37,3 +37,12 @@ npm ci         # install exactly the versions in package-lock.json
 npm run lint   # code rules, including the module borders
 npm test       # automatic tests
 ```
+
+Switch on the secret scan before each push, once on each laptop (Windows):
+
+```bash
+winget install --id Gitleaks.Gitleaks --exact --version 8.30.1
+git config core.hooksPath .githooks
+```
+
+Then close and reopen VS Code.

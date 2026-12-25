@@ -97,7 +97,7 @@ All details: `design/01_ARCHITECTURE.md`.
 
 ### 4.1 Module borders, checked by lint (step F1)
 
-**State:** Tested on branch `m1/foundation`. Implemented when its pull request is merged. Code checked at commit `a88d154`.
+**State:** Implemented and Tested. Merged in pull request 1. Code checked at commit `6ac7542`.
 
 **Lint** means a tool that reads code without running it and reports broken rules. **ESLint** turns each file into a tree of its parts, and our two rules look at certain parts.
 
@@ -1046,7 +1046,7 @@ flowchart LR
 
 ### Automatic checks and reviews (step F1)
 
-**State:** written on `m1/foundation`, not merged. Both jobs of `checks.yml` passed on pull request 1. **CI** means checks that GitHub runs on its own computer for each pull request.
+**State:** Implemented, merged in pull request 1. Both jobs of `checks.yml` passed on `main`. The files have no automatic test of their own. **CI** means checks that GitHub runs on its own computer for each pull request.
 
 | File | What it does |
 |---|---|
@@ -1056,7 +1056,26 @@ flowchart LR
 | `.claude/settings.json` | Stops Claude Code from reading `.env` files (not `.env.example`) and from editing `docs/reference/` |
 | `.claude/rules/` | One short rule file for each module owner |
 
-`main` is not protected on GitHub yet, so nothing forces a pull request to pass before it is merged.
+`main` is protected on GitHub: changes only through a pull request, both checks must pass, no force push and no deletion, also for the administrator. No approval is required while one person develops (D69).
+
+### Secret scan before each push
+
+**State:** written on `m1/pre-push-check`. Implemented when its pull request is merged.
+
+A **pre-push hook** is a script that Git runs on your laptop before it uploads. `.githooks/pre-push` runs `gitleaks` over the whole history. If it finds a possible secret, or if `gitleaks` is missing, nothing is uploaded.
+
+Switch it on once on each laptop, in the project folder:
+
+```bash
+winget install --id Gitleaks.Gitleaks --exact --version 8.30.1
+git config core.hooksPath .githooks
+```
+
+Then close and reopen VS Code, so that the terminal can find `gitleaks`.
+
+**Tested by hand** on one Windows laptop, in a temporary repository with a made-up key: the push was stopped, also after the file was deleted in a newer commit, and also when `gitleaks` was missing.
+
+**Limits.** It does not find every ordinary password. `git push --no-verify` skips it. The scan on GitHub stays the real guard, but it runs after the upload.
 
 ## 16. Install and run
 

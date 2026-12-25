@@ -1,10 +1,10 @@
 # Project status
 
 **Updated:** 2026-12-25
-**Current phase:** Phase 1, foundation. Step F1 is written and waits for its pull request to be merged
+**Current phase:** Phase 1, foundation. Step F1 is Implemented (pull request 1). Next is F2
 **Application code:** none yet. F1 adds only tooling: workspaces, lint rules for the module borders, their tests and the automatic checks
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** review and merge the F1 pull request from `m1/foundation`. Then step F2 (database). Before the first model: F037. Before F3: F036
+**Next step:** merge the pull request from `m1/pre-push-check`. Then step F2 (database). Before the first model: F037
 
 ## Readiness
 
@@ -44,7 +44,7 @@
 | Phase | State |
 |---|---|
 | 0 Finish the design | Done |
-| 1 Foundation | In progress: F1 |
+| 1 Foundation | In progress: F1 done |
 | 2 Master data and one thin flow | Not started |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |

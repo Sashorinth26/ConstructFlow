@@ -1,0 +1,17 @@
+#!/bin/sh
+# Secret scan before every push (F036). CI repeats the scan on GitHub.
+# Switch it on once on each laptop:  git config core.hooksPath .githooks
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "PUSH STOPPED: gitleaks was not found, so nothing was scanned." >&2
+  echo "Install it:  winget install --id Gitleaks.Gitleaks --exact --version 8.30.1" >&2
+  echo "Then close VS Code, open it again and push." >&2
+  exit 1
+fi
+
+# The whole history, as in CI. --redact keeps a found secret off the screen.
+if ! gitleaks git --redact --verbose --no-banner .; then
+  echo "PUSH STOPPED: a possible secret was found, or the scan did not finish." >&2
+  echo "Remove it from the commits, not only from the newest file, and change the secret." >&2
+  exit 1
+fi
