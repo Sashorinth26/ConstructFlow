@@ -2,6 +2,14 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F1 step 4, lint and test settings
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
+- **Done:** D66 also forbids `$unionWith`, `$graphLookup`, `$merge` and `$out`. D67 lists what the containers may import. `eslint.config.js`, `vitest.config.js` and the scripts `lint` and `test`.
+- **Checked:** `npm run lint` reported 4 errors in temporary files and passed after they were deleted. `npm test` exits with code 1, "No test files found": no tests exist yet.
+- **Not done:** Border rules, `.github/`, `.claude/`, guides. `m1/foundation` is not pushed.
+
 ## 2026-12-25: F1 steps 1 to 3, Git, public repository and workspaces
 
 - **Phase:** 1

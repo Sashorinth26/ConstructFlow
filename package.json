@@ -16,5 +16,9 @@
     "eslint": "10.17.0",
     "globals": "17.15.1",
     "vitest": "5.1.2"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run"
   }
 }
