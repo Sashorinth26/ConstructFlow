@@ -1060,7 +1060,7 @@ flowchart LR
 
 ### Secret scan before each push
 
-**State:** written on `m1/pre-push-check`. Implemented when its pull request is merged.
+**State:** Implemented (pull request 2).
 
 A **pre-push hook** is a script that Git runs on your laptop before it uploads. `.githooks/pre-push` runs `gitleaks` over the whole history. If it finds a possible secret, or if `gitleaks` is missing, nothing is uploaded.
 
@@ -1079,7 +1079,7 @@ Then close and reopen VS Code, so that the terminal can find `gitleaks`.
 
 ## 16. Install and run
 
-**The application cannot be started yet.** Today only the checks can be run: `npm ci`, then `npm run lint` and `npm test`. Planned steps for the whole application:
+**The application cannot be started yet.** Today the checks can be run (`npm ci`, then `npm run lint` and `npm test`) and the development database can be started: `docker compose up -d --wait` in the project folder, with Docker Desktop running. Stop it with `docker compose down`, which keeps the data. The database is for development only: no password, reachable from this computer only. The demo database needs a login. **State:** written on `m2/database`, tested by hand on one laptop. How it works, for someone new to Docker: M2 guide, section 1.1. Planned steps for the whole application:
 
 1. Install Node.js (current LTS), Git and Docker Desktop.
 2. Copy the repository with Git.

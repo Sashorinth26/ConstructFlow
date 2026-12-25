@@ -5,7 +5,7 @@ Integrated construction material and procurement management system. SLIIT ISP pr
 Follows construction materials from site request to purchase, warehouse, site use, invoice and payment.
 
 **Stack:** React, Tailwind CSS, Node.js, Express, MongoDB. No AI/ML.
-**Status:** foundation phase. The tooling of step F1 exists. There is no application yet: no server, database or screens. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+**Status:** foundation phase. The tooling of step F1 exists. There is no application yet: no server or screens. The development database can be started with `docker compose up -d --wait` (see the M2 guide, section 1.1). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 | File or folder | Purpose |
 |---|---|

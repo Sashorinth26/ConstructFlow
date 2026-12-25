@@ -1,7 +1,7 @@
 # M2 Inventory guide
 
 **Owner:** Member 2 (name not assigned yet)
-**State on 2026-12-25: everything here is PLANNED. No application code exists.**
+**State on 2026-12-25:** all inventory **features** are PLANNED and there is no application code. The local database of step F2 exists, see section 1.1.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -40,6 +40,71 @@ flowchart LR
 | Your calculations | `replenishment.js`, `stockRules.js` |
 | Your difficult queries | `StockBalanceRepository`, `StockMovementRepository` |
 | Your shared work for the team | The quantity helper, document numbers, demo data, the local database setup, and PDF and CSV exports |
+
+### 1.1 Your database on your laptop (step F2)
+
+**State:** written on `m2/database` and tested by hand on **one** Windows laptop. Implemented when its pull request is merged. The other members' laptops have not been tried.
+
+**Words**
+
+- **Docker** runs a program in a closed box on your computer, so everyone gets the same program and version.
+- An **image** is the ready-made package to start from. Ours is `mongo:8.0.40`.
+- A **container** is the running box. Ours is `constructflow-mongo-1`.
+- A **volume** is the storage that keeps the data when the container is removed. Ours are `constructflow_mongo-data` and `constructflow_mongo-config`.
+- A **replica set** is MongoDB's mode for keeping copies of the data. We have only one copy, but transactions work only in this mode.
+- A **transaction** is a group of changes that are all saved, or none.
+
+**First time**
+
+1. Install Docker Desktop, open it and wait until it says it is running.
+2. Open a terminal in the project folder (in VS Code: Terminal, New Terminal).
+3. Start the database. The first start downloads about 320 MB and can take more than 10 minutes on a slow connection.
+
+```bash
+docker compose up -d --wait
+```
+
+`-d` lets it run in the background. `--wait` returns only when the database is ready and says `Healthy`.
+
+**Every day** (all in the project folder)
+
+| What you want | Command |
+|---|---|
+| Start | `docker compose up -d --wait` |
+| See if it is running | `docker compose ps` |
+| Stop. The data is kept | `docker compose down` |
+| Read its messages when something is wrong | `docker compose logs mongo` |
+
+After restarting the computer, open Docker Desktop and run the start command again.
+
+**Careful:** `docker compose down -v` also **deletes the data**. Do not use any `docker ... prune` command: it can delete things of your other projects.
+
+**Common problems**
+
+| Message | Meaning | What to do |
+|---|---|---|
+| `failed to connect to the docker API` or similar | Docker Desktop is not running | Open it and wait |
+| `port is already allocated` | Another program uses port 27017, perhaps a MongoDB installed on Windows | Stop that program, then start again |
+
+**The address** for the server is in `.env.example`: `mongodb://127.0.0.1:27017/constructflow?replicaSet=rs0`. No server reads it yet (step F3).
+
+**Safety.** This database is **for development only**. It has no password, so `docker-compose.yml` opens it on `127.0.0.1`, which means this computer only. Any program on your computer can read it, so never put real company data in it. The demo database (MongoDB Atlas) **needs a login**, and its address must never be saved in Git.
+
+**What was tested by hand** (under a separate temporary name, removed afterwards)
+
+| Test | Result |
+|---|---|
+| First start, start again while running, start after removing the container | `Healthy` each time |
+| Committed transaction | Both records saved. Nobody else saw them before the commit |
+| Cancelled transaction | Nothing saved |
+| Same check from inside the container | Replica set `rs0`, one primary member |
+| Restart, and remove and create the container | The data was still there |
+| A temporary database without a replica set | Refused: `Transaction numbers are only allowed on a replica set member or mongos` |
+| The port through the computer's Wi-Fi and virtual network addresses | Connection refused. Not tried from a second device |
+
+There is no automatic test for this yet.
+
+**How the file works:** `docker-compose.yml` starts `mongod` with `--replSet rs0`. Its **health check**, a small command Docker repeats every 5 seconds, sets up the replica set the first time and reports healthy only when the database accepts writes.
 
 ## 2. What happens when you click a button
 
