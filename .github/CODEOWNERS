@@ -1,0 +1,64 @@
+# Who must review which files. When several lines match, the last one wins.
+# M1 to M4 show which module OWNS a part, not who developed it.
+# One person develops for now (D69), so every line names the same account.
+# Change the names when other members have GitHub accounts.
+
+# Everything not listed below, and the shared files (all members)
+*                                        @Sashorinth26
+
+# M1 Procurement, with login, audit, security and uploads
+/server/src/modules/procurement/         @Sashorinth26
+/client/src/modules/procurement/         @Sashorinth26
+/shared/src/procurement/                 @Sashorinth26
+/server/src/common/auth/                 @Sashorinth26
+/server/src/common/audit/                @Sashorinth26
+/server/src/common/security/             @Sashorinth26
+/server/src/common/attachments/          @Sashorinth26
+/shared/src/roles.js                     @Sashorinth26
+/client/src/auth/                        @Sashorinth26
+/client/src/admin/                       @Sashorinth26
+/client/src/shared/forms/                @Sashorinth26
+/scripts/                                @Sashorinth26
+/.github/                                @Sashorinth26
+/docs/guides/M1_PROCUREMENT_GUIDE.md     @Sashorinth26
+
+# M2 Inventory, with document numbers, exports and demo data
+/server/src/modules/inventory/           @Sashorinth26
+/client/src/modules/inventory/           @Sashorinth26
+/shared/src/inventory/                   @Sashorinth26
+/server/src/common/numbering/            @Sashorinth26
+/server/src/common/exports/              @Sashorinth26
+/shared/src/quantity.js                  @Sashorinth26
+/server/seeds/                           @Sashorinth26
+/docker-compose.yml                      @Sashorinth26
+/.env.example                            @Sashorinth26
+/docs/guides/M2_INVENTORY_GUIDE.md       @Sashorinth26
+
+# M3 Site, with errors, common web code and layout
+/server/src/modules/site/                @Sashorinth26
+/client/src/modules/site/                @Sashorinth26
+/shared/src/site/                        @Sashorinth26
+/server/src/common/errors/               @Sashorinth26
+/server/src/common/http/                 @Sashorinth26
+/server/src/app.js                       @Sashorinth26
+/shared/src/errorCodes.js                @Sashorinth26
+/client/src/app/                         @Sashorinth26
+/client/src/home/                        @Sashorinth26
+/client/src/shared/ui/                   @Sashorinth26
+/client/src/shared/api/                  @Sashorinth26
+/client/src/shared/format/               @Sashorinth26
+/client/tailwind.config.js               @Sashorinth26
+/docs/guides/M3_SITE_PLANNING_GUIDE.md   @Sashorinth26
+
+# M4 Finance, with transactions, settings, server start and money
+/server/src/modules/finance/             @Sashorinth26
+/client/src/modules/finance/             @Sashorinth26
+/shared/src/finance/                     @Sashorinth26
+/server/src/common/transactions/         @Sashorinth26
+/server/src/config/                      @Sashorinth26
+/server/src/server.js                    @Sashorinth26
+/server/src/container.js                 @Sashorinth26
+/server/dev/                             @Sashorinth26
+/shared/src/money.js                     @Sashorinth26
+/server/tests/setup/                     @Sashorinth26
+/docs/guides/M4_FINANCE_GUIDE.md         @Sashorinth26
