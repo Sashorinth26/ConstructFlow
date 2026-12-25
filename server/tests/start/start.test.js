@@ -43,7 +43,7 @@ function runServer(settings) {
   for (const [name, value] of Object.entries(env)) if (value === undefined) delete env[name];
   const child = spawn(process.execPath, [SERVER], { env });
   let output = '';
-  const exited = new Promise((done) => child.on('close', (code) => done({ code, output })));
+  const exited = new Promise((done) => child.on('close', (code, signal) => done({ code, signal, output })));
   const listening = new Promise((done, fail) => {
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', (part) => {
@@ -119,9 +119,13 @@ describe('on a replica set', () => {
       const { child, exited, listening } = runServer({ MONGODB_URI: replica.uri, PORT: String(await freePort()) });
       await listening;
       child.kill(signal);
-      const { code, output } = await exited;
-      expect(output).toContain('Stopped.');
-      expect(code).toBe(0);
+      const { code, signal: killedBy, output } = await exited;
+      // Ended by itself with 0, not killed by the signal.
+      expect({ code, killedBy, saidStopped: output.includes('Stopped.') }).toEqual({
+        code: 0,
+        killedBy: null,
+        saidStopped: true,
+      });
     },
     30_000,
   );
