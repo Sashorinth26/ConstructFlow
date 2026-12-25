@@ -3,6 +3,8 @@ import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { Quantity } from '@constructflow/shared/src/quantity.js';
+
 import { createApp } from '../../src/app.js';
 import * as errors from '../../src/common/errors/errors.js';
 import { validate } from '../../src/common/http/validate.js';
@@ -37,6 +39,9 @@ function testRouter() {
   router.get('/half', (req, res) => {
     res.write('{"data":');
     throw new Error(SECRET);
+  });
+  router.get('/half-bag', () => {
+    Quantity.parse('1.5', { unit: 'BAG', field: 'lines.0.accepted' });
   });
   const body = z.strictObject({
     name: z.string().min(1),
@@ -104,6 +109,17 @@ describe('typed errors', () => {
   it('refuses a code that does not belong to the status', () => {
     expect(() => new errors.ConflictError('NOT_FOUND', 'x')).toThrow(/not an error code with status 409/);
     expect(() => new errors.ConflictError('NO_SUCH_CODE', 'x')).toThrow(/NO_SUCH_CODE/);
+  });
+});
+
+describe('a refused quantity', () => {
+  it('answers 422 and names the field', async () => {
+    const answer = await call('/api/v1/half-bag');
+    expectError(answer, 422, 'INVALID_INPUT');
+    expect(answer.body.error.fieldErrors).toEqual([
+      { field: 'lines.0.accepted', message: 'BAG must be a whole number.' },
+    ]);
+    expect(logged).toEqual([]);
   });
 });
 

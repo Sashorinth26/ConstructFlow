@@ -97,7 +97,7 @@ The value taken back by each reversal is defined in `design/08_MATERIAL_COSTING.
 
 ### D14 Quantities
 - One shared helper converts, checks and displays quantities. No module does its own conversion.
-- Each material has one unit and 0 to 3 allowed decimals. Both are locked after first use.
+- Each material has one unit and 0 to 3 allowed decimals, never more than its unit allows (D71). Both are locked after first use.
 - Too many decimals, zero, negative, or not a number is refused. Never rounded silently.
 - Money is rounded half up to a cent, on the running total of the line, so partial deliveries and invoices end at the exact total.
 
@@ -289,6 +289,9 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 |---|---|---|---|---|
 | D69 | Who approves while only one person develops? | Several rules need the approval of another member, and no other member has an account yet | The user develops alone for now. M1 to M4 stay as module ownership. Until other members have accounts, the user reviews each pull request personally, and **required automatic checks replace the approval of another member**. When a second member has an account, the approval rules apply again. This overrides every document that asks for another member's approval. `main` was protected on 2026-12-25, so both checks are required | ACCEPTED (user, 2026-12-25) |
 | D70 | Which status and code for broken JSON and for a body that is too large? | `05_API_CONTRACT.md` had none. The security standard says 400 and 413 | 400 `MALFORMED_REQUEST` and 413 `PAYLOAD_TOO_LARGE`, added to the contract | ACCEPTED (user, 2026-12-25) |
+| D71 | What decides how many decimals a quantity may have, and which units exist? | D14 says the material. No unit list was written | The unit sets the maximum: `BAG`, `NOS` (pieces) 0 decimals; `KG`, `M`, `M2`, `M3`, `L` up to 3. A material may use fewer, never more. List in `shared/src/quantity.js` | ACCEPTED (user, 2026-12-25) |
+| D72 | Which values are too large? | T-N06 needs a limit and none was written | One quantity entry up to 1,000,000. Unit price up to LKR 10,000,000.00. Any money amount up to LKR 1,000,000,000,000.00 | ACCEPTED (user, 2026-12-25) |
+| D73 | What does the user get when a transaction still conflicts after the last repeat? | The contract had no code for it | 409 `TRY_AGAIN`, added to the contract. Nothing was saved. At most 5 attempts | ACCEPTED (user, 2026-12-25) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 

@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-25:** all finance **features** are PLANNED. Your shared server start (step F3) is written, see section 1.1.
+**State on 2026-12-25:** all finance **features** are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are written, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -42,7 +42,7 @@ flowchart LR
 
 ### 1.1 Server start (step F3)
 
-**State:** written on `m4/server-start` and tested. Implemented when its pull request is merged. Tests: `server/tests/unit/env.test.js` (18) and `server/tests/start/start.test.js` (8; the two signal tests are skipped on Windows).
+**State:** Implemented and Tested. Merged in pull request 4. Tests: `server/tests/unit/env.test.js` (18) and `server/tests/start/start.test.js` (8; the two signal tests are skipped on Windows).
 
 **What happens when the server starts**
 
@@ -60,6 +60,45 @@ flowchart LR
 **Settings** (names in `.env.example`): `NODE_ENV`, `PORT`, `MONGODB_URI`. In development and test the server listens on `127.0.0.1`, so only this computer can reach it. In production it listens on `0.0.0.0`, all network addresses, because it runs in a container (D50).
 
 **Test database.** `startTestDatabase` (`server/tests/setup/testDatabase.js:31`) starts a container named `constructflow-test-...` with its data in memory, on a free port, and removes it afterwards. The tests never use the development database. If a test run is killed, such a container can stay behind: remove it by its exact name.
+
+### 1.2 Transactions (step F5)
+
+**State:** written on `m4/transactions-and-numbers` and tested. Implemented when its pull request is merged. Tests: `server/tests/transactions/TransactionRunner.test.js`, 11 tests. No business code uses it yet.
+
+A **transaction** is a group of database changes that are all saved, or none. A **session** is the label that ties each database call to that group.
+
+```js
+const result = await transactions.run(async (session) => {
+  // pass `session` to every database call, one after the other
+});
+```
+
+| Rule | Code |
+|---|---|
+| `run` opens the transaction, commits, and always closes the session | `server/src/common/transactions/TransactionRunner.js:35` |
+| An error in your work cancels everything | `server/src/common/transactions/TransactionRunner.js:65` |
+| Only a **temporary conflict** repeats the work, at most 5 times, then 409 `TRY_AGAIN` (D73) | `server/src/common/transactions/TransactionRunner.js:51` |
+| A lost answer to a commit repeats only the commit | `server/src/common/transactions/TransactionRunner.js:80` |
+| A `run` inside a `run` is refused | `server/src/common/transactions/TransactionRunner.js:38` |
+
+**Because the work may run twice**, never send an email, write a file or change a variable outside it. **A call without `session` is not part of the transaction** and stays saved even when everything else is cancelled. The helper cannot detect that; review and tests must.
+
+### 1.3 Money (step F7)
+
+**State:** written on `m4/transactions-and-numbers` and tested. Implemented when its pull request is merged. Tests: `shared/tests/money.test.js`, 26 tests.
+
+Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers cannot store many decimal numbers exactly, so no decimals are used. **BigInt**, JavaScript's whole-number type without a size limit, does the multiplying.
+
+| What | Code |
+|---|---|
+| Read typed text, refuse bad values | `Money.parse`, `shared/src/money.js:35`; `parseUnitPrice`, `shared/src/money.js:49` |
+| Price x quantity, half up to a cent | `times`, `shared/src/money.js:93` |
+| A share, for average cost or accepted and lost | `portion`, `shared/src/money.js:103` |
+| Partial receipt or invoice: round the running total | `valueStillToAdd`, `shared/src/money.js:122` |
+
+**Why the running total?** 8 deliveries of 0.125 at LKR 100.03: rounding each gives 100.00, rounding the total gives 100.03. **Limits (D72):** unit price up to LKR 10,000,000.00, any amount up to LKR 1,000,000,000,000.00.
+
+**Tests of the plan:** T-N01, T-N02, T-N03, T-N04 and T-N06 are checked for the calculation, T-N05 mainly by `Quantity`. **Still to do in the costing module:** saving the value already recorded on each line, stock balances and the average, cost events that cannot be counted twice, the count surplus price, and the same tests through real receipts and invoices.
 
 ## 2. What happens when you click a button
 
@@ -1022,7 +1061,8 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
-| 2026-12-25 | F3: settings check and server start | Sashorinth Nimalanathan (directed) | Branch `m4/server-start` | Claude Code wrote the code and tests | Not checked yet |
+| 2026-12-25 | F3: settings check and server start | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
+| 2026-12-25 | F5: transaction helper. F7: money helper | Sashorinth Nimalanathan (directed) | Branch `m4/transactions-and-numbers` | Claude Code wrote the code and tests | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1030,3 +1070,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Added section 1.1 about step F3 |
+| 2026-12-25 | Added sections 1.2 and 1.3 about steps F5 and F7. F3 marked Implemented |

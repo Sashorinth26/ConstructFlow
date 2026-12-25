@@ -2,6 +2,14 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F5 transactions, F6 quantities, F7 money
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, tasks F5 and F7 (owned by M4) and F6 (owned by M2). Claude Code wrote the code and tests, ran them and merged pull request 4 with their permission.
+- **Done:** Pull request 4 merged, so F3 and F4 are Implemented. `TransactionRunner`, `Quantity`, `Money`, `InputError` (answered as 422). Decisions D71 (units), D72 (limits), D73 (`TRY_AGAIN`). Step F16 extended. No package added.
+- **Tested on one Windows laptop:** lint passes; 277 tests pass, 2 signal tests skipped. Important protections were switched off one at a time. One check missed a bare `import` in shared code; it was fixed. The two shared helpers were also loaded by hand in Microsoft Edge.
+- **Not done:** F8. F037. Costing tests that need the costing module.
+
 ## 2026-12-25: F3 server start and F4 errors
 
 - **Phase:** 1

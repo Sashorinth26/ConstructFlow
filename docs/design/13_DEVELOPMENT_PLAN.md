@@ -34,7 +34,7 @@ The rules D59 to D65 came later. They need about 10 more hours for the team by e
 | F13 | Website shell: theme, layout, menu, login page | M3, login page M1 | F1, F8 | A user logs in and sees only permitted menu items |
 | F14 | Two shared helpers: `crudRoutes` and `statusChange` (D55 S7) | M3, M1 | F9, F10 | T-S06, T-S07. All four members reviewed them and can explain them (D69: the user, for now) |
 | F15 | Service comments, fakes and contract tests for each module | Each member | F5 | Every method in `05_API_CONTRACT.md`, section 5, needed for IC2 has a fake |
-| F16 | `docs:check` and "Install and run" in the master guide | M1, M2 | F1, F2 | A member installs the project using only the guide |
+| F16 | `docs:check` and "Install and run" in the master guide. Every member clones the repository or downloads the ZIP and runs the system on their own laptop. The setup guide is completed after the whole system is finished, and tested on a second laptop before the members use it | M1, M2 | F1, F2 | A member installs the project using only the guide |
 
 **Order:** F1 to F4 in the first three days. Then F5 to F9. Then the rest at the same time.
 **Together:** all four members read and explain F5, F9 and F10. Everybody uses them, and examiners may ask anyone.

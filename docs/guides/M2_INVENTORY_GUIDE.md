@@ -1,7 +1,7 @@
 # M2 Inventory guide
 
 **Owner:** Member 2 (name not assigned yet)
-**State on 2026-12-25:** all inventory **features** are PLANNED and there is no application code. The local database of step F2 exists, see section 1.1.
+**State on 2026-12-25:** all inventory **features** are PLANNED. The local database (F2) and your quantity helper (F6) exist, see sections 1.1 and 1.2.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -105,6 +105,34 @@ After restarting the computer, open Docker Desktop and run the start command aga
 There is no automatic test for this yet.
 
 **How the file works:** `docker-compose.yml` starts `mongod` with `--replSet rs0`. Its **health check**, a small command Docker repeats every 5 seconds, sets up the replica set the first time and reports healthy only when the database accepts writes.
+
+### 1.2 Quantities (step F6)
+
+**State:** written on `m4/transactions-and-numbers` and tested. Implemented when its pull request is merged. Tests: `shared/tests/quantity.test.js`, 49 tests. Also loaded once by hand in Microsoft Edge.
+
+A quantity is kept as a whole number of **thousandths** (1.5 m³ is 1500) and travels as text (`"1.500"`).
+
+| Unit | Most decimals (D71) |
+|---|---|
+| `BAG`, `NOS` (pieces) | 0 |
+| `KG`, `M`, `M2`, `M3`, `L` | 3 |
+
+A material may allow fewer decimals than its unit, never more.
+
+| What | Code |
+|---|---|
+| Read typed text. Refuses numbers that are not text, words, negatives, zero, too many decimals and more than 1,000,000 (D72) | `Quantity.parse`, `shared/src/quantity.js:52` |
+| Read a saved number | `fromThousandths`, `shared/src/quantity.js:73` |
+| `add`, `subtract`, `compare`: only the same unit, never below zero | `shared/src/quantity.js:93` |
+| Show as text | `toText`, `shared/src/quantity.js:123` |
+
+```js
+const accepted = Quantity.parse('1.5', { unit: 'M3', field: 'lines.0.accepted' });
+accepted.thousandths; // 1500
+Quantity.parse('1.5', { unit: 'BAG' }); // refused: BAG must be a whole number.
+```
+
+A field that may be zero, such as "rejected", must say `allowZero: true`. A refused value throws `InputError` (`shared/src/inputError.js`), and the server answers 422 with the field name. Trailing zeros are accepted: `"5.000"` bags is 5 bags.
 
 ## 2. What happens when you click a button
 
