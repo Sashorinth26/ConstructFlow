@@ -45,7 +45,7 @@ flowchart LR
 
 ### 1.1 Errors, request ID and validation (step F4)
 
-**State:** written on `m4/server-start` and tested. Implemented when its pull request is merged. Tests: `server/tests/api/errors.test.js`, 25 tests.
+**State:** Implemented and Tested. Merged in pull request 4. Tests: `server/tests/api/errors.test.js`, 26 tests.
 
 **Words.** A **middleware** is a small function every request passes through. A **request ID** is a new number for each request, to find it again in the log. A **schema** is a description of the allowed input. **Zod** is the library that checks input against a schema.
 
@@ -57,7 +57,7 @@ flowchart LR
 | 2 | `createApp`, `server/src/app.js:15` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
-| 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:29` | Turns every error into the same answer |
+| 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
 
 Every error answer looks like this:
 
@@ -77,7 +77,9 @@ throw new ConflictError('WRONG_STATUS', 'Only a draft can be submitted.');
 
 Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead of refusing them.
 
-**Privacy.** For an unexpected error the user sees only a general sentence and the request ID. The log keeps the request ID, the method, the kind of error and the places in the code (`safeDetails`, `server/src/common/errors/errorHandler.js:19`). It does **not** keep the message, the body or the address, because they can hold private data. The price: finding the cause can take longer.
+**Refused values.** The shared helpers for quantities and money throw `InputError`. The handler turns it into 422 with the field name. A transaction that keeps conflicting answers 409 `TRY_AGAIN`.
+
+**Privacy.** For an unexpected error the user sees only a general sentence and the request ID. The log keeps the request ID, the method, the kind of error and the places in the code (`safeDetails`, `server/src/common/errors/errorHandler.js:26`). It does **not** keep the message, the body or the address, because they can hold private data. The price: finding the cause can take longer.
 
 ## 2. What happens when you click a button
 
@@ -1168,7 +1170,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
-| 2026-12-25 | F4: errors, request ID, validation | Sashorinth Nimalanathan (directed) | Branch `m4/server-start` | Claude Code wrote the code and tests | Not checked yet |
+| 2026-12-25 | F4: errors, request ID, validation | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
 
 ## 10. Changes to this guide
 

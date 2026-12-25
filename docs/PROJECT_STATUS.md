@@ -1,10 +1,10 @@
 # Project status
 
 **Updated:** 2026-12-25
-**Current phase:** Phase 1, foundation. F1, F2 and F036 are Implemented (pull requests 1 to 3). F3 and F4 are written and wait for their pull request to be merged
-**Application code:** no business features yet. On `m4/server-start`: settings check, server start and error handling
+**Current phase:** Phase 1, foundation. F1 to F4 and F036 are Implemented (pull requests 1 to 4). F5 to F7 are written and wait for their pull request to be merged
+**Application code:** no business features yet. Server start and error handling. On `m4/transactions-and-numbers`: transaction, quantity and money helpers
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** review and merge the F3 and F4 pull request. Then step F5 (transaction helper). Before the first model: F037
+**Next step:** review and merge the F5 to F7 pull request. Then step F8 (login). Before the first model: F037
 
 ## Readiness
 
@@ -44,7 +44,7 @@
 | Phase | State |
 |---|---|
 | 0 Finish the design | Done |
-| 1 Foundation | In progress: F1, F2 done; F3, F4 waiting for merge |
+| 1 Foundation | In progress: F1 to F4 done; F5 to F7 waiting for merge |
 | 2 Master data and one thin flow | Not started |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |
