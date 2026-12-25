@@ -2,6 +2,15 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F1 steps 7 and 8, GitHub and Claude Code files
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F1 (owned by M1). Claude Code wrote the files and ran the commands under their direction.
+- **Done:** Four more border rules with tests (`index.js`, collection name in `model()`, `server/` and `client/`, `seeds/`). D69 recorded. `.github/` with code owners, pull request template and `checks.yml`. `.claude/settings.json` and four rule files.
+- **Checked:** 130 tests pass, lint passes, `npm audit` 0 vulnerabilities. Reading a dummy `.env` in a subfolder was refused and `.env.example` was readable.
+- **Not checked:** `checks.yml` has not run, because it runs only on GitHub. The block on editing `docs/reference/` was not tried. It is not known if the four rule files load.
+- **Not done:** Guides, `PROJECT_STATUS.md`, push, protection of `main`.
+
 ## 2026-12-25: F1 steps 5 and 6, module borders
 
 - **Phase:** 1
