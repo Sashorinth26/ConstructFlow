@@ -2,6 +2,15 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F2, development database as a replica set
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, task F2 (owned by M2). Claude Code wrote the files, ran the commands and did the tests under their direction.
+- **Done:** `docker-compose.yml` (MongoDB 8.0.40, project name `constructflow`, port on 127.0.0.1 only, health check that sets up the replica set) and `.env.example`. Pull request 2 was merged, so F036 is Implemented.
+- **Tested by hand on one laptop:** healthy on first and repeated starts; commit saved, cancel saved nothing; data kept after restart and after recreating the container; a database without a replica set refused a transaction; the port refused connections through both network addresses. The test containers and volumes were removed.
+- **Used for the test only:** the `mongodb` library, downloaded into a temporary folder and removed. No package was added to the project.
+- **Not done:** Trial on other laptops. Automatic database test. F3. F037.
+
 ## 2026-12-25: F1 merged, secret scan before a push (F036)
 
 - **Phase:** 1
