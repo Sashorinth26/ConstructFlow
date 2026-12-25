@@ -413,7 +413,7 @@ Text for the root `CLAUDE.md`, added when Phase 1 starts:
 > 5. Never use a fake service in `server/src`.
 > 6. Work in small steps, and explain each one so the member can defend it.
 
-The repository is **public** (the user's choice, 2026-12-25). GitHub offers protected branches and required code owner review for public repositories on the free plan. **They are not switched on yet.**
+The repository is **public** (the user's choice, 2026-12-25). GitHub offers protected branches and required code owner review for public repositories on the free plan. `main` is protected since 2026-12-25: pull request and both checks required, with 0 approvals. Required code owner review stays off while one person develops (D69).
 
 ## 11. Development order
 

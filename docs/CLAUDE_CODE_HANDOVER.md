@@ -31,7 +31,8 @@ Explain every step in simple English. Ask me one question to check that I unders
 ```
 
 3. Create `.claude/settings.local.json` from section 10 of `10_REPOSITORY_STRUCTURE.md`, with the other members' folders.
-4. Check it. Ask: "Which member am I, and which folders may you edit?"
+4. Switch on the secret scan before each push: run `winget install --id Gitleaks.Gitleaks --exact --version 8.30.1`, then `git config core.hooksPath .githooks`.
+5. Check it. Ask: "Which member am I, and which folders may you edit?"
 
 ## 3. Which file answers which question
 

@@ -287,7 +287,7 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 
 | ID | Question | Why it matters | Decision | Status |
 |---|---|---|---|---|
-| D69 | Who approves while only one person develops? | Several rules need the approval of another member, and no other member has an account yet | The user develops alone for now. M1 to M4 stay as module ownership. Until other members have accounts, the user reviews each pull request personally, and **required automatic checks replace the approval of another member**. When a second member has an account, the approval rules apply again. This overrides every document that asks for another member's approval. The checks become "required" only when `main` is protected on GitHub, which is not done yet | ACCEPTED (user, 2026-12-25) |
+| D69 | Who approves while only one person develops? | Several rules need the approval of another member, and no other member has an account yet | The user develops alone for now. M1 to M4 stay as module ownership. Until other members have accounts, the user reviews each pull request personally, and **required automatic checks replace the approval of another member**. When a second member has an account, the approval rules apply again. This overrides every document that asks for another member's approval. `main` was protected on 2026-12-25, so both checks are required | ACCEPTED (user, 2026-12-25) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 

@@ -78,7 +78,7 @@ Superseded **rules** are listed in `DECISIONS.md`, "Superseded decisions".
 | U7 | How individual work is marked, required report format | Supervisor | No |
 | U8 | Supervisor approval of title and scope | Supervisor | Strongly recommended first |
 | U9 | Interview with a contractor, storekeeper or site engineer | Team | No. Do it before Phase 3 |
-| U10 | GitHub: required reviews by file owners. The repository is public, so GitHub offers them, but they are not switched on, and one person cannot approve their own pull request | M1 | No |
+| U10 | GitHub: required reviews by file owners. `main` is protected, but code owner review stays off while one person develops, who cannot approve their own pull request | M1 | No |
 
 No design decision is open. Known problems are in `fixes/FIXES_NEEDED.md`. They stay there until the code exists and a test proves the solution.
 
