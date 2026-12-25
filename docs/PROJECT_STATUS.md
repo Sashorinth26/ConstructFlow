@@ -1,10 +1,10 @@
 # Project status
 
 **Updated:** 2026-12-25
-**Current phase:** Phase 1, foundation. F1 to F7 and F036 are Implemented (pull requests 1 to 5). F10, F8 and F9 are written and tested, and wait for pull request 6 to be merged
-**Application code:** no business features yet. Server start, error handling, transaction, quantity and money helpers. On `m1/login-permissions`: audit log, login, users, permissions and scope (no screens)
+**Current phase:** Phase 1, foundation. F1 to F10 and F036 are Implemented (pull requests 1 to 6). F11 and F12 are written and tested, and wait for pull request 7 to be merged
+**Application code:** no business features yet. Server start, error handling, helpers, audit log, login, users, permissions and scope (no screens). On `m2/numbers-and-repeats`: document numbers and repeat protection
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** review and merge pull request 6. Add `APP_ORIGIN` to your own `.env` (see `.env.example`). Before the first model in a module: F037
+**Next step:** review and merge pull request 7. Then F13 (website shell and login page). Before the first model in a module: F037
 
 ## Readiness
 
@@ -44,7 +44,7 @@
 | Phase | State |
 |---|---|
 | 0 Finish the design | Done |
-| 1 Foundation | In progress: F1 to F7 done; F8 to F10 waiting for merge |
+| 1 Foundation | In progress: F1 to F10 done; F11 and F12 waiting for merge |
 | 2 Master data and one thin flow | Not started |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |

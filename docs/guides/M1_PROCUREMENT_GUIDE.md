@@ -53,7 +53,7 @@ F1 prepares the repository before any feature exists. Your part is the guards th
 
 ### 1.2 Audit log (step F10)
 
-**State:** written on `m1/login-permissions` and Tested. Implemented when pull request 6 is merged. Tests: `server/tests/auth/audit.test.js`, 17.
+**State:** Implemented (pull request 6) and Tested. Tests: `server/tests/auth/audit.test.js`, 17.
 
 The **audit log** is a diary of who did what, when, and with which result. Lines are only added, never changed.
 
@@ -70,7 +70,7 @@ A **transaction** is a group of database changes that all happen or none happen.
 
 ### 1.3 Users, login and sessions (step F8)
 
-**State:** written on `m1/login-permissions` and Tested. Implemented when pull request 6 is merged. There is no screen yet (F13). Tests: `login.test.js`, `users.test.js` and `createAdmin.test.js` in `server/tests/auth/`.
+**State:** Implemented (pull request 6) and Tested. There is no screen yet (F13). Tests: `login.test.js`, `users.test.js` and `createAdmin.test.js` in `server/tests/auth/`.
 
 A **hash** is a one-way fingerprint: you can check a password against it, but not read the password back. A **session** is the server's memory that you are logged in. A **cookie** is the small value the browser sends back with every request.
 
@@ -100,7 +100,7 @@ Addresses, under `/api/v1`: `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/ch
 
 ### 1.4 Permission and scope (step F9)
 
-**State:** written on `m1/login-permissions` and Tested on test routes. Implemented when pull request 6 is merged. No module records exist yet. Tests: `server/tests/auth/access.test.js`, 32.
+**State:** Implemented (pull request 6) and Tested on test routes. No module records exist yet. Tests: `server/tests/auth/access.test.js`, 32.
 
 Two different questions: **permission** (may your role do this?) gives 403 when not. **Scope** (is this record in your place?) gives 404 when not, so the record's existence is not revealed.
 
@@ -116,6 +116,8 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
 ```
 
 `ScopeService.js`: the table `LIMITED` (line 9) says which kinds of place limit which role. `require` (line 58) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 90) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
+
+**Numbers and repeats:** your actions take a number with `numbers.next` (M2 guide, 1.3) and, on routes with a key, use `repeats.run` (M4 guide, 1.4).
 
 **For module owners:** call `req.scope` in every route that has places. Nothing notices if you forget (F041). Add your permissions to `PERMISSIONS` in `shared/src/roles.js`, or ask M1.
 

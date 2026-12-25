@@ -2,6 +2,14 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-25: F11 document numbers, F12 repeat protection
+
+- **Phase:** 1
+- **Member:** Sashorinth Nimalanathan, tasks F11 (owned by M2) and F12 (owned by M4). Claude Code wrote the code and tests and ran them; it merged pull request 6 with their permission.
+- **Done:** Pull request 6 merged, so F8 to F10 are Implemented. `NumberService`, `IdempotencyService`, route option `key: true`. Decisions D77 (prefixes) and D78 (missing key). Server tests now share one database server: about 95 seconds before, about 50 after, same tests. No package added. Files of other owners changed (the user approves them, D69): `app.js`, `access.js`, `http/answer.js`, `container.js`, `TransactionRunner.js`, `vitest.config.js`, test setup.
+- **Tested on one Windows laptop:** lint passes; 430 tests pass, 2 signal tests skipped, three runs. Important protections were switched off one at a time and tests failed.
+- **Not done:** F13. No business module or screen. F037 to F047.
+
 ## 2026-12-25: F10 audit log, F8 login, F9 permission and scope
 
 - **Phase:** 1
