@@ -53,7 +53,7 @@ async function postTestReceipt(services, req) {
   const value = Money.fromCents(192_000).times(quantity);
   const id = new mongoose.Types.ObjectId();
   try {
-    return await services.repeats.run(req.repeat, async (session) => {
+    return await services.repeats.run(req.repeat, { access: () => {} }, async (session) => {
       await modules.procurement.add(quantity.thousandths, session);
       await modules.inventory.add(quantity.thousandths, session);
       await modules.site.add(quantity.thousandths, session);
@@ -64,7 +64,7 @@ async function postTestReceipt(services, req) {
       // The last module, finance.
       if (failLast) throw new ConflictError('BUDGET_EXCEEDED', 'The last module refused.');
       await modules.finance.add(value.cents, session);
-      return { id: String(id), value: value.toText() };
+      return { id: String(id), quantity: quantity.toText() };
     });
   } catch (error) {
     await services.audit.writeRefused(
@@ -144,7 +144,7 @@ describe('checkpoint IC1', () => {
 
   it('one action goes through all four modules in one transaction, once', async () => {
     const first = await post(keeper);
-    expect([first.status, first.data.value]).toEqual([201, '5760.00']);
+    expect([first.status, first.data.quantity]).toEqual([201, '3']);
     expect((await post(keeper)).data).toEqual(first.data);
     expect(await counts()).toEqual([1, 1, 1, 1]);
     expect(await audits('SUCCESS')).toBe(1);

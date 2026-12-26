@@ -57,7 +57,7 @@ export function createApp(options = {}) {
       `/api/v1${route.path}`,
       guard(route, { sessions, audit, scope, permissions }),
       ...(route.middleware ?? []),
-      ...(route.key ? [idempotencyKey(route)] : []),
+      ...(route.key ? [idempotencyKey(route, { sessions, permissions })] : []),
       route.handler,
     );
   }

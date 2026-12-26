@@ -1,6 +1,6 @@
 // Opening stock, levels, movements and the value report. Needs Docker.
 import mongoose from 'mongoose';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuditService } from '../../src/common/audit/AuditService.js';
 import { CostingService } from '../../src/modules/finance/index.js';
@@ -516,3 +516,107 @@ describe('nobody without finance.cost.read gets a cost or value', () => {
     expect((await send('GET', '/reports/finance/stock-value', users.SK)).status).toBe(403);
   });
 });
+
+// F046: the permission and the scope are checked again before a saved answer is given.
+describe('a repeat after something changed', () => {
+  const oid = (id) => new mongoose.Types.ObjectId(id);
+  let saved; // the user records, put back after each test
+  beforeEach(async () => {
+    saved = await db('users').find().toArray();
+  });
+  afterEach(async () => {
+    for (const user of saved) await db('users').replaceOne({ _id: user._id }, user);
+  });
+  // Changed in the database, so that the session stays and only the new check can refuse.
+  const change = (who, set) => db('users').updateOne({ _id: oid(who.id) }, { $set: set });
+
+  // Each posting: who does it, how to send it again, and what must stay untouched.
+  const POSTINGS = [
+    [
+      'opening stock',
+      async () => {
+        const key = newKey();
+        const send = ({ as = users.WM, body = opening() } = {}) => open(body, { as, key });
+        return { who: users.WM, send, first: await send(), other: () => send({ body: opening({ quantity: '7' }) }) };
+      },
+    ],
+    [
+      'a reversal',
+      async () => {
+        await open(opening());
+        const [movement] = await all('stockMovements');
+        const key = newKey();
+        const send = ({ as = users.WM2, reason } = {}) => reverse(String(movement._id), { as, key, reason });
+        return { who: users.WM2, send, first: await send(), other: () => send({ reason: 'Another reason' }) };
+      },
+    ],
+  ];
+  const state = async () =>
+    JSON.stringify([await all('stockMovements'), await all('costEntries'), await all('idempotencyKeys'), await written()]);
+  const refused = async (answer, status, before) => {
+    expect(answer.status, answer.text).toBe(status);
+    expect(answer.data).toBeUndefined();
+    expect(answer.text).not.toMatch(/onHand|quantity|KEY_REUSED/i);
+    expect(await state()).toBe(before);
+  };
+
+  it.each(POSTINGS)('%s: the same answer and one effect while nothing changed', async (_name, post) => {
+    const { send, first } = await post();
+    expect(first.status).toBeLessThan(300);
+    const before = await state();
+    const again = await send();
+    expect([again.status, again.data]).toEqual([first.status, first.data]);
+    expect(await state()).toBe(before);
+  });
+
+  it.each(POSTINGS)('%s: refused without the role or the warehouse, given back with them', async (_name, post) => {
+    const { who, send, first, other } = await post();
+    const before = await state();
+
+    await change(who, { roles: ['PO'] });
+    await refused(await send(), 403, before);
+    await refused(await other(), 403, before);
+    await change(who, { roles: ['WM'], warehouseIds: [oid(north.id)] });
+    await refused(await send(), 404, before);
+    await refused(await other(), 404, before);
+    // Two roles, and only the one that gave the permission is gone.
+    await change(who, { roles: ['SK'], warehouseIds: [oid(central.id)] });
+    await refused(await send(), 403, before);
+
+    await change(who, { roles: ['WM', 'SK'] });
+    const again = await send();
+    expect([again.status, again.data]).toEqual([first.status, first.data]);
+    expect(await state()).toBe(before);
+  });
+
+  it.each(POSTINGS)('%s: refused when the user is inactive or the session ended', async (_name, post) => {
+    const { who, send } = await post();
+    const before = await state();
+    const sessions = await db('sessions').find({ userId: oid(who.id) }).toArray();
+    await change(who, { active: false });
+    await refused(await send(), 401, before);
+    await change(who, { active: true });
+    await db('sessions').deleteMany({ userId: oid(who.id) });
+    await refused(await send(), 401, before);
+    await db('sessions').insertMany(sessions);
+  });
+
+  it.each(POSTINGS)('%s: another user with the same key never gets the answer', async (_name, post) => {
+    const { send, first } = await post();
+    const answer = await send({ as: users.OTHER });
+    expect(answer.status).toBeGreaterThanOrEqual(400);
+    expect(answer.data).toBeUndefined();
+    expect(answer.text).not.toContain(first.data.id);
+  });
+
+  it('an honest repeat gets the first answer although the records are now inactive', async () => {
+    const key = newKey();
+    const first = await open(opening(), { key });
+    await db('materials').updateOne({ _id: oid(cement.id) }, { $set: { active: false } });
+    await db('warehouses').updateOne({ _id: oid(central.id) }, { $set: { active: false } });
+    const again = await open(opening(), { key });
+    expect([again.status, again.data]).toEqual([201, first.data]);
+    expect(await written()).toEqual(ONE);
+  });
+});
+

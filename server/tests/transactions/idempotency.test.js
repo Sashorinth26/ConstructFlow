@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createApp } from '../../src/app.js';
 import { noPlace, permission, PUBLIC } from '../../src/common/auth/access.js';
-import { ConflictError } from '../../src/common/errors/errors.js';
+import { ConflictError, ForbiddenError } from '../../src/common/errors/errors.js';
 import { answer } from '../../src/common/http/answer.js';
 import { IdempotencyService, requestHash } from '../../src/common/transactions/IdempotencyService.js';
 import { startAuthApp } from '../setup/authApp.js';
@@ -13,6 +13,8 @@ import { startAuthApp } from '../setup/authApp.js';
 const HOUR = 60 * 60 * 1000;
 const permissions = { 'test.post': ['PO'], 'shared.user.manage': ['AD'], 'shared.audit.read': ['AD'] };
 const places = noPlace('test');
+// The test records belong to no place.
+const open = { access: () => {} };
 
 let t;
 let admin;
@@ -33,7 +35,7 @@ const extraRoutes = (services) => {
     method: 'post', path, access: permission('test.post'), places, key: true, handler, ...more,
   });
   const create = async (req, res) =>
-    answer(req, res, await services.repeats.run(req.repeat, (session) => post(services, req, session)), 201);
+    answer(req, res, await services.repeats.run(req.repeat, open, (session) => post(services, req, session)), 201);
   return [
     route('/test-posts', create),
     route('/test-posts/:id/post', create),
@@ -106,13 +108,14 @@ describe('the same request again', () => {
     const services = [0, 1].map(
       () => new IdempotencyService({ connection: t.connection, transactions: t.services.transactions }),
     );
-    const repeat = () => ({ userId: user.id, action: 'POST /x', key: 'key-00000002', requestHash: requestHash(bags) });
+    const actorNow = async () => ({ id: user.id });
+    const repeat = () => ({ userId: user.id, action: 'POST /x', key: 'key-00000002', requestHash: requestHash(bags), actorNow });
     for (let round = 0; round < 5; round += 1) {
       await posts.deleteMany({});
       await t.connection.db.collection('idempotencyKeys').deleteMany({});
       const results = await Promise.all(
         services.map((service) =>
-          service.run(repeat(), async (session) => {
+          service.run(repeat(), open, async (session) => {
             const [made] = await posts.create([{ name: 'x' }], { session });
             return { id: String(made._id) };
           }),
@@ -152,14 +155,99 @@ describe('what a key belongs to', () => {
 
   it('ends after 24 hours: the same key then does the work again', async () => {
     const services = t.services.repeats;
-    const repeat = () => ({ userId: user.id, action: 'POST /x', key: 'key-00000003', requestHash: 'h' });
+    const actorNow = async () => ({ id: user.id });
+    const repeat = () => ({ userId: user.id, action: 'POST /x', key: 'key-00000003', requestHash: 'h', actorNow });
     let runs = 0;
     const work = async () => ({ runs: (runs += 1) });
-    expect(await services.run(repeat(), work)).toEqual({ runs: 1 });
+    expect(await services.run(repeat(), open, work)).toEqual({ runs: 1 });
     t.clock.advance(24 * HOUR - 1000);
-    expect(await services.run(repeat(), work)).toEqual({ runs: 1 });
+    expect(await services.run(repeat(), open, work)).toEqual({ runs: 1 });
     t.clock.advance(1000);
-    expect(await services.run(repeat(), work)).toEqual({ runs: 2 });
+    expect(await services.run(repeat(), open, work)).toEqual({ runs: 2 });
+  });
+});
+
+// F046: a request that is already waiting when the access changes.
+describe('the access check while requests wait for each other', () => {
+  const change = (set) => t.users().updateOne({ _id: new mongoose.Types.ObjectId(user.id) }, { $set: set });
+
+  it.each([
+    ['the role is removed', () => change({ roles: ['SK'] }), 403],
+    ['the user is deactivated', () => change({ active: false }), 401],
+    ['the session ends', () => t.sessions().deleteMany({}), 401],
+  ])('refuses the second request when %s', async (_name, take, status) => {
+    let entered;
+    let release;
+    const inside = new Promise((done) => (entered = done));
+    control = { pause: () => new Promise((done) => ((release = done), entered())) };
+    const first_ = send(bags);
+    await inside;
+    const second = send(bags);
+    await new Promise((done) => setTimeout(done, 500)); // it is past the route's own check
+    await take();
+    release();
+    expect((await first_).status).toBe(201);
+    const answer = await second;
+    expect([answer.status, answer.data]).toEqual([status, undefined]);
+    expect(await effects()).toEqual([1, 1]);
+  });
+
+  it('checks an answer that another server process saved', async () => {
+    const services = [0, 1].map(
+      () => new IdempotencyService({ connection: t.connection, transactions: t.services.transactions }),
+    );
+    const repeat = () => ({
+      userId: user.id, action: 'POST /x', key: 'key-00000005', requestHash: 'h', actorNow: async () => ({ id: user.id }),
+    });
+    const checked = [];
+    const closed = {
+      access: () => {
+        checked.push(1);
+        throw new ForbiddenError('no access');
+      },
+    };
+    const results = await Promise.allSettled(
+      services.map((service) =>
+        service.run(repeat(), closed, async (session) => {
+          await posts.create([{ name: 'x' }], { session });
+          await new Promise((done) => setTimeout(done, 200));
+          return { ok: true };
+        }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.reason).reason.message).toBe('no access');
+    expect(checked).toHaveLength(1);
+    expect(await posts.countDocuments()).toBe(1);
+  });
+});
+
+// F046: the two paths that the route's own checks would otherwise hide.
+describe('a saved answer, asked for directly', () => {
+  const deny = {
+    access: () => {
+      throw new ForbiddenError('no access');
+    },
+  };
+  const repeat = (requestHash) => ({
+    userId: user.id, action: 'POST /x', key: 'key-00000006', requestHash, actorNow: async () => ({ id: user.id }),
+  });
+  beforeEach(() => t.services.repeats.run(repeat('h'), open, async () => ({ ok: true })));
+
+  it.each(['h', 'other data'])('refuses before anything is told (%s)', async (hash) => {
+    await expect(t.services.repeats.run(repeat(hash), deny, async () => ({}))).rejects.toThrow('no access');
+  });
+
+  // The transaction fails and the answer of another process is found afterwards.
+  it('checks also on the path after a failed transaction', async () => {
+    const transactions = {
+      run: async () => {
+        throw new Error('duplicate key');
+      },
+    };
+    const other = new IdempotencyService({ connection: t.connection, transactions });
+    await expect(other.run(repeat('h'), deny, async () => ({}))).rejects.toThrow('no access');
+    expect(await other.run(repeat('h'), open, async () => ({}))).toEqual({ ok: true });
   });
 });
 
@@ -193,6 +281,27 @@ describe('failures and mistakes', () => {
       expect((await send(bags)).status).toBe(500);
       expect(await effects()).toEqual([0, 0]);
       expect(await keys()).toEqual([]);
+    }
+  });
+
+  // F046: impossible to forget.
+  it.each([
+    ['no check', (repeat, work) => [repeat, work]],
+    ['an empty check', (repeat, work) => [repeat, {}, work]],
+    ['a check that is no function', (repeat, work) => [repeat, { access: true }, work]],
+  ])('fails with a clear programming error for %s', async (_name, args) => {
+    let ran = false;
+    const repeat = { userId: user.id, action: 'POST /x', key: 'key-00000004', requestHash: 'h', actorNow: async () => ({}) };
+    const call = t.services.repeats.run(...args(repeat, async () => (ran = true)));
+    await expect(call).rejects.toThrow(/needs an access check/);
+    expect([ran, await keys()]).toEqual([false, []]);
+  });
+
+  it('never saves a cost or price: such an answer stops the action', async () => {
+    for (const extra of [{ total: '1', unitCost: '1' }, { lines: [{ expectedPrice: '1' }] }, { valueCents: 1 }]) {
+      control = { extra };
+      expect((await send(bags)).status).toBe(500);
+      expect([await effects(), await keys()]).toEqual([[0, 0], []]);
     }
   });
 

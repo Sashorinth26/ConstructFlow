@@ -5,6 +5,7 @@ import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
 import { ForbiddenError, NotLoggedInError } from '../errors/errors.js';
 import { isChange } from '../security/origin.js';
 import { PLACE_KINDS } from './ScopeService.js';
+import { actorOf } from './session.middleware.js';
 
 export const PUBLIC = Object.freeze({ kind: 'public' });
 export const LOGGED_IN = Object.freeze({ kind: 'loggedIn' });
@@ -40,6 +41,24 @@ export function checkRoute(route, permissions = PERMISSIONS) {
   }
 }
 
+// The user with only the roles that give this permission, or null when none does.
+function acting(actor, name, permissions) {
+  const actingRoles = actor.roles.filter((role) => permissions[name].includes(role));
+  return actingRoles.length > 0 ? Object.freeze({ ...actor, actingRoles }) : null;
+}
+
+// For a saved answer (F046): may this request's user still do this, read again now?
+// Throws as the same request would without access. The scope is the action's to check.
+export function actorNow(route, sessions, sessionId, permissions = PERMISSIONS) {
+  return async () => {
+    const user = await sessions.current(sessionId);
+    if (!user) throw new NotLoggedInError();
+    const actor = route.access.kind === 'permission' ? acting(actorOf(user), route.access.name, permissions) : actorOf(user);
+    if (!actor) throw new ForbiddenError('Your role does not allow this.', 'NOT_ALLOWED');
+    return actor;
+  };
+}
+
 // The middleware that runs before a route's own code.
 export function guard(route, { sessions, audit, scope, permissions = PERMISSIONS }) {
   if (route.access === PUBLIC) return (req, res, next) => next();
@@ -66,9 +85,9 @@ export function guard(route, { sessions, audit, scope, permissions = PERMISSIONS
     }
     if (route.access.kind === 'permission') {
       // Only the roles that give THIS permission count, also for the scope check.
-      const actingRoles = req.actor.roles.filter((role) => permissions[route.access.name].includes(role));
-      if (actingRoles.length === 0) await refuse('Your role does not allow this.', 'NOT_ALLOWED');
-      req.actor = Object.freeze({ ...req.actor, actingRoles });
+      const actor = acting(req.actor, route.access.name, permissions);
+      if (!actor) await refuse('Your role does not allow this.', 'NOT_ALLOWED');
+      req.actor = actor;
       if (Array.isArray(route.places)) req.scope = scope.forRoute(req.actor, route.places);
     }
     next();

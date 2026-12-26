@@ -394,6 +394,12 @@ The user requires learning guides that are maintained together with the code (20
 |---|---|---|---|---|
 | D114 | When does the user review the screens by hand? | A review after every task slows the build | When the complete system is built, with `docs/MANUAL_ACCEPTANCE_TEST_PLAN.md`. Automated, integration, security and browser tests and the GitHub checks still run after every task, none weakened or skipped. Every pull request still needs the user's approval before merging. A critical issue that needs a manual review now is reported at once | **ACCEPTED** |
 
+## Accepted: safe repeated requests (user, 2026-12-26)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D115 | May a saved answer of an `Idempotency-Key` be given without checking access again? (F046) | A user who lost access within 24 hours saw it once more | No. Before any saved answer, and before `KEY_REUSED`, the server reads the user again and checks the **current** permission and the record's **current** scope, with the same rules as every request, on every path. `repeats.run` refuses to work without an access check from the action. Access only, never status: an honest repeat gets the first answer although the record has moved on. A refused repeat changes nothing (401, 403 or 404 as usual). Saved answers hold no cost or price. Site request approval is not complete without this | **ACCEPTED** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

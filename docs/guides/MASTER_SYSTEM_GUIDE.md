@@ -1342,4 +1342,4 @@ Update this table when a feature changes state. Details are in the member guides
 |---|---|---|
 | Version check | `apply`, `server/src/common/auth/statusChange.js:58` | After the status, before "another person" |
 | Amounts removed from the answer | `forReader`, `server/src/common/audit/AuditRedactor.js:68` | A module gives a rule: permission, fields to keep, place of the record |
-
+| 2026-12-26 | Repeated requests check access again before a saved answer is given (D115, M4 guide, 1.4) |

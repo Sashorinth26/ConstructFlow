@@ -81,6 +81,14 @@ export class SessionService {
     return { session, user };
   }
 
+  // The user of a session as they are now, or null when the session has ended. Reads only.
+  async current(sessionId) {
+    const session = await this.#sessions.findById(sessionId).lean();
+    if (!session || this.#now() >= session.expiresAt) return null;
+    const user = await this.#users.findById(session.userId).lean();
+    return user?.active ? user : null;
+  }
+
   csrfMatches(session, token) {
     if (typeof token !== 'string') return false;
     return timingSafeEqual(Buffer.from(sha256(token)), Buffer.from(session.csrfHash));

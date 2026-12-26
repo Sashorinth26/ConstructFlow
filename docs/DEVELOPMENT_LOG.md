@@ -322,6 +322,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Member:** all four components. Sashorinth Nimalanathan accepted pull request 13 on the technical review and the automated tests, and decided D114; Claude Code merged it and wrote the plan.
 - **Done:** `docs/MANUAL_ACCEPTANCE_TEST_PLAN.md` (no test performed: all Not Tested or Blocked), `docs/AUTOMATED_TEST_RESULTS.md`, and a check in `docs:check` for unique test IDs and a true summary.
 
+## 2026-12-26: Safe repeated requests (F046, D115)
+
+- **Phase:** 2
+- **Member:** M4 (repeat service), M1 (shared access rules), M2 (opening stock). Sashorinth Nimalanathan set the rules; Claude Code wrote the code, tests and documents.
+- **Done:** a saved answer is given only after the permission and scope are checked again; an action without a check does not work. Also found: opening stock checked "is it active" before the repeat, so an honest repeat could be refused; moved inside.
+- **Checked:** 10 new rules switched off one at a time, each made a test fail.
+- **Not done:** F046 stays open until site request approve and close are tested the same way.
+
 ## Entry format
 
 ```

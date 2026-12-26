@@ -108,15 +108,18 @@ Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers ca
 
 **Idea:** the website makes a random key for one action and sends it in the header `Idempotency-Key`. The server remembers the key and its answer. **Idempotent** means: doing it again changes nothing.
 
-1. A route says `key: true`. `idempotencyKey` (`server/src/common/transactions/idempotencyKey.js:8`) refuses a missing or odd key with 422 (D78) and notes the user, the address and a **hash** (fingerprint) of the data.
+1. A route says `key: true`. `idempotencyKey` (`server/src/common/transactions/idempotencyKey.js:9`) refuses a missing or odd key with 422 (D78) and notes the user, the address and a **hash** (fingerprint) of the data.
 2. The action service calls `repeats.run` **instead of** `transactions.run` (`server/src/common/transactions/IdempotencyService.js:75`).
-3. Inside one transaction (`#once`, line 90): if the key is saved, give the saved answer, or `KEY_REUSED` when the data differs. If not, claim the key, do the work, save the answer.
+3. Inside one transaction (`#once`, line 107): if the key is not saved, claim it, do the work, save the answer.
+4. If it is saved, `#replay` (line 137) first reads the user again and asks the action's **access check** (D115). Only then the saved answer, or `KEY_REUSED` when the data differs, leaves the server.
 
 ```js
 // route:   { method: 'post', path: '/payments/:id/post', key: true, ... }
 // handler: answer(req, res, await paymentActions.post(req.valid.params.id, req.repeat));
 // service:
-return this.#repeats.run(repeat, async (session) => { /* check status, post, audit */ return data; });
+const access = (who) => this.#scope.requireWarehouse(who, warehouseId);
+await access(actor);
+return this.#repeats.run(repeat, { access }, async (session) => { /* check status, post, audit */ return data; });
 ```
 
 | Situation | Result |
@@ -125,9 +128,11 @@ return this.#repeats.run(repeat, async (session) => { /* check status, post, aud
 | Same key, other data | 409 `KEY_REUSED` (T-D02) |
 | Both at the same moment | The second waits. A unique index in the database is the last guard |
 | The action fails | Nothing is saved, so a new try works |
+| Same key after the role or place was taken away | 403 or 404, no saved data, nothing changes |
+| Same key after the record moved on | First answer again: status is not checked |
 | After 24 hours | The key is forgotten; status checks still protect |
 
-**Rules for your actions:** check the status **inside** the work, or a repeat is refused before it can get the saved answer. Never answer with a password or token: the service stops the action. A route with a key that does not use `repeats.run` answers 500, so a test notices. With two server processes a slow action could answer the second with `TRY_AGAIN`; we run one (D50).
+**Rules for your actions:** check the status **inside** the work, or a repeat is refused before it can get the saved answer. Give an access check that asks only about access; without one `repeats.run` fails. Never answer with a password, token, cost or price: the service stops the action. A route with a key that does not use `repeats.run` answers 500, so a test notices. With two server processes a slow action could answer the second with `TRY_AGAIN`; we run one (D50).
 
 ### 1.5 Your service contracts (step F15)
 

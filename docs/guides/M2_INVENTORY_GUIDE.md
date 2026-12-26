@@ -495,8 +495,8 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 | The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
 | Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |
 | The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:65` | Balance and movement; the same source counts once |
-| Reversal | `reverseOpening`, `server/src/modules/inventory/actions/StockActions.js:236` | Another manager, a reason, quantity and value back |
-| Levels | `setLevels`, `server/src/modules/inventory/actions/StockActions.js:269` | Target never below reorder (D106) |
+| Reversal | `reverseOpening`, `server/src/modules/inventory/actions/StockActions.js:237` | Another manager, a reason, quantity and value back |
+| Levels | `setLevels`, `server/src/modules/inventory/actions/StockActions.js:271` | Target never below reorder (D106) |
 | Warehouse with stock | `beforeDeactivate`, `server/src/modules/inventory/actions/WarehouseActions.js:17` | Refuses the deactivation (F054) |
 | Lock of unit | `markUsed`, `server/src/modules/inventory/records/MaterialRecords.js:28` | Unit and decimals are fixed from now on |
 | The warehouse list page | `WarehouseListPage`, `client/src/modules/inventory/pages/WarehouseListPage.jsx:19` | List and side panel |
@@ -1321,3 +1321,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | M2.1 and M2.2: walkthroughs for the built parts |
 | 2026-12-26 | Unique names of materials and warehouses (D89) |
 | 2026-12-26 | M2.2: stock and opening stock |
+| 2026-12-26 | Opening stock and its reversal give their access check to `repeats.run` (D115); the active material and warehouse are now checked inside the work, so an honest repeat gets its first answer |

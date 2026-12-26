@@ -104,7 +104,7 @@ Addresses, under `/api/v1`: `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/ch
 
 Two different questions: **permission** (may your role do this?) gives 403 when not. **Scope** (is this record in your place?) gives 404 when not, so the record's existence is not revealed.
 
-A route says both, or the server does not start (`access.js`, `checkRoute`, line 29):
+A route says both, or the server does not start (`access.js`, `checkRoute`, line 30):
 
 ```js
 { method: 'get', path: '/test-issues/:id',
@@ -1183,3 +1183,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | M1.1 suppliers; section 1.8 marked Implemented |
 | 2026-12-26 | `statusChange`: "another person" also means nobody in the record's `editedBy` list (D108) |
 | 2026-12-26 | Shared: every submit and decision needs the version the person saw (D112, `statusChange`). `GET /audit-logs` removes amounts the reader may not see (D113, `AuditRedactor`) |
+| 2026-12-26 | Shared: `actorNow` reads the user, session and permission again for a saved answer (D115); the route check and it use the same rule |
