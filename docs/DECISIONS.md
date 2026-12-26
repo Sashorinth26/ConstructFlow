@@ -377,6 +377,15 @@ The user requires learning guides that are maintained together with the code (20
 |---|---|---|---|---|
 | D107 | What does a costing reversal receive? | `design/05`, section 5: `reverse(source, session)`, the source document. `design/08`, rule 5: the original entry's ID | Accepted by the user on 2026-12-26, as built: the source document. `design/08`, rule 5, corrected | **ACCEPTED** |
 
+## Accepted: project budgets (user, 2026-12-26)
+
+| ID | Question | What the documents said | Decision | State |
+|---|---|---|---|---|
+| D108 | May a project get a new budget after one was cancelled? Who may not approve? | `design/04`: unique project (active). "Never the preparer or submitter" | One budget per project that is not cancelled, so a new one may follow a cancelled one. Whoever created, **edited** or submitted a budget cannot approve it. An approved budget cannot be cancelled; it changes only through a revision (M4.6, not built) | ACCEPTED (user, 2026-12-26) |
+| D109 | May a category be 0, must the total be above 0, must all categories be filled? | Not said | An explicit 0 is allowed and saved. A category left out is not budgeted. A draft may total 0; submit needs more than 0 | ACCEPTED (user, 2026-12-26) |
+| D110 | For which project statuses may a budget be created, submitted and approved? | `design/02`: budget allowed on hold | Planned, Active and On hold. Not Completed. Editing a draft, reject and cancel stay allowed | ACCEPTED (user, 2026-12-26) |
+| D111 | What do "used" and "available" show while costs and commitments are not built? | Not said | "Not tracked yet". The server sends no figure. The real `BudgetRecords` only reads the approved budget; the over-budget check stays a fake; no budget-position address or export yet | ACCEPTED (user, 2026-12-26) |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

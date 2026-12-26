@@ -12,7 +12,8 @@ import { NumberService } from './common/numbering/NumberService.js';
 import { AddressLimiter } from './common/security/AddressLimiter.js';
 import { IdempotencyService } from './common/transactions/IdempotencyService.js';
 import { TransactionRunner } from './common/transactions/TransactionRunner.js';
-import { CostingService } from './modules/finance/index.js';
+import { BudgetActions } from './modules/finance/actions/BudgetActions.js';
+import { BudgetRecords, CostingService } from './modules/finance/index.js';
 import { StockValueReport } from './modules/finance/reports/StockValueReport.js';
 import { MaterialActions } from './modules/inventory/actions/MaterialActions.js';
 import { StockActions } from './modules/inventory/actions/StockActions.js';
@@ -64,9 +65,11 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
     costing,
   });
   const stockValueReport = new StockValueReport({ costing, stockRecords, materialRecords, scope });
+  const budgetRecords = new BudgetRecords({ connection });
+  const budgetActions = new BudgetActions({ ...master, scope, projectRecords });
   const services = {
     transactions, repeats, numbers, audit, history, sessions, scope, userActions, authActions,
-    materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions, supplierRecords, supplierActions, costing, stockActions, stockValueReport,
+    materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions, supplierRecords, supplierActions, costing, stockActions, stockValueReport, budgetRecords, budgetActions,
   };
 
   return {
@@ -88,7 +91,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
             'Give each its own name in the database, then start again. Nothing was changed.',
         );
       }
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare()]);
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare(), budgetActions.prepare()]);
     },
   };
 }

@@ -9,7 +9,8 @@ import { ConflictError, ForbiddenError, ValidationError } from '../errors/errors
 import { PLACE_KINDS } from './ScopeService.js';
 
 // Who worked on a record before. "Another person" means none of these (design/03).
-const MADE_BY = ['createdBy', 'submittedBy', 'postedBy'];
+// "editedBy" is a list, for records whose editors may not decide (D108).
+const MADE_BY = ['createdBy', 'submittedBy', 'postedBy', 'editedBy'];
 
 function checkDefinition({ recordType, scope, actions }, table) {
   const refuse = (problem) => {
@@ -75,7 +76,8 @@ export function statusChange({ audit, scope: scopes }, definition, { table = PER
       if (!action.from.includes(record.status)) {
         throw new ConflictError('WRONG_STATUS', 'The status has changed. Load the record again.');
       }
-      if (action.otherPerson && MADE_BY.some((field) => String(record[field]) === String(actor.id))) {
+      const worked = MADE_BY.flatMap((field) => record[field] ?? []).map(String);
+      if (action.otherPerson && worked.includes(String(actor.id))) {
         await refused(new ForbiddenError('Another person must do this.', 'SAME_PERSON'));
       }
       const why = reason?.trim();
