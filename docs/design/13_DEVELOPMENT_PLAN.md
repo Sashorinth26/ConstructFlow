@@ -151,6 +151,16 @@ Work from top to bottom. **When you finish early, start the next checkpoint's wo
 | | Meetings, integration and reviews, every week | | 16 |
 | | **Total** | | **190** |
 
+**Binding rule for closing a site (D97).** Each task below is **not done** until its check refuses to close a site (`HAS_DEPENDENT_RECORDS`, with the records named) and a test proves it (T-G07 to T-G09). Until all five exist, closing a site is only partly checked.
+
+| Feature (task) | Its check, added to its definition of done | Fix |
+|---|---|---|
+| Site stock and site receipts (M3 task 6 and 9) | The site still holds material | F058 |
+| Site requests (M3 task 6 and 8) | A request of the site is not delivered, closed or cancelled | F059 |
+| Material issues (M2 tasks 5 and 8) | A delivery to the site is on the way | F060 |
+| Missing deliveries (M2 task 10) | A missing quantity of the site has no decision | F061 |
+| Site returns and return receipts (M3 task 9, M2 task 9) | A return of the site is not yet received by the warehouse | F062 |
+
 **Dependencies to watch**
 
 | Who waits | For what | Until it is ready |

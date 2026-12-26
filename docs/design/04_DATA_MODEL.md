@@ -675,8 +675,10 @@ Unique and search indexes: number; source + line (active); status.
 | name, clientName, location | text |
 | startDate, endDate | date |
 | status | status |
+| siteCounter | number of the last site code given (D90) |
+| activityVersion | number, raised by every change of its sites |
 
-Unique and search indexes: code.
+Unique and search indexes: code; name, without regard to capital letters (D91).
 
 **sites**
 
@@ -687,9 +689,9 @@ Unique and search indexes: code.
 | name, address | text |
 | status | status |
 | activityVersion | number |
-| phases | list of ID, name, status, progress |
+| phases | list of ID, name, status (PLANNED, IN_PROGRESS, COMPLETED), progress 0 to 100 (D93) |
 
-Unique and search indexes: project + code.
+Unique and search indexes: project + code; project + name, without regard to capital letters (D91).
 
 **materialPlans**
 

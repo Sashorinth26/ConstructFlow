@@ -51,6 +51,11 @@ Severity: **High** = wrong stock, money or access. **Medium** = feature works ba
 | F054 | 2026-12-26 | M2 | High | A warehouse can be deactivated while it holds stock. `05_API_CONTRACT.md` says refused. It cannot be built or tested yet: stock does not exist | Add the check and its test with opening stock, the first way stock appears |
 | F055 | 2026-12-26 | M2 | Medium | Nothing sets `firstUsedAt` of a material, so unit and decimals stay editable. No record uses a material yet | The first feature that uses a material (opening stock, plan or request) sets it through `MaterialRecords`, in its transaction |
 | F056 | 2026-12-26 | Website | Low | The warehouse choices of a user, and the users page, read at most 100 warehouses | A search box for places when there are many |
+| F058 | 2026-12-26 | M3 site stock | High | A site can be closed while it still holds material. The feature does not exist yet, so nothing checks it (D97) | Add the check with site receipts and site stock. That feature is not complete until the check is built and tested |
+| F059 | 2026-12-26 | M3 site requests | High | A site can be closed while a request of it is unfinished. The feature does not exist yet, so nothing checks it (D97) | Add the check with site requests, including the case of submit and close at the same moment (T-G08). That feature is not complete until the check is built and tested |
+| F060 | 2026-12-26 | M2 material issues | High | A site can be closed while a delivery to it is on the way. The feature does not exist yet, so nothing checks it (D97) | Add the check with material issues. That feature is not complete until the check is built and tested |
+| F061 | 2026-12-26 | M2 missing deliveries | High | A site can be closed while a missing quantity has no decision. The feature does not exist yet, so nothing checks it (D97) | Add the check with transit discrepancies. That feature is not complete until the check is built and tested |
+| F062 | 2026-12-26 | M3 and M2 returns | High | A site can be closed while a return is not yet received by the warehouse. The feature does not exist yet, so nothing checks it (D97) | Add the check with site returns and return receipts. That feature is not complete until the check is built and tested |
 
 ## Entry format
 

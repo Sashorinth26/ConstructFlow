@@ -12,6 +12,7 @@ import { originCheck } from './common/security/origin.js';
 import { idempotencyKey } from './common/transactions/idempotencyKey.js';
 import { materialRoutes } from './modules/inventory/routes/material.routes.js';
 import { warehouseRoutes } from './modules/inventory/routes/warehouse.routes.js';
+import { projectRoutes } from './modules/site/routes/project.routes.js';
 
 // A document has at most 20 lines (D19), so 100 kB is plenty.
 export const BODY_LIMIT = '100kb';
@@ -23,6 +24,7 @@ export function moduleRoutes(services) {
   return [
     ...(services.materialActions ? materialRoutes(services) : []),
     ...(services.warehouseActions ? warehouseRoutes(services) : []),
+    ...(services.projectActions ? projectRoutes(services) : []),
   ];
 }
 

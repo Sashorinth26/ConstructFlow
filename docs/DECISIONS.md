@@ -19,6 +19,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: working alone for now** (1) | D69 |
 | **Accepted: during the foundation steps** (14) | D70 to D83 |
 | **Accepted: first screens of Phase 2** (6) | D84 to D89 |
+| **Accepted: projects, sites and phases** (8) | D90 to D97 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -330,6 +331,14 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | D87 | What is the "history" of a record with no approvals? | `design/06` puts a history on every details panel | From the audit log: who did what and when, for anybody who may read the record | ACCEPTED (user, 2026-12-26) |
 | D88 | May a user be given an unknown or inactive warehouse? (F038) | The design did not say | No, not newly. One the user already has stays | ACCEPTED (user, 2026-12-26) |
 | D89 | May two materials, or two warehouses, have the same name? | The design made only the code unique, so the same material could be entered twice | No. Capital letters and spaces at the start and end do not count, and inactive records count too. The database enforces it. A material and a warehouse may share a name | ACCEPTED (user, 2026-12-26) |
+| D90 | Where do the codes of projects and sites come from? | They must be unique, and no one types them | The server numbers them: `PRJ-0001` for projects, `SITE-01`, `SITE-02` inside each project. Never edited, never reused. A site code is unique within its project, enforced by the database | ACCEPTED (user, 2026-12-26) |
+| D91 | May two projects, or two sites of one project, have the same name? | The same project could be entered twice | No, compared and protected like D89. Two projects may each have a "Site A" | ACCEPTED (user, 2026-12-26) |
+| D92 | Which projects does a site engineer see? | D76 limits the role by sites only | Only projects that have a site assigned to them, and in those only their assigned sites | ACCEPTED (user, 2026-12-26) |
+| D93 | Which statuses has a phase? | No document lists them | `PLANNED`, `IN_PROGRESS`, `COMPLETED`, any change allowed. Progress 0 to 100 typed by the project manager; planned is 0 and completed is 100. A phase is never deleted. Names are unique within a site | ACCEPTED (user, 2026-12-26) |
+| D94 | Which projects and sites may be newly given to a user? (F038) | A finished project needs no new people | Projects that are planned, active or on hold; sites that are active or under correction. What a user already has stays. `ProjectRecords` gets read-only methods for this and for D92 | ACCEPTED (user, 2026-12-26) |
+| D95 | What may still be changed when a site is closed or a project completed? | The design only blocked postings and new requests | Only the status. A closed or under-correction site and a completed project are read-only, and a completed project gets no new site. Planned and on hold can be edited | ACCEPTED (user, 2026-12-26) |
+| D96 | Which fields of a project are required? | Not said | Name, client name, location and start date; the end date is optional and never before the start. A site needs name and address | ACCEPTED (user, 2026-12-26) |
+| D97 | The site-closing checks of D58 need features that do not exist yet | A check that is forgotten lets a site close with material on it | Binding: the feature that creates each kind of record is **not complete** until its site-closing check is built and tested. Listed in `design/13` and `FIXES_NEEDED.md`. Until then, closing a site is only partly checked | ACCEPTED (user, 2026-12-26) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 

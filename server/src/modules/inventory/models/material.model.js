@@ -1,7 +1,7 @@
 // The materials collection (design/04). Owner: M2.
 import mongoose from 'mongoose';
 
-import { uniqueName } from './uniqueName.js';
+import { uniqueName } from '../../../common/database/uniqueName.js';
 
 const { ObjectId } = mongoose.Schema.Types;
 

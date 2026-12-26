@@ -32,26 +32,33 @@ export class UserActions {
   #sessions;
   #audit;
   #transactions;
-  #warehouses;
+  #places;
 
-  // warehouses: M2's StockRecords (F038).
-  constructor({ connection, sessions, audit, transactions, warehouses }) {
-    this.#warehouses = warehouses;
+  // warehouses: M2's StockRecords. projects: M3's ProjectRecords (F038, D88, D94).
+  constructor({ connection, sessions, audit, transactions, warehouses, projects }) {
+    this.#places = [
+      ['warehouseIds', 'warehouses', (id) => warehouses.requireActiveWarehouse(id)],
+      ['projectIds', 'projects', (id) => projects.requireAssignableProject(id)],
+      ['siteIds', 'sites', (id) => projects.requireAssignableSite(id)],
+    ];
     this.#users = userModel(connection);
     this.#sessions = sessions;
     this.#audit = audit;
     this.#transactions = transactions;
   }
 
-  // Only a warehouse that exists and is active may be newly assigned (F038, D88).
-  async #requireWarehouses(ids) {
-    for (const warehouseId of ids) {
-      try {
-        await this.#warehouses.requireActiveWarehouse(warehouseId);
-      } catch (error) {
-        if (!['NOT_FOUND', 'WRONG_STATUS'].includes(error.code)) throw error;
-        const message = 'One of the warehouses is unknown or inactive.';
-        throw new ValidationError(message, [{ field: 'warehouseIds', message }]);
+  // Only places that exist and are still open may be newly assigned (F038). added: the
+  // lists of new IDs, by field.
+  async #requirePlaces(added) {
+    for (const [field, what, require] of this.#places) {
+      for (const id of added[field] ?? []) {
+        try {
+          await require(id);
+        } catch (error) {
+          if (!['NOT_FOUND', 'WRONG_STATUS'].includes(error.code)) throw error;
+          const message = `One of the ${what} is unknown or no longer open.`;
+          throw new ValidationError(message, [{ field, message }]);
+        }
       }
     }
   }
@@ -181,7 +188,7 @@ export class UserActions {
       checkRoles(roles);
       const email = checkEmail(input.email);
       if (roles.includes(ADMIN_ROLE)) await this.#lockAdmins(actor, dbSession);
-      await this.#requireWarehouses(unique(input.warehouseIds ?? []));
+      await this.#requirePlaces(input);
       const [created] = await this.#users.create(
         [
           {
@@ -210,8 +217,11 @@ export class UserActions {
       const before = await this.#read(id, dbSession);
       const { set, removesAdmin, givesAdmin } = decide(before);
       // What the user already has stays; only additions are checked.
-      const had = new Set((before.warehouseIds ?? []).map(String));
-      await this.#requireWarehouses((set.warehouseIds ?? []).filter((warehouseId) => !had.has(warehouseId)));
+      const added = this.#places.map(([field]) => {
+        const had = new Set((before[field] ?? []).map(String));
+        return [field, (set[field] ?? []).filter((placeId) => !had.has(placeId))];
+      });
+      await this.#requirePlaces(Object.fromEntries(added));
       if (before.roles.includes(ADMIN_ROLE) || givesAdmin) await this.#lockAdmins(actor, dbSession);
       const after = await this.#users
         .findByIdAndUpdate(
