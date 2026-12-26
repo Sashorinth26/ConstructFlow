@@ -51,7 +51,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col" inert={open}>
         <Topbar
           user={user}
-          title={MENU.find((item) => item.to === pathname)?.label}
+          title={MENU.find((item) => item.to !== '/' && pathname.startsWith(item.to))?.label ?? MENU.find((item) => item.to === pathname)?.label}
           loggingOut={logout.isPending}
           onLogout={() => logout.mutate()}
           menuButton={

@@ -3,12 +3,14 @@
 import { can } from '@constructflow/shared/src/roles.js';
 
 import { inventoryMenu } from '../modules/inventory/menu.js';
+import { siteMenu } from '../modules/site/menu.js';
 
 // permission: missing means every logged-in user. A name from shared/src/roles.js otherwise.
 export const MENU = [
   { to: '/', label: 'Overview' },
   { to: '/profile', label: 'My profile' },
   ...inventoryMenu,
+  ...siteMenu,
   { to: '/users', label: 'Users', section: 'Administration', permission: 'shared.user.manage' },
 ];
 

@@ -1,5 +1,5 @@
 // The projects, sites and warehouses on the user's record (D33). Owner: M3.
-// Only their IDs exist for now: projects and warehouses cannot be created yet.
+// Shown by their IDs for now; the names are on the Projects and Warehouses pages.
 import { card } from '../shared/ui/styles.js';
 
 const KINDS = [
@@ -27,7 +27,7 @@ export function AssignedPlaces({ user }) {
       </dl>
       {any && (
         <p className="mt-3 text-sm text-muted">
-          Names appear here when the project and warehouse pages are built.
+          They are shown by their record IDs for now.
         </p>
       )}
     </section>

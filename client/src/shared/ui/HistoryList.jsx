@@ -8,17 +8,23 @@ const ACTIONS = {
   deactivate: 'Deactivated',
   activate: 'Activated',
   resetPassword: 'Temporary password given',
+  hold: 'Put on hold',
+  complete: 'Completed',
+  close: 'Closed',
+  openForCorrection: 'Opened for correction',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password' };
 
-export function HistoryList({ history }) {
+// ownCard: the list is a card by itself, so it needs no line above it.
+export function HistoryList({ history, ownCard }) {
   return (
-    <div className="mt-5 border-t border-line pt-3">
+    <div className={ownCard ? '' : 'mt-5 border-t border-line pt-3'}>
       <h3 className="mb-2 font-bold">History</h3>
       <ul className="space-y-2 text-sm">
         {history.map((entry, index) => (
           <li key={index}>
             <span className="font-semibold">{ACTIONS[entry.action] ?? entry.action}</span> by {entry.by}
+            {entry.on && <span className="block text-muted break-words">Site {entry.on}</span>}
             <span className="block text-muted">{dateTime(entry.time)}</span>
             {entry.action === 'update' && entry.changed.length > 0 && (
               <span className="block text-muted">

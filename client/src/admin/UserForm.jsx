@@ -7,13 +7,14 @@ import { useOutletContext } from 'react-router';
 import { z } from 'zod';
 
 import { warehouseApi } from '../modules/inventory/api/inventoryApi.js';
+import { projectApi } from '../modules/site/api/projectApi.js';
 import { FormField } from '../shared/ui/FormField.jsx';
 import { ErrorState } from '../shared/ui/states.jsx';
 import { primaryButton } from '../shared/ui/styles.js';
 import { useRecordForm } from '../shared/ui/useRecordForm.js';
 
-const { name, email, roles, warehouseIds } = userFields;
-const schema = z.object({ name, email, roles, warehouseIds });
+const { name, email, roles, projectIds, siteIds, warehouseIds } = userFields;
+const schema = z.object({ name, email, roles, projectIds, siteIds, warehouseIds });
 
 // Several boxes to tick; the value is the list of the ticked ones.
 function CheckboxGroup({ control, name: field, label, options, disabled, hint }) {
@@ -51,12 +52,18 @@ export function UserForm({ record, error, saving, onSave, onDirty }) {
     queryKey: ['warehouses', 'choices'],
     queryFn: () => warehouseApi.list({ pageSize: 100 }),
   });
-  const { form, submit, canSave } = useRecordForm({
+  const projects = useQuery({
+    queryKey: ['projects', 'choices'],
+    queryFn: () => projectApi.list({ pageSize: 100 }),
+  });
+  const { form, submit, canSave, unshown } = useRecordForm({
     schema,
     defaults: {
       name: record?.name ?? '',
       email: record?.email ?? '',
       roles: record?.roles ?? [],
+      projectIds: record?.projectIds ?? [],
+      siteIds: record?.siteIds ?? [],
       warehouseIds: record?.warehouseIds ?? [],
     },
     record,
@@ -65,6 +72,15 @@ export function UserForm({ record, error, saving, onSave, onDirty }) {
     onDirty,
   });
   const { errors } = form.formState;
+  // A finished project or a closed site cannot be newly given (D94); one the user has stays.
+  const projectChoices = (projects.data?.items ?? [])
+    .filter((p) => p.status !== 'COMPLETED' || record?.projectIds.includes(p.id))
+    .map((p) => [p.id, `${p.name} (${p.code})${p.status === 'COMPLETED' ? ', completed' : ''}`]);
+  const siteChoices = (projects.data?.items ?? []).flatMap((p) =>
+    p.sites
+      .filter((s) => s.status !== 'CLOSED' || record?.siteIds.includes(s.id))
+      .map((s) => [s.id, `${p.code} ${s.code} ${s.name}${s.status === 'CLOSED' ? ', closed' : ''}`]),
+  );
   // An inactive warehouse cannot be newly given (D88); one the user has stays listed.
   const choices = (warehouses.data?.items ?? [])
     .filter((w) => w.active || record?.warehouseIds.includes(w.id))
@@ -87,6 +103,23 @@ export function UserForm({ record, error, saving, onSave, onDirty }) {
         options={ROLES.map((role) => [role, ROLE_NAMES[role]])}
         disabled={self}
       />
+      {projects.error && <ErrorState error={projects.error} onRetry={projects.refetch} />}
+      <CheckboxGroup
+        control={form.control}
+        name="projectIds"
+        label="Projects"
+        hint="For a project manager."
+        options={projectChoices}
+        disabled={self}
+      />
+      <CheckboxGroup
+        control={form.control}
+        name="siteIds"
+        label="Sites"
+        hint="For a site engineer."
+        options={siteChoices}
+        disabled={self}
+      />
       {warehouses.error && <ErrorState error={warehouses.error} onRetry={warehouses.refetch} />}
       <CheckboxGroup
         control={form.control}
@@ -95,7 +128,7 @@ export function UserForm({ record, error, saving, onSave, onDirty }) {
         options={choices}
         disabled={self}
       />
-      <p className="text-sm text-muted">Projects and sites can be chosen when those pages are built.</p>
+      {unshown && <ErrorState error={error} />}
       <button type="submit" className={`${primaryButton} w-full`} disabled={saving || !canSave}>
         {saving ? 'Saving…' : 'Save'}
       </button>

@@ -21,10 +21,10 @@ const labels = (roles) => visibleItems(roles).map((item) => item.label);
 
 describe('menu and permissions', () => {
   it.each([
-    ['SE', ['Materials', 'Warehouses']],
-    ['WM', ['Materials', 'Warehouses']],
-    ['FO', ['Materials']],
-    ['AD', ['Warehouses', 'Users']],
+    ['SE', ['Materials', 'Warehouses', 'Projects']],
+    ['WM', ['Materials', 'Warehouses', 'Projects']],
+    ['FO', ['Materials', 'Projects']],
+    ['AD', ['Warehouses', 'Projects', 'Users']],
   ])('shows %s only the pages it may open', (role, pages) => {
     expect(labels([role])).toEqual(['Overview', 'My profile', ...pages]);
   });
@@ -62,6 +62,7 @@ describe('menu and permissions', () => {
       'My profile',
       'Materials',
       'Warehouses',
+      'Projects',
     ]);
   });
 });
