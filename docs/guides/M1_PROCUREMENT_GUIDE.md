@@ -1,7 +1,7 @@
 # M1 Procurement guide
 
 **Owner:** M1, a module ownership code. One person, Sashorinth Nimalanathan, develops for now (D69)
-**State on 2026-12-25: all procurement features are PLANNED. No procurement code exists.** M1's shared work of step F1 is described in section 1.1
+**State on 2026-12-26:** suppliers (M1.1) are written and tested (pull request 12), without performance and evaluations. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -174,7 +174,7 @@ The schema must be made in the model file, so that the name can be read without 
 
 ### 1.8 Projects and sites of a user; scope of a site engineer
 
-**State:** written on `m3/projects-sites` and Tested. Implemented when pull request 11 is merged. Tests: `server/tests/api/projects.test.js`.
+**State:** Implemented (pull request 11) and Tested. Tests: `server/tests/api/projects.test.js`.
 
 - **F038 is complete:** `UserActions` accepts a new warehouse, project or site only when it exists and is open (D88, D94). What a user already has stays.
 - **F039 is complete:** `ScopeService` gets the sites of a project from M3, so a project manager sees the records of their sites.
@@ -255,15 +255,15 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | When pull request 12 is merged. Not performance and evaluations | Yes, the built part | pull request 12 |
 
 - **Problem:** Staff keep supplier details in different notebooks and phones.
 - **Why we need it:** Orders, prices and bills must all point to one correct supplier.
 - **How to use it:** Open Suppliers. Press "Add supplier". Fill the side form. Save.
 
-**Rules and calculations.** Code is created by the system. An inactive supplier cannot get new quotations or orders, but old bills can still be paid (D39). Rating is calculated, never typed (D34).
+**Rules and calculations.** Code is created by the system (`SUP-0001`, D98) and never reused. No two suppliers have the same name (D99). Name, contact person, phone and one category are required (D102); categories are the list of materials (D100). An inactive supplier cannot get new quotations or orders, but old bills can still be paid (D39). Rating is calculated, never typed (D34).
 
-> **Example:** 10 completed orders, 9 on time: on-time rate = 9 / 10 x 100 = 90%. Evaluations 4.50 and 4.70: rating = 4.60. No evaluations: 3.0 is used for scoring and "New" is shown (D51).
+> **Example:** 10 completed orders, 9 on time: on-time rate = 9 / 10 x 100 = 90%. Evaluations 4.50 and 4.70: rating = 4.60. No evaluations: 3.0 is used for scoring and "New" is shown (D51). **Only "New" exists now:** no rating or rate is calculated yet (F063).
 
 **Screens**
 
@@ -278,21 +278,21 @@ Every feature has the same headings, so you can find answers quickly. API answer
 |---|---|---|---|
 | List, search, filter, page | `GET /api/v1/suppliers` | - | - |
 | Details | `GET /api/v1/suppliers/:id` | - | - |
-| Create | `POST /api/v1/suppliers` | name, contact, categories | - |
+| Create | `POST /api/v1/suppliers` | name, contactName, phone, categories; email, address | - |
 | Edit | `PATCH /api/v1/suppliers/:id` | changed fields, version | - |
 | Deactivate (blocks new quotations and orders only) | `POST /api/v1/suppliers/:id/deactivate` | reason | - |
 | Activate | `POST /api/v1/suppliers/:id/activate` | - | - |
-| Performance (on-time rate, rejection rate, rating) | `GET /api/v1/suppliers/:id/performance` | - | - |
+| Performance (**not built**, F063) | No address yet | - | - |
 
 **Example request:** `POST /api/v1/suppliers`
 
 ```json
-{ "name": "Lanka Build Supplies", "contactName": "N. Perera", "categories": ["CEMENT"] }
+{ "name": "Lanka Build Supplies", "contactName": "N. Perera", "phone": "011 234 5678", "categories": ["CEMENT_CONCRETE"] }
 ```
 
 **Answer:** `{ "data": { "id": "...", "code": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
@@ -300,7 +300,6 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | Calls to the server | `client/src/modules/procurement/api/supplierApi.js` | Sends requests and refreshes lists |
 | Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/procurement/routes/supplier.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/procurement/controllers/supplier.controller.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/procurement/actions/SupplierActions.js` | Class `SupplierActions`. Runs each action in one transaction |
 | Model | `server/src/modules/procurement/models/supplier.model.js` | Shape of the record in MongoDB |
 
@@ -347,9 +346,20 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Test it alone.** Create a supplier, deactivate it, then try to add a quotation for it: it must be refused.
 
-**Show it in the viva.** Show a supplier, its rating and its on-time rate.
+**Show it in the viva.** Add a supplier, try the same name again, then deactivate it and show the history.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough**
+
+**State:** written on `m2/suppliers-opening-stock` and Tested. Implemented when pull request 12 is merged. Tests: `server/tests/api/suppliers.test.js`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The list | `SupplierListPage`, `client/src/modules/procurement/pages/SupplierListPage.jsx:24` | Uses the shared `RecordListPage`; a row opens the details page |
+| One supplier | `SupplierDetailPage`, `client/src/modules/procurement/pages/SupplierDetailPage.jsx:20` | Facts, edit panel, deactivate, activate, history |
+| The addresses | `supplierRoutes`, `server/src/modules/procurement/routes/supplier.routes.js:12` | `crudRoutes` plus `activationRoutes` |
+| Extra to a list record | `view`, `server/src/modules/procurement/actions/SupplierActions.js:14` | Rating is `null` until there are evaluations |
+| Create and edit | `create`, `server/src/common/actions/MasterDataActions.js:141` | Shared with materials and warehouses: code, record and audit entry |
+| Other modules | `requireActive`, `server/src/modules/procurement/records/SupplierRecords.js:16` | Passes the same contract tests as its fake |
 
 ### M1.2 Requisitions
 
@@ -1155,6 +1165,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F037, F14 (`statusChange`), F15 (M1 fakes), F16 (`docs:check`) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | Users page, record history, F038 for warehouses (1.7) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F038 for projects and sites, F039, D92 (1.8) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 11 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | M1.1 suppliers | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1169,3 +1180,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.6 about steps F037, F14 and F15 |
 | 2026-12-26 | Added section 1.7 about the users page |
 | 2026-12-26 | Added section 1.8 |
+| 2026-12-26 | M1.1 suppliers; section 1.8 marked Implemented |

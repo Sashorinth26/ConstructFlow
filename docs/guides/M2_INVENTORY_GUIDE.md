@@ -1,7 +1,7 @@
 # M2 Inventory guide
 
 **Owner:** Member 2 (name not assigned yet)
-**State on 2026-12-26:** materials (M2.1) and the warehouse records of M2.2 are built and tested (pull request 10). Stock and every other inventory feature are PLANNED.
+**State on 2026-12-26:** materials (M2.1) and the warehouse records of M2.2 are Implemented (pull request 10). Stock balances, levels, movements and opening stock are written and tested (pull request 12). Every other inventory feature is PLANNED.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -271,7 +271,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | Calls to the server | `client/src/modules/inventory/api/inventoryApi.js` | Sends requests and refreshes lists |
 | Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/inventory/routes/material.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/inventory/controllers/activation.controller.js` | Reads the request and calls one action |
+| Controller | `server/src/common/http/activation.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/inventory/actions/MaterialActions.js` | Class `MaterialActions`. Runs each action in one transaction |
 | Model | `server/src/modules/inventory/models/material.model.js` | Shape of the record in MongoDB |
 
@@ -327,31 +327,31 @@ Every request also needs login and, where it applies, an assigned project, site 
 |---|---|---|
 | The page | `MaterialListPage`, `client/src/modules/inventory/pages/MaterialListPage.jsx:25` | Gives columns and filters to the shared `RecordListPage` |
 | The form | `MaterialForm`, `client/src/modules/inventory/components/MaterialForm.jsx:13` | A new material sends all fields; an edit sends only the changed ones and the version |
-| The addresses | `materialRoutes`, `server/src/modules/inventory/routes/material.routes.js:13` | Made by `crudRoutes`: login, permission, input check |
-| Create | `create`, `server/src/modules/inventory/actions/MasterDataActions.js:138` | Takes the code `MAT-0001` first, then saves record and audit entry in one transaction |
-| Edit | `update`, `server/src/modules/inventory/actions/MasterDataActions.js:164` | Refuses an old version with 409 `OLD_VERSION`, so two people cannot overwrite each other |
+| The addresses | `materialRoutes`, `server/src/modules/inventory/routes/material.routes.js:12` | Made by `crudRoutes`: login, permission, input check |
+| Create | `create`, `server/src/common/actions/MasterDataActions.js:141` | Takes the code `MAT-0001` first, then saves record and audit entry in one transaction |
+| Edit | `update`, `server/src/common/actions/MasterDataActions.js:167` | Refuses an old version with 409 `OLD_VERSION`, so two people cannot overwrite each other |
 | Unit rule | `check`, `server/src/modules/inventory/actions/MaterialActions.js:19` | Decimals fit the unit (D71); unit and decimals locked after first use (D14) |
-| Other modules | `get`, `server/src/modules/inventory/records/MaterialRecords.js:27` | Passes the same contract tests as its fake |
+| Other modules | `get`, `server/src/modules/inventory/records/MaterialRecords.js:43` | Passes the same contract tests as its fake |
 
 **The nine categories** are in `shared/src/inventory/categories.js` (D85). **Unique names (D89).** No two materials, and no two warehouses, have the same name. Capital letters and spaces at the start and end do not count, and inactive records count. A material and a warehouse may share a name.
 
 The rule is a **unique index** in the database (`server/src/common/database/uniqueName.js`). An **index** is a sorted list the database keeps; a unique one refuses a second equal value. A **collation** tells it how to compare; ours ignores capital letters. A check written only in the code would not be enough: two people saving at the same moment would both find no other record, and both would save.
 
-When the database refuses, `#explain` in `server/src/modules/inventory/actions/MasterDataActions.js` finds the record that has the name and puts the message at the **Name** field. A refused **code** is reported as `DUPLICATE_NUMBER`, not as a name. If old data already has two equal names, the server does not start: it names them and changes nothing. Tests: `server/tests/api/uniqueNames.test.js`, `server/tests/start/duplicateNames.test.js`.
+When the database refuses, `#explain` in `server/src/common/actions/MasterDataActions.js` finds the record that has the name and puts the message at the **Name** field. A refused **code** is reported as `DUPLICATE_NUMBER`, not as a name. If old data already has two equal names, the server does not start: it names them and changes nothing. Tests: `server/tests/api/uniqueNames.test.js`, `server/tests/start/duplicateNames.test.js`.
 
-**Nothing sets `firstUsedAt` yet:** the first feature that uses a material must do it (F055).
+An opening stock or a level setting sets `firstUsedAt` through `MaterialRecords.markUsed`, which locks unit and decimals (F055, fixed).
 
 ### M2.2 Warehouses and stock levels
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Warehouse records: yes. Stock: no | Warehouse records: yes | Warehouse records: yes | pull request 10 |
+| Yes | Warehouse records: yes. Stock, levels, opening stock: when pull request 12 is merged | Yes | pull requests 10 and 12 |
 
 - **Problem:** Nobody knows how much stock each warehouse really has.
 - **Why we need it:** Buying and sending depend on correct stock.
 - **How to use it:** The administrator creates the warehouse. The warehouse manager posts opening stock once, and sets reorder and target levels.
 
-**Rules and calculations.** available = on hand - reserved. Opening stock needs a unit cost and is possible once per material. Suggest = target - projected, if projected <= reorder level. An inactive warehouse accepts no new work, but its existing work can be finished (D61).
+**Rules and calculations.** available = on hand - reserved. Opening stock needs a unit cost and is possible once per warehouse and material. A wrong one is reversed by **another** warehouse manager with a reason (D101). The cost goes to finance; no stock page or address shows it to anybody (D103, D105). Suggest = target - projected, if projected <= reorder level. An inactive warehouse accepts no new work, but its existing work can be finished (D61).
 
 > **Example:** On hand 200, reserved 120: available 80. Incoming refill 20: projected 100. Reorder 150, target 300: suggest 200.
 
@@ -375,6 +375,8 @@ When the database refuses, `#explain` in `server/src/modules/inventory/actions/M
 | Activate | `POST /api/v1/warehouses/:id/activate` | - | - |
 | See stock balances (on hand, reserved, available) | `GET /api/v1/stock-balances` | - | - |
 | Change stock balances settings | `PUT /api/v1/stock-balances/settings` | warehouseId, materialId, reorderLevel, targetLevel, version | - |
+| Reverse a wrong opening stock | `POST /api/v1/opening-stock/:id/reverse` | reason | Yes |
+| One balance with its history | `GET /api/v1/stock-balances/:id` | - | - |
 | Create opening stock (once per warehouse and material) | `POST /api/v1/opening-stock` | warehouseId, materialId, quantity, unitCost | Yes |
 | See stock movements | `GET /api/v1/stock-movements` | - | - |
 
@@ -384,17 +386,17 @@ When the database refuses, `#explain` in `server/src/modules/inventory/actions/M
 { "warehouseId": "...", "materialId": "...", "quantity": "80", "unitCost": "1900.00" }
 ```
 
-**Answer:** `{ "data": { "id": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+**Answer:** `{ "data": { "id": "...", "quantity": "80", "onHand": "80" }, "meta": { "requestId": "..." } }` (no cost)
 
-**Files** (the stock files are planned)
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
 | Pages | `client/src/modules/inventory/pages/` | The screens above |
-| Calls to the server | `client/src/modules/inventory/api/inventoryApi.js` | Sends requests and refreshes lists |
+| Calls to the server | `client/src/modules/inventory/api/inventoryApi.js`, `stockApi.js` | Sends requests |
 | Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/inventory/routes/warehouse.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/inventory/controllers/activation.controller.js` | Reads the request and calls one action |
+| Controller | `server/src/common/http/activation.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/inventory/actions/WarehouseActions.js` | Class `WarehouseActions`. Runs each action in one transaction |
 | Model | `server/src/modules/inventory/models/warehouse.model.js` | Shape of the record in MongoDB |
 
@@ -461,28 +463,42 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Other modules**
 
-- It calls: `CostingService.record`, `OrderRecords.getOpenRefill`, `RequisitionRecords.getUnorderedRefill`.
-- It is called by: M1 and M3 use `StockRecords.getAvailable`.
+- It calls: `CostingService.record` and `reverse`. Later, for replenishment: `OrderRecords.getOpenRefill`, `RequisitionRecords.getUnorderedRefill`.
+- It is called by: later, M1 and M3 use `StockRecords.getAvailable` (not built, F064). `reservations` are not built.
 
 **Transaction.** Opening stock saves balance, movement and value together. If one part fails, everything is cancelled.
 
-**Test it alone.** Unit test `replenishment.js` with the example.
+**Test it alone.** Post an opening stock twice: the second is refused. Replenishment suggestions are not built.
 
-**Show it in the viva.** Show available stock and explain the suggestion of 200.
+**Show it in the viva.** Post an opening stock, show the movement, and show that the stock page has no cost but the finance report does.
 
-#### M2.2 code walkthrough: the warehouse records only
+#### M2.2 code walkthrough
 
-Stock balances, opening stock, levels and movements are not built.
+**Posting an opening stock, in order.** A **transaction** saves all of these, or none:
 
-**State:** Implemented (pull request 10) and Tested. Tests: the same three files as M2.1, and `server/tests/contracts/`.
+1. The warehouse and the material are written to, so that a deactivation or an edit at the same moment conflicts.
+2. The balance goes up and a movement is written.
+3. Finance saves the value (`CostingService.record`).
+4. The audit entry is saved, without the cost (D104).
+
+A double click sends the same **Idempotency-Key** (a label of this one attempt), so the second gets the first answer. Two different attempts at the same moment meet a unique index, and one is refused.
+
+**State:** written on `m2/suppliers-opening-stock` and Tested. Implemented when pull request 12 is merged. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
-| The page | `WarehouseListPage`, `client/src/modules/inventory/pages/WarehouseListPage.jsx:19` | List and side panel |
-| The addresses | `warehouseRoutes`, `server/src/modules/inventory/routes/warehouse.routes.js:11` | A warehouse is itself a place: a storekeeper or warehouse manager sees only their own, others get 404 |
-| Asked by other code | `requireActiveWarehouse`, `server/src/modules/inventory/records/StockRecords.js:17` | Used when a user is given a warehouse (F038) |
-
-**Not built: "refused while it holds stock".** There is no stock, so a warehouse can always be deactivated now. The stock feature must add the check (F054).
+| The stock page | `StockPage`, `client/src/modules/inventory/pages/StockPage.jsx:35` | List, filters, panel; one key for each posting |
+| The forms | `OpeningForm`, `client/src/modules/inventory/components/StockForms.jsx:41` | Warehouse, material, quantity, unit cost |
+| Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:30` | Every change, newest first |
+| The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
+| Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |
+| The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:65` | Balance and movement; the same source counts once |
+| Reversal | `reverseOpening`, `server/src/modules/inventory/actions/StockActions.js:236` | Another manager, a reason, quantity and value back |
+| Levels | `setLevels`, `server/src/modules/inventory/actions/StockActions.js:269` | Target never below reorder (D106) |
+| Warehouse with stock | `beforeDeactivate`, `server/src/modules/inventory/actions/WarehouseActions.js:17` | Refuses the deactivation (F054) |
+| Lock of unit | `markUsed`, `server/src/modules/inventory/records/MaterialRecords.js:28` | Unit and decimals are fixed from now on |
+| The warehouse list page | `WarehouseListPage`, `client/src/modules/inventory/pages/WarehouseListPage.jsx:19` | List and side panel |
+| The warehouse addresses | `warehouseRoutes`, `server/src/modules/inventory/routes/warehouse.routes.js:10` | A storekeeper or warehouse manager sees only their own |
 
 ### M2.3 Goods receipts
 
@@ -1291,6 +1307,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F11: document numbers (1.3) | Owned by M2. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F15: inventory fakes and contract tests (1.4) | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M2.1 materials and the warehouse records of M2.2 | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | M2.2 stock, levels, movements and opening stock | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1301,3 +1318,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.4 about step F15 |
 | 2026-12-26 | M2.1 and M2.2: walkthroughs for the built parts |
 | 2026-12-26 | Unique names of materials and warehouses (D89) |
+| 2026-12-26 | M2.2: stock and opening stock |

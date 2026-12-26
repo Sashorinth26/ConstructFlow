@@ -371,6 +371,12 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 
 The user requires learning guides that are maintained together with the code (2026-12-25). Five guides are in `docs/guides/`. The rules are in `design/12_CODING_STANDARDS.md`, section 9, and in `CLAUDE.md`.
 
+## Open: found while building suppliers and opening stock
+
+| ID | Question | What the documents say | Now | State |
+|---|---|---|---|---|
+| D107 | What does a costing reversal receive? | `design/05`, section 5: `reverse(source, session)`, the source document. `design/08`, rule 5: the original entry's ID | Built as `design/05` and the fake of pull request 9 say: the source. Confirm before the next reversal is built | **OPEN** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

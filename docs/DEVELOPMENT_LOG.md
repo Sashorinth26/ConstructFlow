@@ -290,6 +290,15 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and browser tests in Chrome and Edge; results are in pull request 11. New rules were switched off one at a time.
 - **Not done:** **closing a site is only partly checked** (F058 to F062). No plans, requests, stock, suppliers or budgets. No package added. The user's `.env`, administrator, database and seller system were not touched.
 
+## 2026-12-26: Suppliers, opening stock and stock levels (M1.1, rest of M2.2)
+
+- **Phase:** 2
+- **Member:** M1, M2, M4 (opening stock value), M3 (menus and shared parts). Sashorinth Nimalanathan directed and decided (D98 to D106); Claude Code wrote the code, tests and documents.
+- **Done:** merged pull request 11 and recorded it. Suppliers list and details. Opening stock in one transaction with its value in `CostingService`, reversal by another manager, levels, stock movements, stock value report. F054 and F055 fixed.
+- **Found while testing:** the quantity was first read before the transaction, so an edit of the material at the same moment could change its decimals under it; fixed. A two-click test showed the page could send two postings; fixed. My first warehouse race test relied on timing; it now forces the overlap.
+- **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and browser tests in Chrome and Edge; results are in pull request 12. 26 new rules, among them cost security, were switched off one at a time and a test failed for each.
+- **Not done:** supplier performance and evaluations (F063); the other stock and costing methods (F064); D107 is open. No budgets, plans, requests, requisitions or goods receipts. No package added. The user's `.env`, database and seller system were not touched.
+
 ## Entry format
 
 ```

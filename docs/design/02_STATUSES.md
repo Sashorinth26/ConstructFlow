@@ -43,6 +43,8 @@ Every status changes only through an action on the server. The browser never sen
 | Material expense, for a cost that already happened | | | Allowed |
 | Reject, cancel, close, close short, reverse | Allowed | Allowed | Allowed |
 
+**Correcting a wrong opening stock (D101).** It is posted at once and never edited. A different warehouse manager of the same warehouse reverses it with a reason, only while it is the only movement of that warehouse and material and nothing is reserved. A new opening stock can then be posted. A reversal is existing work: it is allowed in an inactive warehouse.
+
 - Goods that arrive for a project on hold are accepted and stay reserved in the warehouse. They are dispatched when the project is ACTIVE again.
 - A replacement for lost goods is a new dispatch. It also waits.
 - Editing a draft is always possible. Submitting it is the moment that is checked.

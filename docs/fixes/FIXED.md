@@ -102,6 +102,22 @@ Problems that were fixed and tested. Newest first.
 - Test that proves it: by hand, in a temporary repository with a made-up key, on one Windows laptop. Stopped: key committed, file deleted in a newer commit, gitleaks missing. Passed: clean repository, key removed from the history. There is no automatic test.
 - **Remaining limit:** gitleaks does not find every ordinary password (a made-up weak password was uploaded in the same test). Each laptop must switch the hook on. `git push --no-verify` skips it. The version installed with winget can later differ from the one in `checks.yml`.
 
+### F054: a warehouse holding stock could be deactivated
+- Fixed on: 2026-12-26 (written; merged with pull request 12)
+- Module: M2
+- Cause: stock did not exist, so there was nothing to check.
+- Fix: deactivation refuses a warehouse with stock or a reservation. Each posting also writes to its warehouse, so a posting and a deactivation at the same moment conflict.
+- Files changed: `server/src/common/actions/MasterDataActions.js`, `WarehouseActions.js`, `StockRecords.js`, `StockActions.js`
+- Test that proves it: `server/tests/api/stock.test.js`, "frees the warehouse: it can be deactivated once it holds nothing" and "is never both posted to and deactivated at the same moment". Each rule was switched off and its test failed.
+
+### F055: nothing locked the unit of a used material
+- Fixed on: 2026-12-26 (written; merged with pull request 12)
+- Module: M2
+- Cause: no record used a material.
+- Fix: `MaterialRecords.markUsed`, called inside the transaction of an opening stock and of a level setting. The quantity is read with the material as it is inside that transaction. A first version read it before; the same-moment test caught that.
+- Files changed: `MaterialRecords.js`, `material.model.js`, `StockActions.js`
+- Test that proves it: `server/tests/api/stock.test.js`, "refuses a change of unit after opening stock" and "also when the edit and the posting happen at the same moment".
+
 ## Entry format
 
 ```

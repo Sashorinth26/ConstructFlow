@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-25:** all finance **features** are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
+**State on 2026-12-26:** the value of opening stock and the stock value report are written and tested (pull request 12, section 1.6). All six finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -93,8 +93,8 @@ Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers ca
 |---|---|
 | Read typed text, refuse bad values | `Money.parse`, `shared/src/money.js:35`; `parseUnitPrice`, `shared/src/money.js:49` |
 | Price x quantity, half up to a cent | `times`, `shared/src/money.js:93` |
-| A share, for average cost or accepted and lost | `portion`, `shared/src/money.js:103` |
-| Partial receipt or invoice: round the running total | `valueStillToAdd`, `shared/src/money.js:122` |
+| A share, for average cost or accepted and lost | `portion`, `shared/src/money.js:111` |
+| Partial receipt or invoice: round the running total | `valueStillToAdd`, `shared/src/money.js:130` |
 
 **Why the running total?** 8 deliveries of 0.125 at LKR 100.03: rounding each gives 100.00, rounding the total gives 100.03. **Limits (D72):** unit price up to LKR 10,000,000.00, any amount up to LKR 1,000,000,000,000.00.
 
@@ -140,6 +140,27 @@ Your fakes are `FakeCostingService.js` and `FakeBudgetRecords.js` in `server/tes
 Opening stock is the only costing event that carries a price, `unitCostCents` (D83). The reconciliation check is due at IC2 (D81), so every module already gives its check figures.
 
 **Your models** must name their collection, one of your own list in `scripts/lint-rules/collections.js` (F037).
+
+### 1.6 Stock value of opening stock
+
+**State:** written on `m2/suppliers-opening-stock` and Tested. Implemented when pull request 12 is merged. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/opening.contract.test.js`.
+
+**Who owns what.** Inventory owns the **quantity** (how many bags). Finance owns the **value** (what they cost). Inventory hands the typed unit cost to `CostingService.record` inside its transaction and keeps no copy. A value is stored in whole cents, rounded once from the whole quantity: 0.33 m3 at 100.05 is 33.02.
+
+**Who sees it.** Only roles with `finance.cost.read` (project manager, finance officer, finance manager, auditor), in the report. The warehouse manager who typed the cost does not see it again (D103).
+
+> **Example:** 80 bags at LKR 1,900.00: value 152,000.00. It is warehouse value, not yet a project cost.
+
+| Step | Code | What happens |
+|---|---|---|
+| Cost of an opening stock | `record`, `server/src/modules/finance/records/CostingService.js:40` | Refuses any other price; writes one cost entry and the value balance |
+| Its reversal | `reverse`, `server/src/modules/finance/records/CostingService.js:87` | Takes exactly the original value back |
+| For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:131` | Quantity and value of warehouse stock |
+| The report | `run`, `server/src/modules/finance/reports/StockValueReport.js:20` | Average price and total, only the places the user may see |
+| The address | `financeReportRoutes`, `server/src/modules/finance/routes/report.routes.js:8` | Needs `finance.cost.read` |
+| The page | `StockValuePage`, `client/src/modules/finance/pages/StockValuePage.jsx:12` | Only shows what the server calculated |
+
+**Not built:** costing of receipts, issues, site receipts, use, waste, transfers, returns and counts; project figures; expected price (F064).
 
 ## 2. What happens when you click a button
 
@@ -1106,6 +1127,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F5: transaction helper. F7: money helper | Sashorinth Nimalanathan (directed) | 5 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-25 | F12: repeat protection (1.4) | Owned by M4. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F15: finance fakes and contract tests (1.5) | Owned by M4. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | Value of opening stock and the stock value report (1.6) | Owned by M4. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1116,3 +1138,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added sections 1.2 and 1.3 about steps F5 and F7. F3 marked Implemented |
 | 2026-12-25 | Added section 1.4 about step F12 |
 | 2026-12-26 | Added section 1.5 about step F15 |
+| 2026-12-26 | Added section 1.6 |
