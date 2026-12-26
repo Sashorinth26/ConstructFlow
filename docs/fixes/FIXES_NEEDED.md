@@ -47,10 +47,11 @@ Severity: **High** = wrong stock, money or access. **Medium** = feature works ba
 | F041 | 2026-12-25 | Scope | Medium | A route must name its places, but nothing detects a service that never calls `req.scope` | Test every module route with a user of another place (T-A04), and review each route |
 | F042 | 2026-12-25 | Security, deployment | Medium | The address limit uses the connection's address. Behind a proxy all users would share one | Set Express `trust proxy` for the real hosting. In the deployment step |
 | F043 | 2026-12-25 | Security, audit | Low | A request with a wrong origin and no login adds an audit entry, with no limit on how many | Add a general request limit, or log these only in the technical log |
-| F044 | 2026-12-25 | Website | Low | Not tried in a browser: the `__Host-` Secure cookie on `http://localhost` | Try it with the first login screen (F13), in each browser the team uses |
-| F045 | 2026-12-25 | Shared | Medium | `CLAUDE.md` puts schemas in `shared/`, but a browser-safety test lets `shared/` import only its own files, so a Zod schema cannot live there. The email rule is plain JavaScript for this reason | **Ask the user before the first shared form schema (F13 or the first module):** allow `zod` in that test, or keep schemas in the server |
 | F046 | 2026-12-25 | Repeats | Low | A repeated request gets the saved answer without a new scope check, so a user whose places changed within 24 hours can see that one old answer again | Accept, or let the action check scope before `repeats.run` |
 | F047 | 2026-12-25 | Repeats | Low | Secrets in a saved answer are found by field name only | Keep passwords and tokens out of routes with a key; review each new one |
+| F048 | 2026-12-26 | Website, deployment | Medium | The server does not serve the built website. In development Vite serves it, so the pages have no security headers there | With deployment (D50): Express serves `client/dist` with helmet's policy, tested in a browser |
+| F049 | 2026-12-26 | Website | Low | F13 has no icons, no project and site selector, and none of the list components of `design/06` section 4 | Selector with M3.1; components with the first list page. Ask before adding an icon package |
+| F051 | 2026-12-26 | Login, scripts | Low | In `create-admin`, a letter typed in the middle of an answer covers the next letter on screen until the line is redrawn. The saved value is correct. It is how Node's `readline` behaves without tab completion | Accept, or look again if it confuses somebody |
 
 ## Entry format
 

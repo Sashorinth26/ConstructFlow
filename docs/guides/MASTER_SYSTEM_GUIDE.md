@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-25: the features are PLANNED. There is no business screen or database record yet.** The tooling (F1), development database (F2), empty server with error handling (F3, F4) and the transaction, quantity and money helpers (F5 to F7) are Implemented. The audit log, login, users, permissions and scope (F10, F8, F9) are Implemented, without screens. Document numbers and repeat protection (F11, F12) are written on `m2/numbers-and-repeats`. They are described in sections 13 to 17. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-25: the features are PLANNED. There is no business screen or database record yet.** The tooling (F1), development database (F2), empty server with error handling (F3, F4) and the transaction, quantity and money helpers (F5 to F7) are Implemented. The audit log, login, users, permissions and scope (F10, F8, F9), document numbers and repeat protection (F11, F12) are Implemented. The website shell with login (F13) is written and tested, and waits for pull request 8. Document numbers and repeat protection (F11, F12) are written on `m2/numbers-and-repeats`. They are described in sections 13 to 17. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -178,6 +178,8 @@ They speak **REST over HTTP**. The website sends a request, the server sends an 
 | 409 | A business rule refuses it, for example not enough stock |
 | 422 | Input is wrong |
 | 500 | Unexpected error |
+
+**In development** (step F13) the browser opens one address, `http://localhost:5173`. The website's development program (Vite) serves the pages and passes every `/api` request on to the server on port 3000 (`client/vite.config.js`). The cookie and origin rules are not weakened for this: Chrome and Edge accept a Secure cookie on `localhost` (F044, tested).
 
 The website never talks to the database. The server never trusts the website: it checks everything again and calculates prices, totals and statuses itself. All addresses: `design/05_API_CONTRACT.md`.
 
@@ -1013,7 +1015,7 @@ Not everything is a class. Pure calculations and React components are functions,
 | `ForbiddenError` | 403 | You created this order, so you cannot approve it |
 | `NotFoundError` | 404 | Not found, or not yours |
 | `ConflictError` | 409 | Only 20 bags are left on this order |
-| Anything else | 500 | "Something went wrong. Request ID: ..." No technical details are shown |
+| Anything else | 500 | "Something went wrong..." with "Error reference: ..." (the request ID). No technical details are shown. Only this error shows the ID on screen (D80) |
 
 **What exists now (step F4):** Implemented and Tested (pull request 4). The handler also uses 400 (broken JSON), 413 (body over 100 kB), 401 and 429. Every answer has `code`, `message`, `fieldErrors` and `requestId`. Details: M3 guide, section 1.1.
 
@@ -1038,7 +1040,7 @@ MongoDB supports transactions only as a **replica set**. That is why the server 
 
 **What exists now (steps F5 to F7):** Implemented (pull request 5) and tested. `TransactionRunner.run` (M4 guide, 1.2) is the one way to run a transaction. `Quantity` (M2 guide, 1.2) and `Money` (M4 guide, 1.3) are the only places that calculate quantities and money, in whole thousandths and cents, on the server and in the browser.
 
-**Steps F11 and F12:** written on `m2/numbers-and-repeats` and Tested; Implemented when pull request 7 is merged. Document numbers (M2 guide, 1.3) are taken before a transaction. Repeat protection (M4 guide, 1.4) saves the `Idempotency-Key` in the same transaction as the effect.
+**Steps F11 and F12:** Implemented (pull request 7) and Tested. Document numbers (M2 guide, 1.3) are taken before a transaction. Repeat protection (M4 guide, 1.4) saves the `Idempotency-Key` in the same transaction as the effect.
 
 ## 15. GitHub workflow
 
@@ -1087,16 +1089,24 @@ Then close and reopen VS Code, so that the terminal can find `gitleaks`.
 
 ## 16. Install and run
 
-**There is no application to use yet**, but the empty server can be started. In the project folder, with Docker Desktop running (PowerShell):
+With Docker Desktop running, in the project folder (PowerShell). The first four steps are needed once:
 
 ```powershell
-npm ci
-Copy-Item .env.example .env   # once only; never commit .env
-docker compose up -d --wait   # start the development database
-npm start                     # start the server; Ctrl+C stops it
+npm ci                          # install the packages
+Copy-Item .env.example .env     # settings; never commit .env
+docker compose up -d --wait     # start the development database
+npm run create-admin            # asks name, email and password
+npm run dev                     # start server and website; Ctrl+C stops both
 ```
 
-It listens on `http://127.0.0.1:3000`. `.env` needs `APP_ORIGIN` (see `.env.example`). Once, create the first administrator with `npm run create-admin`. There are no screens yet; the addresses are under `/api/v1`. `docker compose down` stops the database and keeps the data. The database is for development only: no password, reachable from this computer only. The demo database needs a login.
+Then open `http://localhost:5173`. Write `localhost`, not `127.0.0.1`: the server accepts changes only from the address in `APP_ORIGIN`. A copy of `.env.example` works without changes. `npm start` still starts the server alone. `docker compose down` stops the database and keeps the data. The database is for development only: no password, reachable from this computer only. The demo database needs a login.
+
+| Problem | What to do |
+|---|---|
+| `APP_ORIGIN is missing` | Copy `.env.example` to `.env` |
+| `Cannot connect to the database` | Start Docker Desktop, then `docker compose up -d --wait` |
+| `Port 5173 is already in use` or the port message of the server | Stop the program that uses it, or change `APP_ORIGIN` or `PORT` in `.env` |
+| "This request did not come from the application" | Open the exact address in `APP_ORIGIN` |
 
 **State:** database Implemented (pull request 3), tried on one laptop, see the M2 guide, section 1.1. Server start Implemented (pull request 4), see the M4 guide, section 1.1. Planned steps for the whole application:
 
@@ -1106,9 +1116,9 @@ It listens on `http://127.0.0.1:3000`. `.env` needs `APP_ORIGIN` (see `.env.exam
 4. Install the packages.
 5. Start the database.
 6. Load the demo data.
-7. Start website and server, then log in with a demo user.
+7. Start website and server, then log in with a demo user (demo data is not there yet).
 
-Also to be added in Phase 1: common installation problems and their solutions.
+Step 6 is planned.
 
 ## 17. Testing
 
@@ -1121,7 +1131,9 @@ Also to be added in Phase 1: common installation problems and their solutions.
 | Flow | All four modules | Request to payment, final cost 363,280 |
 | End to end | Real browser | Log in and post a receipt |
 
-**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 432 automatic tests: module borders (141), errors and validation, settings and server start, transactions and repeats, quantities, money, numbers, and the audit, login, user and permission tests. On Windows 430 pass and 2 signal tests are skipped. The server tests share one throw-away database server, each file with its own database. **No business test has been run, because there is no business code yet.**
+**Browser tests** (step F13): `npm run test:e2e` starts a throw-away database, the server and the website, and uses the Google Chrome and Microsoft Edge already installed. It downloads no browser. They also run on GitHub.
+
+**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 463 automatic tests: module borders (141), errors and validation, settings and server start, transactions and repeats, quantities, money, numbers, the audit, login, user and permission tests, and the website tests (30). On Windows 461 pass and 2 signal tests are skipped. Also 6 browser tests (3, each in two browsers). The server tests share one throw-away database server, each file with its own database. **No business test has been run, because there is no business code yet.**
 
 ## 18. Demonstration of the whole system, about 12 minutes
 
@@ -1257,3 +1269,5 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-25 | Steps F11, F12: document numbers, repeat protection (14, 17) |
 | 2026-12-25 | Steps F2 to F4: database, server start, errors (13, 16, 17) |
 | 2026-12-25 | Step F1: module borders (4.1), automatic checks (15), commands (16), first test results (17) |
+| 2026-12-26 | Step F13: website, one development address, install and run, browser tests (6, 16, 17) |
+| 2026-12-26 | The request ID is shown only for an unexpected error (13, D80) |

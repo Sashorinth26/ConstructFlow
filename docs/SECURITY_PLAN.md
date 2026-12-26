@@ -42,7 +42,7 @@ In this kind of system the biggest risk is staff fraud and mistakes: fake invoic
 |---|---|---|---|
 | [ ] | Strict Zod validation | Unknown fields and MongoDB operators such as `$ne` are rejected | Doc |
 | [x] | Security headers | Helmet with a content security policy | Doc |
-| [ ] | Safe errors | User sees a message and request ID, never a stack trace | Doc |
+| [ ] | Safe errors | User sees a message, never a stack trace. The request ID is shown as an error reference only for an unexpected error (D80) | Doc |
 | [x] | Audit log | Who, what, when, result, reason. No screen or route can edit or delete it | Doc |
 | [x] | Failed access is logged | 403s and failed logins are recorded, not only successes | New |
 | [ ] | Safe CSV export | Cells starting with `=`, `+`, `-` or `@` cannot run as formulas in Excel | Doc |
@@ -61,7 +61,7 @@ In this kind of system the biggest risk is staff fraud and mistakes: fake invoic
 | [ ] | Password again for big actions | Re-enter password before posting a payment, overriding a budget or changing roles | New |
 | [ ] | Two-step login for managers | Authenticator app code for finance manager and administrator | Doc (commercial) |
 | [ ] | Tamper-evident audit log | Each entry includes a hash of the previous one, so a changed entry is detected | New |
-| [ ] | My active sessions | User can see their logins and sign out other devices | New |
+| [x] | My active sessions | User can see their logins and sign out other devices | New |
 | [ ] | Safe file uploads | Real file type checked, size limit, random name, private storage, permission to download. **Must when uploads are built in Stage C (D27)** | Doc |
 
 ## 5. Could: commercial version

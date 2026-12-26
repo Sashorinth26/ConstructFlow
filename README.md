@@ -5,7 +5,7 @@ Integrated construction material and procurement management system. SLIIT ISP pr
 Follows construction materials from site request to purchase, warehouse, site use, invoice and payment.
 
 **Stack:** React, Tailwind CSS, Node.js, Express, MongoDB. No AI/ML.
-**Status:** foundation phase. The tooling of step F1 exists. There is no application yet: no business features or screens. An empty server can be started with `npm start` (see the master guide, section 16). The development database can be started with `docker compose up -d --wait` (see the M2 guide, section 1.1). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+**Status:** foundation phase. There are no business features yet. You can log in, change your password and see your own account. How to install and start it: the master guide, section 16. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 | File or folder | Purpose |
 |---|---|
@@ -25,7 +25,8 @@ Follows construction materials from site request to purchase, warehouse, site us
 | `docs/guides/` | Learning guides: one for the whole system, one for each member |
 | `docs/reference/` | Original plan, security standard, UI images, prototype. Read-only |
 
-| `client/`, `server/`, `shared/` | The three workspaces. They hold only a `package.json` so far |
+| `client/`, `server/`, `shared/` | The three workspaces: website, server, rules used by both |
+| `e2e/` | Tests in a real browser |
 | `scripts/lint-rules/` | Lint rules for the module borders, with tests |
 
 ## Checks
@@ -36,6 +37,7 @@ Needs Node.js 22.13 or newer in the 22 line, 24, or 26 and later.
 npm ci         # install exactly the versions in package-lock.json
 npm run lint   # code rules, including the module borders
 npm test       # automatic tests (Docker Desktop must be running)
+npm run test:e2e   # browser tests (Docker, Google Chrome and Microsoft Edge)
 ```
 
 Switch on the secret scan before each push, once on each laptop (Windows):

@@ -1,11 +1,11 @@
 // User management and the audit log (05_API_CONTRACT.md). Owner: M1.
+import { emailField } from '@constructflow/shared/src/authSchemas.js';
 import { ROLES } from '@constructflow/shared/src/roles.js';
 import { z } from 'zod';
 
 import { answer } from '../http/answer.js';
 import { validate } from '../http/validate.js';
 import { noPlace, permission } from './access.js';
-import { emailField } from './emailField.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.');
 const idParams = z.strictObject({ id });

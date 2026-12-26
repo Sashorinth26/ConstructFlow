@@ -1,0 +1,61 @@
+/*
+  The colours of the website, by name. Owner: M3.
+  From docs/reference/03_UI_BRIEF.md section 2. Small text uses the darker shades of
+  docs/design/06_SCREENS.md section 3. Components use the names, never the codes.
+*/
+@import 'tailwindcss';
+
+@theme {
+  /* Only these colours exist. Tailwind's own palette is switched off. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-sidebar: #182b3a;
+  --color-sidebar-active: #243e4c;
+  --color-sidebar-text: #beced4;
+  --color-page: #f3f5f5;
+  --color-surface: #ffffff;
+  --color-ink: #182c38;
+  --color-muted: #576772;
+  --color-line: #dee5e7;
+  /* The border of an input: dark enough to see where to type. */
+  --color-field: #8496a0;
+
+  --color-primary: #e8a32d;
+  --color-teal: #16877d;
+
+  --color-positive: #0e6a61;
+  --color-positive-soft: #e5f3ef;
+  --color-warning: #7c5210;
+  --color-warning-soft: #fff3da;
+  --color-danger: #a03a37;
+  --color-danger-soft: #fbeceb;
+  --color-info: #2c618a;
+  --color-info-soft: #e9f1f8;
+
+  /* Inter when the computer has it. Nothing is downloaded. */
+  --font-sans: Inter, system-ui, 'Segoe UI', Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-size: 15px;
+  }
+
+  /* The keyboard position is always visible. */
+  :focus-visible {
+    outline: 3px solid var(--color-info);
+    outline-offset: 2px;
+  }
+
+  .on-dark :focus-visible {
+    outline-color: var(--color-primary);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}

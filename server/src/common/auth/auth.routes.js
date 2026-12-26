@@ -1,17 +1,13 @@
 // The login addresses (05_API_CONTRACT.md). Owner: M1.
+import { changePasswordSchema, loginSchema } from '@constructflow/shared/src/authSchemas.js';
 import { z } from 'zod';
 
 import { answer } from '../http/answer.js';
 import { validate } from '../http/validate.js';
 import { clearSessionCookie, readSessionToken, setSessionCookie } from '../security/cookies.js';
 import { LOGGED_IN, noPlace, PUBLIC } from './access.js';
-import { emailField } from './emailField.js';
 import { csrfTokenFor } from './SessionService.js';
 
-// Login rules are not checked here: the answer must not say what a password looks like.
-const password = z.string().min(1).max(128);
-const loginBody = z.strictObject({ email: emailField, password });
-const changeBody = z.strictObject({ currentPassword: password, newPassword: z.string().max(1000) });
 const idParams = z.strictObject({ id: z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.') });
 
 const device = (req) => req.get('user-agent');
@@ -25,7 +21,7 @@ export function authRoutes({ authActions, userActions }) {
       method: 'post',
       path: '/auth/login',
       access: PUBLIC,
-      middleware: [validate({ body: loginBody })],
+      middleware: [validate({ body: loginSchema })],
       async handler(req, res) {
         const result = await authActions.login(req.valid.body, {
           address: req.ip,
@@ -66,7 +62,7 @@ export function authRoutes({ authActions, userActions }) {
       path: '/auth/change-password',
       access: LOGGED_IN,
       beforePasswordChange: true,
-      middleware: [validate({ body: changeBody })],
+      middleware: [validate({ body: changePasswordSchema })],
       async handler(req, res) {
         const result = await authActions.changePassword(req.actor, req.valid.body, {
           device: device(req),

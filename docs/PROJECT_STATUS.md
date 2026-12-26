@@ -1,10 +1,10 @@
 # Project status
 
-**Updated:** 2026-12-25
-**Current phase:** Phase 1, foundation. F1 to F10 and F036 are Implemented (pull requests 1 to 6). F11 and F12 are written and tested, and wait for pull request 7 to be merged
-**Application code:** no business features yet. Server start, error handling, helpers, audit log, login, users, permissions and scope (no screens). On `m2/numbers-and-repeats`: document numbers and repeat protection
+**Updated:** 2026-12-26
+**Current phase:** Phase 1, foundation. F1 to F12 and F036 are Implemented (pull requests 1 to 7). F13 is written and tested, with the changes from the first review, and waits for the user's review and the merge of pull request 8
+**Application code:** no business features yet. Server start, error handling, helpers, audit log, login, users, permissions and scope, document numbers and repeat protection. On `m3/website-shell`: the website shell, login, password change, overview and my profile
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** review and merge pull request 7. Then F13 (website shell and login page). Before the first model in a module: F037
+**Next step:** review and merge pull request 8. Then F14 (`crudRoutes`, `statusChange`). Before the first model in a module: F037
 
 ## Readiness
 
@@ -23,7 +23,7 @@
 | Repository and ownership | Approved | `design/10` |
 | Files, screens and workload | Approved | `design/11`. Estimates only |
 | Coding and documentation standards | Approved | `design/12` |
-| Learning guides | First version | `guides/`. Features are planned. F1 is described in the master and M1 guides |
+| Learning guides | First version | `guides/`. Features are planned. The foundation steps are described in the guides |
 | Schedule | Provisional | 12 weeks until the deadline is confirmed |
 | Statuses | Approved | `design/02`. All modules |
 | Permissions | Approved | `design/03`. 10 roles, 93 permissions |
@@ -44,7 +44,7 @@
 | Phase | State |
 |---|---|
 | 0 Finish the design | Done |
-| 1 Foundation | In progress: F1 to F10 done; F11 and F12 waiting for merge |
+| 1 Foundation | In progress: F1 to F12 done; F13 waiting for merge |
 | 2 Master data and one thin flow | Not started |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |

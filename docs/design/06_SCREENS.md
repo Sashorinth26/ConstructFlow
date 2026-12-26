@@ -27,7 +27,7 @@ If an original picture and an added design differ, follow the added design for t
 3. **Material lines:** 1 to 20, each material once. Name and unit under each other, numbers right-aligned. One wrong line is marked, and the whole document is refused.
 4. **Units:** quantities of different units are never added. Money can be added.
 5. **Before posting,** the screen shows what will change: before, change, after. It is a preview. The server calculates the real result.
-6. **Four states:** loading, empty with the next step, error with request ID, not allowed.
+6. **Four states:** loading, empty with the next step, error, not allowed. Only an unexpected error shows the request ID, in small text as "Error reference: ..." (D80).
 7. **Dangerous actions** ask for confirmation. Reject, reverse, void, cancel and close short need a reason.
 8. **History** of the record is at the bottom of each details page or panel.
 9. **Status** is always text, never only a colour.

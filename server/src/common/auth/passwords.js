@@ -1,14 +1,16 @@
 // Hashing and rules for passwords. Owner: M1.
 import { randomInt } from 'node:crypto';
 
+import {
+  PASSWORD_MAX_LENGTH as MAX_LENGTH,
+  PASSWORD_MIN_LENGTH as MIN_LENGTH,
+} from '@constructflow/shared/src/authSchemas.js';
 import argon2 from 'argon2';
 
 import { ValidationError } from '../errors/errors.js';
 import { COMMON_PASSWORDS, COMMON_WORDS } from './commonPasswords.js';
 
-export const MIN_LENGTH = 12;
-// A limit, so that a huge text cannot keep the server busy.
-export const MAX_LENGTH = 128;
+export { MAX_LENGTH, MIN_LENGTH };
 
 // Argon2id is slow on purpose, so a stolen database does not give up the passwords.
 export const hashPassword = (password) => argon2.hash(password, { type: argon2.argon2id });

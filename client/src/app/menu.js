@@ -1,0 +1,12 @@
+// The items of the menu, only for pages that exist. Owner: M3.
+// Each module adds its own menu.js when it has pages (design/10, section 3).
+import { can } from '@constructflow/shared/src/roles.js';
+
+// permission: missing means every logged-in user. A name from shared/src/roles.js otherwise.
+export const MENU = [
+  { to: '/', label: 'Overview' },
+  { to: '/profile', label: 'My profile' },
+];
+
+export const visibleItems = (roles, items = MENU, permissions = undefined) =>
+  items.filter((item) => can(roles, item.permission, permissions));

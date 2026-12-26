@@ -70,7 +70,7 @@ A **transaction** is a group of database changes that all happen or none happen.
 
 ### 1.3 Users, login and sessions (step F8)
 
-**State:** Implemented (pull request 6) and Tested. There is no screen yet (F13). Tests: `login.test.js`, `users.test.js` and `createAdmin.test.js` in `server/tests/auth/`.
+**State:** Implemented (pull request 6) and Tested. The screens are step F13, section 1.5. Tests: `login.test.js`, `users.test.js` and `createAdmin.test.js` in `server/tests/auth/`.
 
 A **hash** is a one-way fingerprint: you can check a password against it, but not read the password back. A **session** is the server's memory that you are logged in. A **cookie** is the small value the browser sends back with every request.
 
@@ -78,7 +78,7 @@ What happens at login (`server/src/common/auth/AuthActions.js`, `login`, line 60
 
 1. The address limit counts the try (20 wrong in 15 minutes).
 2. `#takeAttempt` (line 33) counts the try on the account **in one database step, before** the password is checked. So 15 tries at the same moment still get only 5.
-3. The password is checked with Argon2id (`passwords.js`, line 14). An unknown email is checked against a dummy hash and gets the same answer.
+3. The password is checked with Argon2id (`passwords.js`, line 17). An unknown email is checked against a dummy hash and gets the same answer.
 4. In one transaction: a new session (`SessionService.js`, `create`, line 47) and the audit entry.
 5. The browser gets the cookie (HttpOnly, Secure, SameSite=Strict). Only a hash of its token is saved.
 
@@ -90,7 +90,7 @@ On each later request `load` (line 69) reads the session and the user again. It 
 
 **Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 128); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 109) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
 
-**First administrator:** `npm run create-admin`. It asks for the password and does not show it.
+**First administrator:** `npm run create-admin`. It asks for name, email and the password twice, and does not show the password. The question is given to Node's `readline` as its prompt (`scripts/create-admin.js`, `createPrompter`), because `readline` draws the line again after Backspace or an arrow key. Before this fix it wrote `>` over the question (F050). A test in `createAdmin.test.js` reads the screen as a terminal would.
 
 **One email rule** (`shared/src/email.js`): the login, user management and `create-admin` use the same one, so nobody can be created with an address the login would refuse, such as `admin@constructflow`.
 
@@ -120,6 +120,25 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
 **Numbers and repeats:** your actions take a number with `numbers.next` (M2 guide, 1.3) and, on routes with a key, use `repeats.run` (M4 guide, 1.4).
 
 **For module owners:** call `req.scope` in every route that has places. Nothing notices if you forget (F041). Add your permissions to `PERMISSIONS` in `shared/src/roles.js`, or ask M1.
+
+### 1.5 Login and password pages (step F13)
+
+**State:** written on `m3/website-shell` and Tested. Implemented when pull request 8 is merged. Tests: `client/src/tests/login.test.jsx` (7) and `e2e/website.spec.js`.
+
+| File in `client/src/auth/` | What it does |
+|---|---|
+| `LoginPage.jsx`, `LoginPage` line 17 | Email and password. A wrong login shows the server's one general sentence, without a request ID (D80) |
+| `ChangePasswordPage.jsx`, line 37 | Replaces a temporary password, or changes your own. Asks for the new one twice |
+| `useCurrentUser.js`, line 10 | Asks `/auth/me` who is logged in. The answer is kept in memory only |
+| `useCurrentUser.js`, `forgetUser` line 34 | Removes everything remembered about the user after a logout or an ended session |
+| `RequireLogin.jsx`, line 8 | Sends a visitor to the login page, and a temporary password to the change page |
+| `PermissionGuard.jsx`, line 8 | Shows content only to a role with the permission. No real page needs it yet |
+
+**Input rules in one place:** `shared/src/authSchemas.js` holds `loginSchema` (line 17) and `changePasswordSchema` (line 20). The server checks with them (`auth.routes.js`), and the website uses the same ones to mark a field before sending (F045, D79). The website also asks for at least 12 characters; the server alone checks for common passwords.
+
+**Logo.** `AuthLayout.jsx` shows the whole logo with its words inside the white card, on the login and the password pages.
+
+**Hiding is not security.** `RequireLogin` and `PermissionGuard` run in the browser, where anybody can change them. The server checks every request again. The browser test sends `GET` and `POST /api/v1/users` as a site engineer and gets 403.
 
 ## 2. What happens when you click a button
 
@@ -1090,6 +1109,8 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 |---|---|---|---|---|---|
 | 2026-12-25 | F1: repository, module borders, checks (section 1.1) | Owned by M1. Claude Code wrote the files under the direction of Sashorinth Nimalanathan | 1 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-25 | F10 audit log, F8 login and users, F9 permission and scope (1.2 to 1.4) | Owned by M1. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 6 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F13: login and password pages (1.5), shared input rules | Owned by M1. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F13 review: no request ID on the login page, logo on the login page, `create-admin` questions (F050) | Sashorinth Nimalanathan reviewed, decided and provided the logo; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1099,3 +1120,5 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added section 1.1 about step F1 |
 | 2026-12-25 | F1 marked Implemented. Added the secret scan before a push |
 | 2026-12-25 | Added sections 1.2 to 1.4 about steps F10, F8 and F9 |
+| 2026-12-26 | Added section 1.5 about step F13 |
+| 2026-12-26 | Section 1.3 and 1.5: create-admin fix, logo, no request ID on login (D80) |

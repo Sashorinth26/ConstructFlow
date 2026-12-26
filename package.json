@@ -13,14 +13,18 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
     "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.1",
     "vitest": "5.1.2"
   },
   "scripts": {
     "lint": "eslint .",
+    "dev": "node --env-file-if-exists=.env scripts/dev.js",
     "start": "npm start --workspace server",
     "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test --config e2e/playwright.config.js"
   }
 }
