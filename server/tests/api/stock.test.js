@@ -2,6 +2,7 @@
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { AuditService } from '../../src/common/audit/AuditService.js';
 import { CostingService } from '../../src/modules/finance/index.js';
 import { ADMIN, startAuthApp } from '../setup/authApp.js';
 
@@ -233,6 +234,22 @@ describe('posting opening stock', () => {
   });
 });
 
+describe('one transaction', () => {
+  it('keeps no quantity and no value when a later step fails', async () => {
+    const original = AuditService.prototype.write;
+    AuditService.prototype.write = async function failing(entry, session) {
+      if (entry.action === 'stockBalance.opening') throw new Error('audit is broken');
+      return original.call(this, entry, session);
+    };
+    try {
+      expect((await open(opening())).status).toBe(500);
+      expect(await written()).toEqual(NOTHING);
+    } finally {
+      AuditService.prototype.write = original;
+    }
+  });
+});
+
 describe('reversing a wrong opening stock (D101)', () => {
   let movement;
   beforeEach(async () => {
@@ -282,21 +299,25 @@ describe('reversing a wrong opening stock (D101)', () => {
 });
 
 describe('a warehouse that holds stock (F054)', () => {
+  // The posting is held open after it has taken its warehouse, and the deactivation is sent
+  // into that gap. So the two overlap every time, not only by luck.
   it('is never both posted to and deactivated at the same moment', async () => {
-    for (let round = 0; round < 6; round += 1) {
-      const warehouse = await must(201, 'POST', '/warehouses', admin, { name: `Race ${round}`, address: 'x' });
-      await db('users').updateOne(
-        { email: 'wm@example.test' },
-        { $addToSet: { warehouseIds: new mongoose.Types.ObjectId(warehouse.id) } },
-      );
-      const [posted, off] = await Promise.all([
-        open(opening({ warehouseId: warehouse.id })),
-        send('POST', `/warehouses/${warehouse.id}/deactivate`, admin, { reason: 'x' }),
-      ]);
-      const saved = await db('warehouses').findOne({ _id: new mongoose.Types.ObjectId(warehouse.id) });
+    const original = CostingService.prototype.record;
+    let off;
+    CostingService.prototype.record = async function held(event, session) {
+      off ??= send('POST', `/warehouses/${central.id}/deactivate`, admin, { reason: 'x' });
+      await Promise.race([off, new Promise((done) => setTimeout(done, 1500))]);
+      return original.call(this, event, session);
+    };
+    try {
+      const posted = await open(opening());
+      const answer = await off;
+      const saved = await db('warehouses').findOne({ _id: new mongoose.Types.ObjectId(central.id) });
       const stock = await db('stockBalances').countDocuments({ warehouseId: saved._id, onHandQuantity: { $gt: 0 } });
-      expect(saved.active || stock === 0, `${posted.text} ${off.text}`).toBe(true);
-      expect([posted.status === 201, off.status === 200]).not.toEqual([true, true]);
+      expect(saved.active || stock === 0, `${posted.text} ${answer.text}`).toBe(true);
+      expect([posted.status, answer.status]).not.toEqual([201, 200]);
+    } finally {
+      CostingService.prototype.record = original;
     }
   });
 });
