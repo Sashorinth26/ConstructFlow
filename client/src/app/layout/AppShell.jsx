@@ -12,6 +12,11 @@ import { Topbar } from './Topbar.jsx';
 // The width from which the menu is always visible (Tailwind's "lg").
 const WIDE = '(min-width: 64rem)';
 
+// The menu name of a page; a page below one (a project) has the name of its list.
+const pageTitle = (pathname) =>
+  (MENU.find((item) => item.to === pathname) ??
+    MENU.find((item) => item.to !== '/' && pathname.startsWith(`${item.to}/`)))?.label;
+
 export function AppShell() {
   const user = useOutletContext();
   const logout = useLogout();
@@ -51,7 +56,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col" inert={open}>
         <Topbar
           user={user}
-          title={MENU.find((item) => item.to !== '/' && pathname.startsWith(item.to))?.label ?? MENU.find((item) => item.to === pathname)?.label}
+          title={pageTitle(pathname)}
           loggingOut={logout.isPending}
           onLogout={() => logout.mutate()}
           menuButton={

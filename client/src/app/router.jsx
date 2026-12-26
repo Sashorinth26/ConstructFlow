@@ -3,7 +3,9 @@ import { Link } from 'react-router';
 
 import { UsersPage } from '../admin/UsersPage.jsx';
 import { PermissionGuard } from '../auth/PermissionGuard.jsx';
+import { financeRoutes } from '../modules/finance/routes.jsx';
 import { inventoryRoutes } from '../modules/inventory/routes.jsx';
+import { procurementRoutes } from '../modules/procurement/routes.jsx';
 import { siteRoutes } from '../modules/site/routes.jsx';
 
 import { ChangePasswordPage } from '../auth/ChangePasswordPage.jsx';
@@ -41,8 +43,10 @@ export const routes = [
               </PermissionGuard>
             ),
           },
+          ...procurementRoutes,
           ...inventoryRoutes,
           ...siteRoutes,
+          ...financeRoutes,
           { path: '*', element: notFound },
         ],
       },

@@ -22,15 +22,15 @@ const labels = (roles) => visibleItems(roles).map((item) => item.label);
 describe('menu and permissions', () => {
   it.each([
     ['SE', ['Materials', 'Warehouses', 'Projects']],
-    ['WM', ['Materials', 'Warehouses', 'Projects']],
-    ['FO', ['Materials', 'Projects']],
+    ['WM', ['Suppliers', 'Materials', 'Warehouses', 'Stock', 'Stock movements', 'Projects']],
+    ['FO', ['Suppliers', 'Materials', 'Projects', 'Stock value']],
     ['AD', ['Warehouses', 'Projects', 'Users']],
   ])('shows %s only the pages it may open', (role, pages) => {
     expect(labels([role])).toEqual(['Overview', 'My profile', ...pages]);
   });
 
   it('adds up the roles of a user, and lists every page once', () => {
-    expect(labels(['SE', 'AD'])).toEqual(MENU.map((item) => item.label));
+    expect(labels(['WM', 'FO', 'AD'])).toEqual(MENU.map((item) => item.label));
   });
 
   it('hides an item whose permission name is unknown', () => {

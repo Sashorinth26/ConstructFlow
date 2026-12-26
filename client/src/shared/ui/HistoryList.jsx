@@ -12,6 +12,9 @@ const ACTIONS = {
   complete: 'Completed',
   close: 'Closed',
   openForCorrection: 'Opened for correction',
+  opening: 'Opening stock posted',
+  levels: 'Levels changed',
+  reverseOpening: 'Opening stock reversed',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password' };
 
