@@ -1,6 +1,8 @@
 // The menu. On a phone it opens over the page. Owner: M3.
 import { NavLink } from 'react-router';
 
+import { LogoTile } from '../../shared/ui/Brand.jsx';
+
 export function Sidebar({ id, items, open, onClose }) {
   return (
     <div
@@ -8,7 +10,7 @@ export function Sidebar({ id, items, open, onClose }) {
       className={`on-dark fixed inset-y-0 left-0 z-20 w-64 flex-col overflow-y-auto bg-sidebar p-3 text-sidebar-text lg:static lg:flex ${open ? 'flex' : 'hidden'}`}
     >
       <div className="flex items-center gap-3 px-2 py-2">
-        <span aria-hidden="true" className="size-9 rounded-lg bg-primary" />
+        <LogoTile className="w-14" />
         <p className="text-lg font-bold text-surface">
           ConstructFlow
           <span className="block text-xs font-normal text-sidebar-text">Material operations</span>

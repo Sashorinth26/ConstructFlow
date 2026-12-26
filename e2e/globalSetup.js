@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
+import path from 'node:path';
 
 import mongoose from 'mongoose';
 
@@ -84,6 +85,7 @@ export default async function globalSetup() {
         PORT: String(serverPort),
         APP_ORIGIN: origin,
         MONGODB_URI: database.uri,
+        VITE_CACHE_DIR: path.resolve(import.meta.dirname, '../node_modules/.vite-e2e'),
       },
     });
     const output = [];

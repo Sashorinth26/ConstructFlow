@@ -34,6 +34,9 @@ async function changePassword(page, temporary) {
   await page.getByRole('button', { name: 'Save new password' }).click();
 }
 
+// The picture really arrived and could be drawn, not only its place on the page.
+const drawn = (image) => image.evaluate((element) => element.complete && element.naturalWidth > 0);
+
 // A request made by the page itself, so with its cookie, but without the menu.
 const request = (page, method, address, headers = {}) =>
   page.evaluate(
@@ -60,7 +63,16 @@ test('log in, change the temporary password, see the permitted menu, log out', a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin());
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  expect(await drawn(page.getByRole('img', { name: 'ConstructFlow' }))).toBe(true);
+  const icon = await page.locator('link[rel="icon"]').getAttribute('href');
+  expect((await context.request.get(`${origin()}${icon}`)).status()).toBe(200);
   await picture(page, testInfo, 'login-computer');
+
+  // A wrong password: a plain message and no request ID (D80).
+  await logIn(page, { email: user.email, password: 'not the password' });
+  await expect(page.getByRole('alert')).toContainText('Wrong email or password.');
+  await expect(page.locator('body')).not.toContainText(/Request ID|Error reference/);
+  await picture(page, testInfo, 'wrong-password-computer');
 
   await logIn(page, user);
   await expect(page.getByRole('heading', { name: 'Change your temporary password' })).toBeVisible();
@@ -131,6 +143,12 @@ test('works at phone width and with the keyboard', async ({ page }, testInfo) =>
   await expect(page.getByLabel('Email')).toBeFocused();
   await fits();
   await picture(page, testInfo, 'login-phone');
+  await logIn(page, { email: user.email, password: 'not the password' });
+  await expect(page.getByRole('alert')).toContainText('Wrong email or password.');
+  await fits();
+  await picture(page, testInfo, 'wrong-password-phone');
+  await page.reload();
+  await expect(page.getByLabel('Email')).toBeFocused();
 
   // Without a mouse.
   await page.keyboard.type(user.email);
@@ -143,6 +161,7 @@ test('works at phone width and with the keyboard', async ({ page }, testInfo) =>
   await changePassword(page, user.password);
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await fits();
+  expect(await drawn(page.getByRole('banner').locator('img'))).toBe(true);
   await picture(page, testInfo, 'overview-phone');
 
   const menu = page.getByRole('navigation', { name: 'Main menu' });

@@ -9,6 +9,8 @@ const serverPort = process.env.PORT ?? '3000';
 
 export default defineConfig({
   root: import.meta.dirname,
+  // The browser tests use their own cache, so they do not disturb a running "npm run dev".
+  cacheDir: process.env.VITE_CACHE_DIR,
   plugins: [react(), tailwindcss()],
   server: {
     host: 'localhost',

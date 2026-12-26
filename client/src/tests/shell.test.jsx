@@ -1,4 +1,7 @@
 // The frame of the website, its states, the menu and the two account pages.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +13,7 @@ import { PermissionGuard } from '../auth/PermissionGuard.jsx';
 import { ME } from '../auth/useCurrentUser.js';
 import { deviceName } from '../shared/format/deviceName.js';
 import { ErrorState } from '../shared/ui/states.jsx';
-import { fail, fakeServer, ok, openApp, USER } from './fakeServer.jsx';
+import { fail, fakeServer, loggedOut, ok, openApp, USER } from './fakeServer.jsx';
 
 const me = () => ok({ user: USER, csrfToken: 't1' });
 
@@ -67,6 +70,38 @@ describe('overview', () => {
     expect(within(main).getByText(USER.siteIds[0])).toBeTruthy();
     expect(within(main).getAllByText('None assigned')).toHaveLength(2);
     expect(main.textContent).not.toMatch(/LKR|%/);
+  });
+});
+
+describe('logo (provided by the owner)', () => {
+  it('is on the login page with its words, named for a screen reader', async () => {
+    fakeServer({ 'GET /auth/me': loggedOut });
+    openApp('/login');
+    const logo = await screen.findByRole('img', { name: 'ConstructFlow' });
+    expect(logo.getAttribute('src')).toContain('logo-full');
+    // The words are in the picture, so they are not written a second time.
+    expect(screen.queryByText('ConstructFlow')).toBeNull();
+  });
+
+  it('is in the sidebar and the phone header as a symbol beside the written name', async () => {
+    fakeServer({ 'GET /auth/me': me });
+    openApp('/');
+    await screen.findByRole('heading', { name: 'Overview' });
+    const symbols = document.querySelectorAll('img[src*="logo-symbol"]');
+    expect(symbols).toHaveLength(2);
+    // Decorative: a screen reader hears the name from the text, not twice.
+    for (const image of symbols) expect(image.getAttribute('alt')).toBe('');
+    expect(screen.getAllByText('ConstructFlow')).toHaveLength(2);
+  });
+
+  it('has website files below 60 kB, and a tab icon', () => {
+    const client = path.resolve(import.meta.dirname, '../..');
+    const files = readdirSync(path.join(client, 'src/assets'));
+    expect(files.sort()).toEqual(['favicon.png', 'logo-full.webp', 'logo-symbol.png']);
+    for (const file of files) {
+      expect(statSync(path.join(client, 'src/assets', file)).size, file).toBeLessThan(60_000);
+    }
+    expect(readFileSync(path.join(client, 'index.html'), 'utf8')).toContain('/src/assets/favicon.png');
   });
 });
 
