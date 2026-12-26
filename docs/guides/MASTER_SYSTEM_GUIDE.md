@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-26:** the foundation (F1 to F16, checkpoint IC1) is Implemented. Materials, warehouse records and the users page are written and tested, and wait for pull request 10. There is no stock and no purchasing, site or finance feature yet. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-26:** the foundation (F1 to F16, checkpoint IC1) is Implemented. Materials, warehouse records and the users page are Implemented (pull request 10). There is no stock and no purchasing, site or finance feature yet. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -1295,8 +1295,8 @@ Update this table when a feature changes state. Details are in the member guides
 | M1.4 Quotations | Yes | No | No |
 | M1.5 Purchase orders | Yes | No | No |
 | M1.6 Supplier evaluations | Yes | No | No |
-| M2.1 Materials | Yes | When pull request 10 is merged | Yes |
-| M2.2 Warehouses and stock levels | Yes | No (warehouse records wait for pull request 10) | Warehouse records only |
+| M2.1 Materials | Yes | Yes | Yes |
+| M2.2 Warehouses and stock levels | Yes | Warehouse records only | Warehouse records only |
 | M2.3 Goods receipts | Yes | No | No |
 | M2.4 Material issues | Yes | No | No |
 | M2.5 Warehouse transfers | Yes | No | No |

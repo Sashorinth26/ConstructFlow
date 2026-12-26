@@ -139,7 +139,7 @@ Your service must still refuse an edit or delete that the record's status does n
 
 ### 1.4 Shared list components
 
-**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: `client/src/tests/pages.test.jsx`.
+**State:** Implemented (pull request 10) and Tested. Tests: `client/src/tests/pages.test.jsx`.
 
 | Component, in `client/src/shared/ui/` | What it is |
 |---|---|

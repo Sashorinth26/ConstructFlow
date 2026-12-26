@@ -1,4 +1,7 @@
 // F4: every error has the same shape, and nothing private leaves the server or enters the log.
+import { readFileSync } from 'node:fs';
+
+import { ERROR_STATUS } from '@constructflow/shared/src/errorCodes.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -111,6 +114,21 @@ describe('typed errors', () => {
   ])('%s answers %i %s and logs nothing', async (kind, status, code) => {
     expectError(await call(`/api/v1/throw/${kind}`), status, code);
     expect(logged).toEqual([]);
+  });
+
+  it('has the codes and statuses of the one list in design/05 (F009)', () => {
+    const contract = readFileSync(new URL('../../../docs/design/05_API_CONTRACT.md', import.meta.url), 'utf8');
+    const section = contract.slice(contract.indexOf('## 2. Answers'), contract.indexOf('## 3. Example'));
+    const documented = {};
+    for (const [, status, cell] of section.matchAll(/^\| (\d{3}) \| (.*) \|\s*$/gm)) {
+      for (const [, code] of cell.matchAll(/`([A-Z_]{5,})`/g)) documented[code] = Number(status);
+    }
+    documented.UNEXPECTED = 500;
+    expect(ERROR_STATUS).toEqual(documented);
+    // Bad input is 422; a clash with stock, status or balance is 409.
+    expect([ERROR_STATUS.INVALID_INPUT, ERROR_STATUS.EXCEEDS_ORDER, ERROR_STATUS.INSUFFICIENT_STOCK]).toEqual([
+      422, 409, 409,
+    ]);
   });
 
   it('refuses a code that does not belong to the status', () => {

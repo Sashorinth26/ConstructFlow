@@ -159,7 +159,7 @@ The schema must be made in the model file, so that the name can be read without 
 
 ### 1.7 Users page, history and real warehouses
 
-**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
+**State:** Implemented (pull request 10) and Tested. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
 
 | Part | Code | What it does |
 |---|---|---|

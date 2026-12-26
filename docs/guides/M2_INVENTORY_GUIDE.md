@@ -228,7 +228,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | When pull request 10 is merged | Yes | pull request 10 |
+| Yes | Yes | Yes | pull request 10 |
 
 - **Problem:** The same material has different names and units in different places.
 - **Why we need it:** Quantities can be compared only when the unit is fixed.
@@ -321,7 +321,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
+**State:** Implemented (pull request 10) and Tested. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
@@ -345,7 +345,7 @@ When the database refuses, `#explain` in `server/src/modules/inventory/actions/M
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Warehouse records: yes. Stock: no | Warehouse records when pull request 10 is merged | Warehouse records: yes | pull request 10 |
+| Warehouse records: yes. Stock: no | Warehouse records: yes | Warehouse records: yes | pull request 10 |
 
 - **Problem:** Nobody knows how much stock each warehouse really has.
 - **Why we need it:** Buying and sending depend on correct stock.
@@ -474,7 +474,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 Stock balances, opening stock, levels and movements are not built.
 
-**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: the same three files as M2.1, and `server/tests/contracts/`.
+**State:** Implemented (pull request 10) and Tested. Tests: the same three files as M2.1, and `server/tests/contracts/`.
 
 | Step | Code | What happens |
 |---|---|---|

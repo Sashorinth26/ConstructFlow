@@ -2,6 +2,34 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F005: small text in the brief's colours was hard to read
+- Fixed on: 2026-12-26 (checked and recorded; built earlier)
+- Module: Website
+- Cause: several badge and link colours are below 4.5:1 contrast.
+- Fix: small text uses the darker shades of `design/06` section 3 (pull request 8).
+- Test that proves it: `client/src/tests/colours.test.js` computes the contrast of every text colour on its background, and refuses the lighter teal for text.
+
+### F007: no process for forgotten passwords or first login
+- Fixed on: 2026-12-26 (checked and recorded; built earlier)
+- Module: Login
+- Cause: the documents did not say how a user gets or recovers a password.
+- Fix: the administrator gives a temporary password that must be changed (pull requests 6, 8 and 10).
+- Test that proves it: `server/tests/auth/login.test.js`, "temporary password"; `e2e/pages.spec.js`, "users: add with a temporary password, then log in with it".
+
+### F008: a refused or failed action would leave no record
+- Fixed on: 2026-12-26 (checked and recorded; built earlier)
+- Module: Audit
+- Cause: the audit entry was to be written only inside the transaction.
+- Fix: successes are written inside, refusals and failures separately (pull request 6).
+- Test that proves it: `server/tests/auth/audit.test.js`, "T-A05: a failed action leaves no change and no success, and one refused entry stays".
+
+### F009: error codes were inconsistent
+- Fixed on: 2026-12-26 (checked and recorded; built earlier)
+- Module: Shared
+- Cause: the prototype answered 422 for one conflict and 409 for another.
+- Fix: one list in `design/05`, section 2, and in `shared/src/errorCodes.js` (pull request 4).
+- Test that proves it: `server/tests/api/errors.test.js`, "has the codes and statuses of the one list in design/05" and "refuses a code that does not belong to the status".
+
 ### F057: two materials or two warehouses could have the same name
 - Fixed on: 2026-12-26
 - Module: M2
