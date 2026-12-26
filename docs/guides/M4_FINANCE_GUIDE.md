@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-26:** the value of opening stock and the stock value report are written and tested (pull request 12, section 1.6). All six finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
+**State on 2026-12-26:** the value of opening stock and the stock value report are Implemented (pull request 12, section 1.6). All six finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -143,7 +143,7 @@ Opening stock is the only costing event that carries a price, `unitCostCents` (D
 
 ### 1.6 Stock value of opening stock
 
-**State:** written on `m2/suppliers-opening-stock` and Tested. Implemented when pull request 12 is merged. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/opening.contract.test.js`.
+**State:** Implemented (pull request 12) and Tested. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/opening.contract.test.js`.
 
 **Who owns what.** Inventory owns the **quantity** (how many bags). Finance owns the **value** (what they cost). Inventory hands the typed unit cost to `CostingService.record` inside its transaction and keeps no copy. A value is stored in whole cents, rounded once from the whole quantity: 0.33 m3 at 100.05 is 33.02.
 

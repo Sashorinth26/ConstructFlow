@@ -1,7 +1,7 @@
 # M1 Procurement guide
 
 **Owner:** M1, a module ownership code. One person, Sashorinth Nimalanathan, develops for now (D69)
-**State on 2026-12-26:** suppliers (M1.1) are written and tested (pull request 12), without performance and evaluations. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
+**State on 2026-12-26:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -255,7 +255,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | When pull request 12 is merged. Not performance and evaluations | Yes, the built part | pull request 12 |
+| Yes | Yes, without performance and evaluations | Yes, the built part | pull request 12 |
 
 - **Problem:** Staff keep supplier details in different notebooks and phones.
 - **Why we need it:** Orders, prices and bills must all point to one correct supplier.
@@ -350,7 +350,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** written on `m2/suppliers-opening-stock` and Tested. Implemented when pull request 12 is merged. Tests: `server/tests/api/suppliers.test.js`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
+**State:** Implemented (pull request 12) and Tested. Tests: `server/tests/api/suppliers.test.js`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|

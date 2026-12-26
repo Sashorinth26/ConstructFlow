@@ -375,7 +375,7 @@ The user requires learning guides that are maintained together with the code (20
 
 | ID | Question | What the documents say | Now | State |
 |---|---|---|---|---|
-| D107 | What does a costing reversal receive? | `design/05`, section 5: `reverse(source, session)`, the source document. `design/08`, rule 5: the original entry's ID | Built as `design/05` and the fake of pull request 9 say: the source. Confirm before the next reversal is built | **OPEN** |
+| D107 | What does a costing reversal receive? | `design/05`, section 5: `reverse(source, session)`, the source document. `design/08`, rule 5: the original entry's ID | Accepted by the user on 2026-12-26, as built: the source document. `design/08`, rule 5, corrected | **ACCEPTED** |
 
 ## D. Only people outside this project can answer
 

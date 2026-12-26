@@ -52,7 +52,7 @@ The event types IC2 needs are `OPENING_STOCK`, `GOODS_RECEIPT`, `ISSUE_SENT` and
 2. The caller changes its quantity first. If that fails, costing is never called.
 3. Quantity, value, document and audit entry are saved in **one transaction**. If costing fails, everything is cancelled.
 4. `sourceType + sourceId + sourceLineId + type` is unique in the database. The same event can never be costed twice.
-5. A reversal sends the original entry's ID. M4 decides the value to take back.
+5. A reversal sends the **source document** `{ sourceType, sourceId, sourceLineId }` (D107, as `05_API_CONTRACT.md`). M4 finds the original entry and decides the value to take back.
 6. Until M4's real service is ready, M2 and M3 use an agreed fake version with the same inputs and outputs.
 
 ## 4. The full lifecycle

@@ -1,7 +1,7 @@
 # M2 Inventory guide
 
 **Owner:** Member 2 (name not assigned yet)
-**State on 2026-12-26:** materials (M2.1) and the warehouse records of M2.2 are Implemented (pull request 10). Stock balances, levels, movements and opening stock are written and tested (pull request 12). Every other inventory feature is PLANNED.
+**State on 2026-12-26:** materials (M2.1) and the warehouse records of M2.2 are Implemented (pull request 10). Stock balances, levels, movements and opening stock are Implemented (pull request 12). Every other inventory feature is PLANNED.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -345,7 +345,7 @@ An opening stock or a level setting sets `firstUsedAt` through `MaterialRecords.
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | Warehouse records: yes. Stock, levels, opening stock: when pull request 12 is merged | Yes | pull requests 10 and 12 |
+| Yes | Yes | Yes | pull requests 10 and 12 |
 
 - **Problem:** Nobody knows how much stock each warehouse really has.
 - **Why we need it:** Buying and sending depend on correct stock.
@@ -485,7 +485,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 A double click sends the same **Idempotency-Key** (a label of this one attempt), so the second gets the first answer. Two different attempts at the same moment meet a unique index, and one is refused.
 
-**State:** written on `m2/suppliers-opening-stock` and Tested. Implemented when pull request 12 is merged. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
+**State:** Implemented (pull request 12) and Tested. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
