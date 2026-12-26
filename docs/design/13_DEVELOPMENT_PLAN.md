@@ -137,7 +137,7 @@ Work from top to bottom. **When you finish early, start the next checkpoint's wo
 | 4 | CostingService: average cost | IC2 | 16 |
 | 5 | Budget, invoice and payment: simplest server version | IC2 | 16 |
 | 6 | Budget check, commitments, overrides | IC3 | 14 |
-| 7 | Reconciliation check | IC3 | 4 |
+| 7 | Reconciliation check | IC2 | 4 |
 | 8 | Costing: reversals, losses, returns | IC4 | 8 |
 | 9 | Three-way matching, several materials | IC4 | 10 |
 | 10 | Invoices, payments and delivery charges: complete rules and reversal | IC5 | 14 |

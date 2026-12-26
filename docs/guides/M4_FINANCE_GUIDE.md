@@ -48,12 +48,12 @@ flowchart LR
 
 | Step | Code | If it fails |
 |---|---|---|
-| 1. Read the settings | `readEnv`, `server/src/config/env.js:30` | Stops and names every missing or wrong setting, never its value |
-| 2. Connect | `connect`, `server/src/startServer.js:38` | "Cannot connect to the database" |
-| 3. Try a transaction | `assertTransactions`, `server/src/startServer.js:21` | "The database does not support transactions" (T-A01) |
-| 4. Listen | `listen`, `server/src/startServer.js:47` | "The port ... is already used" |
+| 1. Read the settings | `readEnv`, `server/src/config/env.js:34` | Stops and names every missing or wrong setting, never its value |
+| 2. Connect | `connect`, `server/src/startServer.js:39` | "Cannot connect to the database" |
+| 3. Try a transaction | `assertTransactions`, `server/src/startServer.js:22` | "The database does not support transactions" (T-A01) |
+| 4. Listen | `listen`, `server/src/startServer.js:48` | "The port ... is already used" |
 
-`startServer` (`server/src/startServer.js:63`) runs steps 2 to 4 and gives back `stop`. `main` in `server/src/server.js:7` calls it, and on Ctrl+C or `SIGTERM` (a request to stop) finishes the running requests, closes the database and ends. After 10 seconds it ends anyway.
+`startServer` (`server/src/startServer.js:64`) runs steps 2 to 4 and gives back `stop`. `main` in `server/src/server.js:7` calls it, and on Ctrl+C or `SIGTERM` (a request to stop) finishes the running requests, closes the database and ends. After 10 seconds it ends anyway.
 
 **Why try a real transaction?** Only the database knows if it can do one. A database that is not a replica set refuses even a transaction that only reads.
 
@@ -75,11 +75,11 @@ const result = await transactions.run(async (session) => {
 
 | Rule | Code |
 |---|---|
-| `run` opens the transaction, commits, and always closes the session | `server/src/common/transactions/TransactionRunner.js:35` |
-| An error in your work cancels everything | `server/src/common/transactions/TransactionRunner.js:65` |
-| Only a **temporary conflict** repeats the work, at most 5 times, then 409 `TRY_AGAIN` (D73) | `server/src/common/transactions/TransactionRunner.js:51` |
-| A lost answer to a commit repeats only the commit | `server/src/common/transactions/TransactionRunner.js:80` |
-| A `run` inside a `run` is refused | `server/src/common/transactions/TransactionRunner.js:38` |
+| `run` opens the transaction, commits, and always closes the session | `server/src/common/transactions/TransactionRunner.js:38` |
+| An error in your work cancels everything | `server/src/common/transactions/TransactionRunner.js:74` |
+| Only a **temporary conflict** repeats the work, at most 5 times, then 409 `TRY_AGAIN` (D73) | `server/src/common/transactions/TransactionRunner.js:54` |
+| A lost answer to a commit repeats only the commit | `server/src/common/transactions/TransactionRunner.js:83` |
+| A `run` inside a `run` is refused | `server/src/common/transactions/TransactionRunner.js:41` |
 
 **Because the work may run twice**, never send an email, write a file or change a variable outside it. **A call without `session` is not part of the transaction** and stays saved even when everything else is cancelled. The helper cannot detect that; review and tests must.
 
@@ -128,6 +128,18 @@ return this.#repeats.run(repeat, async (session) => { /* check status, post, aud
 | After 24 hours | The key is forgotten; status checks still protect |
 
 **Rules for your actions:** check the status **inside** the work, or a repeat is refused before it can get the saved answer. Never answer with a password or token: the service stops the action. A route with a key that does not use `repeats.run` answers 500, so a test notices. With two server processes a slow action could answer the second with `TRY_AGAIN`; we run one (D50).
+
+### 1.5 Your service contracts (step F15)
+
+**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/contracts/`.
+
+A **fake** is a small stand-in for a service that is not written yet. It keeps its data in memory. A **contract test** states what the service must do: the fake passes it now, and your real service must pass the same tests later. Fakes are deleted at IC2.
+
+Your fakes are `FakeCostingService.js` and `FakeBudgetRecords.js` in `server/tests/fakes/finance/`. Above each method a comment says what it takes, gives back and refuses. The field names are in `design/05_API_CONTRACT.md`, section 5, and were accepted (D82).
+
+Opening stock is the only costing event that carries a price, `unitCostCents` (D83). The reconciliation check is due at IC2 (D81), so every module already gives its check figures.
+
+**Your models** must name their collection, one of your own list in `scripts/lint-rules/collections.js` (F037).
 
 ## 2. What happens when you click a button
 
@@ -1093,6 +1105,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F3: settings check and server start | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-25 | F5: transaction helper. F7: money helper | Sashorinth Nimalanathan (directed) | 5 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-25 | F12: repeat protection (1.4) | Owned by M4. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F15: finance fakes and contract tests (1.5) | Owned by M4. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1102,3 +1115,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added section 1.1 about step F3 |
 | 2026-12-25 | Added sections 1.2 and 1.3 about steps F5 and F7. F3 marked Implemented |
 | 2026-12-25 | Added section 1.4 about step F12 |
+| 2026-12-26 | Added section 1.5 about step F15 |

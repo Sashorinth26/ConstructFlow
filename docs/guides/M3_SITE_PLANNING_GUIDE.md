@@ -1,7 +1,7 @@
 # M3 Site planning and utilization guide
 
 **Owner:** Member 3 (name not assigned yet)
-**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are Implemented, and the website shell (step F13) is written and tested, see sections 1.1 and 1.2.
+**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are Implemented, and the website shell (step F13) is Implemented, see sections 1.1 and 1.2.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:15` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:22` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -83,7 +83,7 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 
 ### 1.2 Website shell (step F13)
 
-**State:** written on `m3/website-shell` and Tested. Implemented when pull request 8 is merged. Tests: `client/src/tests/` (30) and `e2e/website.spec.js` (3 tests, each in Chrome and Edge).
+**State:** Implemented (pull request 8) and Tested. Tests: `client/src/tests/` (30) and `e2e/website.spec.js` (3 tests, each in Chrome and Edge).
 
 **Words.** **React** builds the page from small pieces called **components**. A **router** chooses the page from the address. **Tailwind** styles with class names. The **API client** is the one file that talks to the server. A **proxy** passes a request on to another program.
 
@@ -116,6 +116,26 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 **Why is the ID hidden?** A person who typed a wrong password can fix that alone; a long code only confuses. After an unexpected error they cannot, and the code lets the administrator find the line in the server log.
 
 **Not built yet:** the project and site selector, tables, side panel and other shared components of `design/06` section 4, and icons.
+
+### 1.3 `crudRoutes` and your contracts (steps F14, F15)
+
+**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/api/crudRoutes.test.js` and `server/tests/contracts/`.
+
+**Words.** **CRUD** means create, read, update, delete. A **helper** is code written once and used by many.
+
+**`crudRoutes`** (`server/src/common/http/crudRoutes.js`, `crudRoutes` line 46) makes the list, details, create, edit and delete addresses of a simple record. You give two permissions, a scope rule, the input schemas and your own action service.
+
+| It does | It does not do |
+|---|---|
+| Login, permission, input check | Status rules, transactions, audit entries |
+| 404 for a record of another place, also when an edit would move a record there | Any stock, money or budget rule |
+| Refuses to start without a permission or scope rule (T-S06) | |
+
+**An edit holds only what was sent.** Zod fills in a field's `.default()` when it is missing, even in an edit. `onlySent` (`server/src/common/http/onlySent.js`) removes every field the browser did not send, so your service never overwrites one by accident (F053). A field that is not in the edit schema refuses the whole edit with 422.
+
+Your service must still refuse an edit or delete that the record's status does not allow, for example of a record that was ever submitted.
+
+**Your part of the contracts (F15).** `FakeProjectRecords.js`, `FakeRequestRecords.js` and `FakeSiteStockRecords.js` in `server/tests/fakes/site/`. A **fake** is a small stand-in that keeps its data in memory. A **contract test** states what a service must do; the fake passes it now and your real service must pass it later. The fields are in `design/05_API_CONTRACT.md`, section 5.
 
 ## 2. What happens when you click a button
 
@@ -1209,6 +1229,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F4: errors, request ID, validation | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-26 | F13: website shell (1.2) | Owned by M3. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F13 review: logo, error reference only for unexpected errors (D80) | Sashorinth Nimalanathan reviewed, decided and provided the logo; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F14 (`crudRoutes`), F15 (M3 fakes) | Owned by M3. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1218,3 +1239,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added section 1.1 about step F4 |
 | 2026-12-26 | Added section 1.2 about step F13 |
 | 2026-12-26 | Section 1.2: logo and error reference (D80) |
+| 2026-12-26 | Added section 1.3 about steps F14 and F15 |

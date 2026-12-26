@@ -123,7 +123,7 @@ A material may allow fewer decimals than its unit, never more.
 |---|---|
 | Read typed text. Refuses numbers that are not text, words, negatives, zero, too many decimals and more than 1,000,000 (D72) | `Quantity.parse`, `shared/src/quantity.js:52` |
 | Read a saved number | `fromThousandths`, `shared/src/quantity.js:73` |
-| `add`, `subtract`, `compare`: only the same unit, never below zero | `shared/src/quantity.js:93` |
+| Only the same unit, never below zero | `add`, `shared/src/quantity.js:105`; `subtract`, `shared/src/quantity.js:111`; `compare`, `shared/src/quantity.js:117` |
 | Show as text | `toText`, `shared/src/quantity.js:123` |
 
 ```js
@@ -151,6 +151,18 @@ await transactions.run(async (session) => { /* save the order with this number *
 ```
 
 **Why before the transaction?** Inside, every user would wait for the same counter. So it refuses to run inside one. **Gaps are allowed:** a cancelled action has used up its number.
+
+### 1.4 Your service contracts (step F15)
+
+**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/contracts/`.
+
+A **fake** is a small stand-in for a service that is not written yet. It keeps its data in memory. A **contract test** states what the service must do: the fake passes it now, and your real service must pass the same tests later. Fakes are deleted at IC2.
+
+Your fakes are `FakeMaterialRecords.js`, `FakeStockRecords.js` and `FakeTransitRecords.js` in `server/tests/fakes/inventory/`. Above each method a comment says what it takes, gives back and refuses. The field names are in `design/05_API_CONTRACT.md`, section 5, and were accepted (D82).
+
+Reservation is per request line: `dispatch` uses the reservation of its line first and never the stock reserved for others.
+
+**Your models** must name their collection, one of your own list in `scripts/lint-rules/collections.js` (F037).
 
 ## 2. What happens when you click a button
 
@@ -1245,6 +1257,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
 | 2026-12-25 | F11: document numbers (1.3) | Owned by M2. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F15: inventory fakes and contract tests (1.4) | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1252,3 +1265,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Added section 1.3 about step F11 |
+| 2026-12-26 | Added section 1.4 about step F15 |

@@ -57,6 +57,12 @@ export function findBorderProblem(importerPath, specifier, rootPath = ROOT) {
     return resolved?.startsWith(own) ? null : 'indexFile';
   }
 
+  // Fakes and other test code never reach the running system (T-A04, design/10 section 8).
+  // A module's own tests/ folder may use them.
+  if (/\/server\/src\/(?!modules\/[^/]+\/tests\/)/.test(importer) && resolved?.includes('/server/tests/')) {
+    return 'testCode';
+  }
+
   // The server and the website share code only through shared/.
   const sides = [topFolder(importer, root), topFolder(resolved, root)];
   if (sides.includes('server') && sides.includes('client')) return 'otherSide';
@@ -92,6 +98,7 @@ export default {
     messages: {
       internalFile: "'{{specifier}}' is inside another module. Import only its index.js.",
       sharedFile: "'{{specifier}}': shared/ may import only from shared/ and from packages.",
+      testCode: "'{{specifier}}': server/src never imports test code or fakes (T-A04).",
       indexFile: "'{{specifier}}': index.js may pass on only its own records/.",
       otherSide: "'{{specifier}}': server/ and client/ never import each other. Use shared/.",
       appFile: "'{{specifier}}': app.js may import only a module's routes/ (D67).",

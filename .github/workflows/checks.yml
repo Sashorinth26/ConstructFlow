@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       # Includes the module borders (T-A03, T-S05).
       - run: npm run lint
+      # Files, methods, lines and addresses named in the guides must exist.
+      - run: npm run docs:check
       # The tests start their own throw-away databases in Docker. The image and its
       # version come from docker-compose.yml.
       - run: docker compose pull mongo

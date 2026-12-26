@@ -38,6 +38,7 @@ npm ci         # install exactly the versions in package-lock.json
 npm run lint   # code rules, including the module borders
 npm test       # automatic tests (Docker Desktop must be running)
 npm run test:e2e   # browser tests (Docker, Google Chrome and Microsoft Edge)
+npm run docs:check # the guides name only things that exist
 ```
 
 Switch on the secret scan before each push, once on each laptop (Windows):
