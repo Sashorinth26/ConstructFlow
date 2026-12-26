@@ -12,6 +12,14 @@ export class FakeBudgetRecords {
     this.budgets = budgets;
   }
 
+  // In: project. Out: { budgetId, totalCents } of the APPROVED budget.
+  // Errors: WRONG_STATUS without one.
+  async requireApprovedBudget(projectId) {
+    const budget = this.budgets.find((b) => b.projectId === projectId);
+    if (!budget) throw new ConflictError('WRONG_STATUS', 'This project has no approved budget.');
+    return { budgetId: budget.budgetId, totalCents: budget.totalCents };
+  }
+
   // In: project, the cents about to be committed, source { sourceType, sourceId }.
   // Out: { availableCents } left after them. Never called for a refill order (D64).
   // Errors: BUDGET_EXCEEDED, with error.shortfallCents; WRONG_STATUS without an approved budget.

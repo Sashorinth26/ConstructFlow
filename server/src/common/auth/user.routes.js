@@ -42,7 +42,7 @@ const auditQuery = z.strictObject({
   result: z.enum(['SUCCESS', 'REFUSED', 'FAILED']).optional(),
 });
 
-export function userRoutes({ userActions, audit, history }) {
+export function userRoutes({ userActions, audit, auditRedactor, history }) {
   const manage = {
     access: permission('shared.user.manage'),
     places: noPlace('A user account belongs to no project, site or warehouse.'),
@@ -113,7 +113,9 @@ export function userRoutes({ userActions, audit, history }) {
       path: '/audit-logs',
       middleware: [validate({ query: auditQuery })],
       async handler(req, res) {
-        answerList(req, res, await audit.list(req.valid.query));
+        const found = await audit.list(req.valid.query);
+        // Amounts only for who may see that record (D113).
+        answerList(req, res, { ...found, items: await auditRedactor.forReader(req.actor, found.items) });
       },
     },
   ];

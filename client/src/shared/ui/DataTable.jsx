@@ -1,6 +1,7 @@
 // The list of records. On a phone each row becomes a card. Owner: M3.
 
-// columns: [{ key, label, render?(row), numeric? }]. The first one opens the record.
+// columns: [{ key, label, render?(row), numeric? }]. The first one opens the record, when
+// onOpen is given.
 export function DataTable({ caption, columns, rows, selectedId, onOpen }) {
   return (
     <div className="overflow-x-auto">
@@ -36,7 +37,7 @@ export function DataTable({ caption, columns, rows, selectedId, onOpen }) {
                     data-label={column.label}
                     className={`px-3 py-2.5 align-middle break-words max-sm:flex max-sm:justify-between max-sm:gap-4 max-sm:py-1 max-sm:before:text-sm max-sm:before:text-muted max-sm:before:content-[attr(data-label)] ${column.numeric ? 'sm:text-right' : ''}`}
                   >
-                    {index === 0 ? (
+                    {index === 0 && onOpen ? (
                       <button
                         type="button"
                         onClick={() => onOpen(row)}

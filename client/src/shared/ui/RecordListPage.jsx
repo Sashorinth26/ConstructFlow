@@ -36,6 +36,8 @@ export function RecordListPage({
   // For records with a page of their own: what a click on a row and a new record do.
   onOpenRow,
   onCreated,
+  // null for a list that cannot be searched.
+  searchLabel = 'Search',
 }) {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -67,7 +69,7 @@ export function RecordListPage({
         {/* On a phone the open panel takes the whole screen. */}
         <section className={`${card} min-w-0 self-start ${openId ? 'max-lg:hidden' : ''}`} aria-label={title}>
           <FilterBar
-            searchLabel="Search"
+            searchLabel={searchLabel}
             filters={filters}
             values={values}
             onChange={(next) => {

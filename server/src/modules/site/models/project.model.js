@@ -14,6 +14,8 @@ const schema = new mongoose.Schema(
     location: { type: String, required: true },
     startDate: { type: Date, required: true },
     endDate: Date,
+    // Raised when a budget is saved, so that it conflicts with a completion at the same moment.
+    financeActivity: Number,
     status: { type: String, enum: ['PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED'], default: 'PLANNED' },
     // The number of the last site code. It only grows, so a code is never used again.
     siteCounter: { type: Number, default: 0 },

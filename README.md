@@ -5,7 +5,7 @@ Integrated construction material and procurement management system. SLIIT ISP pr
 Follows construction materials from site request to purchase, warehouse, site use, invoice and payment.
 
 **Stack:** React, Tailwind CSS, Node.js, Express, MongoDB. No AI/ML.
-**Status:** master data phase. You can log in and manage users, suppliers, materials, warehouses, projects and sites, post opening stock and see its value. There is no purchasing, receiving or payment yet. How to install and start it: the master guide, section 16. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+**Status:** master data phase. You can log in and manage users, suppliers, materials, warehouses, projects and sites, post opening stock, see its value, and prepare and approve project budgets. There is no purchasing, receiving or payment yet. How to install and start it: the master guide, section 16. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 | File or folder | Purpose |
 |---|---|

@@ -23,7 +23,7 @@ describe('menu and permissions', () => {
   it.each([
     ['SE', ['Materials', 'Warehouses', 'Projects']],
     ['WM', ['Suppliers', 'Materials', 'Warehouses', 'Stock', 'Stock movements', 'Projects']],
-    ['FO', ['Suppliers', 'Materials', 'Projects', 'Stock value']],
+    ['FO', ['Suppliers', 'Materials', 'Projects', 'Budgets', 'Stock value']],
     ['AD', ['Warehouses', 'Projects', 'Users']],
   ])('shows %s only the pages it may open', (role, pages) => {
     expect(labels([role])).toEqual(['Overview', 'My profile', ...pages]);

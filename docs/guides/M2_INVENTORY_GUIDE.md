@@ -1,7 +1,7 @@
 # M2 Inventory guide
 
 **Owner:** Member 2 (name not assigned yet)
-**State on 2026-12-26:** materials (M2.1) and the warehouse records of M2.2 are Implemented (pull request 10). Stock balances, levels, movements and opening stock are written and tested (pull request 12). Every other inventory feature is PLANNED.
+**State on 2026-12-26:** materials (M2.1) and the warehouse records of M2.2 are Implemented (pull request 10). Stock balances, levels, movements and opening stock are Implemented (pull request 12). Every other inventory feature is PLANNED.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -345,7 +345,7 @@ An opening stock or a level setting sets `firstUsedAt` through `MaterialRecords.
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | Warehouse records: yes. Stock, levels, opening stock: when pull request 12 is merged | Yes | pull requests 10 and 12 |
+| Yes | Yes | Yes | pull requests 10 and 12 |
 
 - **Problem:** Nobody knows how much stock each warehouse really has.
 - **Why we need it:** Buying and sending depend on correct stock.
@@ -474,6 +474,8 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 #### M2.2 code walkthrough
 
+**Before posting,** the form asks once, for example "Post 1000 BAG of Test Cement at LKR 1,900.00 each to Central store?". The words come from the form only; the server is not asked for a cost. Cancel keeps what was typed. With no active material or warehouse, the form says what is missing and who can fix it.
+
 **Posting an opening stock, in order.** A **transaction** saves all of these, or none:
 
 1. The warehouse and the material are written to, so that a deactivation or an edit at the same moment conflicts.
@@ -483,12 +485,12 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 A double click sends the same **Idempotency-Key** (a label of this one attempt), so the second gets the first answer. Two different attempts at the same moment meet a unique index, and one is refused.
 
-**State:** written on `m2/suppliers-opening-stock` and Tested. Implemented when pull request 12 is merged. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
+**State:** Implemented (pull request 12) and Tested. Tests: `server/tests/api/stock.test.js`, `server/tests/contracts/`, `client/src/tests/stock.test.jsx`, `e2e/stock.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
 | The stock page | `StockPage`, `client/src/modules/inventory/pages/StockPage.jsx:35` | List, filters, panel; one key for each posting |
-| The forms | `OpeningForm`, `client/src/modules/inventory/components/StockForms.jsx:41` | Warehouse, material, quantity, unit cost |
+| The forms | `OpeningForm`, `client/src/modules/inventory/components/StockForms.jsx:71` | Warehouse, material, quantity, unit cost |
 | Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:30` | Every change, newest first |
 | The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
 | Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |

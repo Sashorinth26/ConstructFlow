@@ -283,6 +283,44 @@ describe('reversing a wrong opening stock (D101)', () => {
     expect((await all('materialCostBalances'))[0].quantity).toBe(80_000);
   });
 
+  it('stays correct when posted, reversed, posted, reversed and posted again', async () => {
+    // beforeEach posted the first one: 80 bags at 1,900.00.
+    const check = async (quantity, valueCents, movements, entries) => {
+      expect((await balanceOf()).onHandQuantity).toBe(quantity);
+      expect((await all('materialCostBalances'))[0]).toMatchObject({ quantity, valueCents });
+      expect((await all('stockMovements')).map((m) => [m.type, m.signedQuantity, m.quantityAfter, m.active])).toEqual(movements);
+      expect((await all('costEntries')).map((e) => [e.type, e.quantity, e.valueCents])).toEqual(entries);
+      await consistent();
+    };
+    const active = async () => String((await db('stockMovements').findOne({ active: true }))._id);
+    const moved = [['OPENING', 80_000, 80_000, true]];
+    const costed = [['OPENING_STOCK', 80_000, 15_200_000]];
+    await check(80_000, 15_200_000, moved, costed);
+
+    expect((await reverse(movement)).status).toBe(200);
+    moved[0][3] = false;
+    moved.push(['OPENING_REVERSAL', -80_000, 0, false]);
+    costed.push(['OPENING_REVERSAL', 80_000, 15_200_000]);
+    await check(0, 0, moved, costed);
+
+    expect((await open(opening({ quantity: '70', unitCost: '2000.00' }))).status).toBe(201);
+    moved.push(['OPENING', 70_000, 70_000, true]);
+    costed.push(['OPENING_STOCK', 70_000, 14_000_000]);
+    await check(70_000, 14_000_000, moved, costed);
+
+    expect((await reverse(await active())).status).toBe(200);
+    moved[2][3] = false;
+    moved.push(['OPENING_REVERSAL', -70_000, 0, false]);
+    costed.push(['OPENING_REVERSAL', 70_000, 14_000_000]);
+    await check(0, 0, moved, costed);
+
+    expect((await open(opening({ quantity: '65', unitCost: '1850.50' }))).status).toBe(201);
+    moved.push(['OPENING', 65_000, 65_000, true]);
+    costed.push(['OPENING_STOCK', 65_000, 12_028_250]);
+    await check(65_000, 12_028_250, moved, costed);
+    expect((await db('stockMovements').countDocuments({ active: true }))).toBe(1);
+  });
+
   it('counts once when two reverse at the same moment', async () => {
     const both = await Promise.all([reverse(movement), reverse(movement)]);
     expect(both.map((a) => a.status).sort(), both.map((a) => a.text).join()).toEqual([200, 409]);

@@ -375,7 +375,18 @@ The user requires learning guides that are maintained together with the code (20
 
 | ID | Question | What the documents say | Now | State |
 |---|---|---|---|---|
-| D107 | What does a costing reversal receive? | `design/05`, section 5: `reverse(source, session)`, the source document. `design/08`, rule 5: the original entry's ID | Built as `design/05` and the fake of pull request 9 say: the source. Confirm before the next reversal is built | **OPEN** |
+| D107 | What does a costing reversal receive? | `design/05`, section 5: `reverse(source, session)`, the source document. `design/08`, rule 5: the original entry's ID | Accepted by the user on 2026-12-26, as built: the source document. `design/08`, rule 5, corrected | **ACCEPTED** |
+
+## Accepted: project budgets (user, 2026-12-26)
+
+| ID | Question | What the documents said | Decision | State |
+|---|---|---|---|---|
+| D108 | May a project get a new budget after one was cancelled? Who may not approve? | `design/04`: unique project (active). "Never the preparer or submitter" | One budget per project that is not cancelled, so a new one may follow a cancelled one. Whoever created, **edited** or submitted a budget cannot approve it. An approved budget cannot be cancelled; it changes only through a revision (M4.6, not built) | ACCEPTED (user, 2026-12-26) |
+| D109 | May a category be 0, must the total be above 0, must all categories be filled? | Not said | An explicit 0 is allowed and saved. A category left out is not budgeted. A draft may total 0; submit needs more than 0 | ACCEPTED (user, 2026-12-26) |
+| D110 | For which project statuses may a budget be created, submitted and approved? | `design/02`: budget allowed on hold | Planned, Active and On hold. Not Completed. Editing a draft, reject and cancel stay allowed | ACCEPTED (user, 2026-12-26) |
+| D111 | What do "used" and "available" show while costs and commitments are not built? | Not said | "Not tracked yet". The server sends no figure. The real `BudgetRecords` only reads the approved budget; the over-budget check stays a fake; no budget-position address or export yet | ACCEPTED (user, 2026-12-26) |
+| D112 | Can somebody decide on a record that changed after they opened it? (found in the review of pull request 13) | The server checked only the status | No. Submit, approve, reject, cancel and every later decision send the version the person was looking at. It is required, and checked inside the transaction after the status, so a repeated approval still gets `WRONG_STATUS` (D55 S8). An old version gets 409 `OLD_VERSION` and changes nothing. The page then loads the record again and never decides by itself. In the shared `statusChange` | **ACCEPTED** |
+| D113 | Who sees amounts in the audit log? (F068) | Anybody with `shared.audit.read` | Only who has the permission to read that record **and** has it in their scope, by the same scope rules. Otherwise the server removes the amounts from the answer; the saved entry is never changed. An unknown project counts as outside for anybody limited to projects. No new audit permission. Later records with prices get a rule of their own | **ACCEPTED** |
 
 ## D. Only people outside this project can answer
 

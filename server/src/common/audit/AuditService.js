@@ -18,6 +18,8 @@ const schema = new mongoose.Schema(
     result: { type: String, enum: RESULTS, required: true },
     reason: String,
     requestId: String,
+    // The project of the record, for entries whose amounts depend on it (D113).
+    projectId: { type: mongoose.Schema.Types.ObjectId },
     changes: mongoose.Schema.Types.Mixed,
     submissionNumber: Number,
     submittedContent: mongoose.Schema.Types.Mixed,
@@ -82,7 +84,7 @@ export class AuditService {
   }
 
   // A success. It is part of the transaction: if the action is cancelled, so is this entry.
-  // entry: { userId, action, recordType, recordId, reason, requestId, changes,
+  // entry: { userId, action, recordType, recordId, projectId, reason, requestId, changes,
   //          submissionNumber, submittedContent }
   async write(entry, session) {
     if (!session?.inTransaction()) {

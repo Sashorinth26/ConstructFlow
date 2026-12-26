@@ -15,8 +15,12 @@ const ACTIONS = {
   opening: 'Opening stock posted',
   levels: 'Levels changed',
   reverseOpening: 'Opening stock reversed',
+  submit: 'Submitted',
+  approve: 'Approved',
+  reject: 'Returned',
+  cancel: 'Cancelled',
 };
-const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password' };
+const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 
 // ownCard: the list is a card by itself, so it needs no line above it.
 export function HistoryList({ history, ownCard }) {

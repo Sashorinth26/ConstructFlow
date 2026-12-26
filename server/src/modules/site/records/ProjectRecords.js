@@ -1,5 +1,5 @@
 // What other code may ask about projects and sites (05_API_CONTRACT.md, section 5).
-// Owner: M3. Read only.
+// Owner: M3. Read only, except lockOpenProject, which only marks that the project was used.
 import { isObjectIdOrHexString } from 'mongoose';
 
 import { ConflictError, NotFoundError } from '../../../common/errors/errors.js';
@@ -52,6 +52,27 @@ export class ProjectRecords {
     const project = await this.#read(this.#projects, projectId);
     if (project.status === 'COMPLETED') throw wrongStatus('This project is completed.');
     return { projectId: String(project._id), code: project.code, name: project.name };
+  }
+
+  // In: project. Out: { projectId, code, name, status }. Read only. Errors: NOT_FOUND.
+  async get(projectId) {
+    const project = await this.#read(this.#projects, projectId);
+    return { projectId: String(project._id), code: project.code, name: project.name, status: project.status };
+  }
+
+  // Call inside a transaction that adds to the plans or money of a project: it conflicts
+  // with a completion at the same moment. Errors: NOT_FOUND, WRONG_STATUS (completed).
+  async lockOpenProject(projectId, session) {
+    if (!session?.inTransaction()) throw new Error('lockOpenProject needs the session of an open transaction.');
+    const result = await this.#projects.updateOne(
+      { _id: projectId, status: { $ne: 'COMPLETED' } },
+      { $inc: { financeActivity: 1 } },
+      { session },
+    );
+    if (result.matchedCount !== 1) {
+      await this.#read(this.#projects, projectId);
+      throw wrongStatus('This project is completed.');
+    }
   }
 
   // In: site. Out: { siteId, projectId, name }, for giving it to a user (D94).

@@ -86,6 +86,7 @@ async function addInventory(services, actor, users) {
     ['checker', 'Nuwan Checker', ['WM'], { warehouseIds: [central.id] }],
     ['buyer', 'Dilani Buyer', ['PM'], {}],
     ['finance', 'Ruwan Finance', ['FM'], {}],
+    ['officer', 'Kasun Officer', ['FO'], {}],
   ]) {
     const email = `${key}@example.test`;
     const made = await services.userActions.create(actor, { name, email, roles, ...places });

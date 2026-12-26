@@ -299,6 +299,23 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and browser tests in Chrome and Edge; results are in pull request 12. 26 new rules, among them cost security, were switched off one at a time and a test failed for each.
 - **Not done:** supplier performance and evaluations (F063); the other stock and costing methods (F064); D107 is open. No budgets, plans, requests, requisitions or goods receipts. No package added. The user's `.env`, database and seller system were not touched.
 
+## 2026-12-26: Fixes from the review of pull request 12, and project budgets (M4.1)
+
+- **Phase:** 2
+- **Member:** M4; M2 for the fixes; M1 and M3 for one shared change each. Sashorinth Nimalanathan reviewed, directed and decided (D107 to D111); Claude Code wrote the code, tests and documents.
+- **Done:** merged pull request 12. A question before an opening stock is posted, headings on the stock value page, messages when nothing is active, a test of repeated reversal. Budgets: list, details, draft, submit, approve, return, cancel, delete.
+- **Found while testing:** the project model refused the new counter, so every budget create failed until it was added.
+- **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and browser tests in Chrome and Edge; results are in the pull request. 15 budget rules were switched off one at a time and a test failed for each.
+- **Not done:** over-budget check, budget position, overrides, revisions, export (F067, F068, F069). No site requests or payments. No package added. The user's `.env`, administrator, database and seller system were not touched.
+
+## 2026-12-26: Two fixes from the review of pull request 13
+
+- **Phase:** 2
+- **Member:** M1 (shared status helper, audit log), M4 (budgets). Sashorinth Nimalanathan agreed both changes and set the rules (D112, D113); Claude Code wrote the code, tests and documents.
+- **Done:** every submit and decision sends the version, and an old one is refused; the budget page then shows the new amounts. Budget amounts in the audit log only for who may read that budget.
+- **Checked:** the budget history sends the names of changed fields only, never amounts; this was already so. The user and project histories hold no budget amount.
+- **Note:** no real user can read the audit log and be limited to certain projects (only the administrator, who has no other role, and the auditor, who sees all). That rule is tested directly on the class.
+
 ## Entry format
 
 ```

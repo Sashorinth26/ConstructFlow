@@ -10,6 +10,7 @@ import { requestId } from './common/http/requestId.js';
 import { securityHeaders } from './common/security/headers.js';
 import { originCheck } from './common/security/origin.js';
 import { idempotencyKey } from './common/transactions/idempotencyKey.js';
+import { budgetRoutes } from './modules/finance/routes/budget.routes.js';
 import { financeReportRoutes } from './modules/finance/routes/report.routes.js';
 import { materialRoutes } from './modules/inventory/routes/material.routes.js';
 import { stockRoutes } from './modules/inventory/routes/stock.routes.js';
@@ -31,6 +32,7 @@ export function moduleRoutes(services) {
     ...(services.supplierActions ? supplierRoutes(services) : []),
     ...(services.stockActions ? stockRoutes(services) : []),
     ...(services.stockValueReport ? financeReportRoutes(services) : []),
+    ...(services.budgetActions ? budgetRoutes(services) : []),
   ];
 }
 

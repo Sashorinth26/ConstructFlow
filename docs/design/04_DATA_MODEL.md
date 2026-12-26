@@ -683,6 +683,7 @@ Unique and search indexes: number; source + line (active); status.
 | status | status |
 | siteCounter | number of the last site code given (D90) |
 | activityVersion | number, raised by every change of its sites |
+| financeActivity | number, raised when a budget is created, submitted or approved, so that it conflicts with a completion at the same moment |
 
 Unique and search indexes: code; name, without regard to capital letters (D91).
 
@@ -810,11 +811,15 @@ Unique and search indexes: site + material.
 | projectId | → projects |
 | categories | list of category and amount |
 | totalCents | money, calculated |
-| checkNumber | number, changes at every budget check |
-| overrides | list of source, shortfall, reason, status, by |
+| checkNumber | number, changes at every budget check. Not built |
+| overrides | list of source, shortfall, reason, status, by. Not built |
 | status | status |
+| open | no once cancelled |
+| version | number |
+| createdBy, editedBy, submittedBy | → users. None of them may approve (D108) |
+| submissionCount, submittedAt, approval, lastRejection | submission facts |
 
-Unique and search indexes: project (active).
+Unique and search indexes: project, among budgets that are not cancelled.
 
 **budgetRevisions**
 
