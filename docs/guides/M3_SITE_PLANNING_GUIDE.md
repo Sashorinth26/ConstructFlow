@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:22` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:32` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -123,7 +123,7 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 
 **Words.** **CRUD** means create, read, update, delete. A **helper** is code written once and used by many.
 
-**`crudRoutes`** (`server/src/common/http/crudRoutes.js`, `crudRoutes` line 46) makes the list, details, create, edit and delete addresses of a simple record. You give two permissions, a scope rule, the input schemas and your own action service.
+**`crudRoutes`** (`server/src/common/http/crudRoutes.js`, `crudRoutes` line 49) makes the list, details, create, edit and delete addresses of a simple record. You give two permissions, a scope rule, the input schemas and your own action service.
 
 | It does | It does not do |
 |---|---|

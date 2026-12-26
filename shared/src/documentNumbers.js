@@ -24,3 +24,9 @@ export const DOCUMENT_PREFIXES = Object.freeze({
   payments: 'PAY',
   materialExpenses: 'EXP',
 });
+
+// Codes of master data (D86): MAT-0001. They count on for ever, with no year.
+export const CODE_PREFIXES = Object.freeze({
+  material: 'MAT',
+  warehouse: 'WH',
+});

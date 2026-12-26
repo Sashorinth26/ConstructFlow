@@ -1,4 +1,5 @@
 // A real application on a throw-away database, with a clock the test can move. Owner: M4.
+import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
 import mongoose from 'mongoose';
 
 import { createApp } from '../../src/app.js';
@@ -23,7 +24,8 @@ export async function startAuthApp({ extraRoutes = () => [], permissions, sitesO
     const app = createApp({
       ...services,
       routes: [...services.routes, ...extraRoutes(services, connection)],
-      permissions,
+      // A test's own permissions are added to the real ones.
+      permissions: permissions && { ...PERMISSIONS, ...permissions },
       appOrigin: ORIGIN,
       logger: { error: (entry) => logged.push(entry) },
     });
@@ -73,11 +75,19 @@ export async function startAuthApp({ extraRoutes = () => [], permissions, sitesO
     audits: () => connection.db.collection('auditLogs'),
     // A fresh start for the next test: empty collections and a new limiter.
     async reset() {
-      for (const name of ['users', 'sessions', 'auditLogs']) await connection.db.collection(name).deleteMany({});
+      for (const name of ['users', 'sessions', 'auditLogs', 'warehouses', 'materials', 'counters']) await connection.db.collection(name).deleteMany({});
       clock.advance(60 * 60 * 1000);
     },
     // A user ready to work: created by the administrator, temporary password replaced.
     async addUser(admin, { email, roles, ...places }) {
+      // A warehouse must exist before a user can be given it (F038).
+      for (const id of places.warehouseIds ?? []) {
+        await connection.db.collection('warehouses').updateOne(
+          { _id: new mongoose.Types.ObjectId(id) },
+          { $setOnInsert: { code: `T-${id}`, name: `Test ${id.slice(-4)}`, address: 'Test', active: true, version: 1 } },
+          { upsert: true },
+        );
+      }
       const actor = { id: admin.id };
       const name = `User ${email.split('@')[0]}`;
       const made = await services.userActions.create(actor, { name, email, roles, ...places });

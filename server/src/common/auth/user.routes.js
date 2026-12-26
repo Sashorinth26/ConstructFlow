@@ -1,6 +1,6 @@
 // User management and the audit log (05_API_CONTRACT.md). Owner: M1.
-import { emailField } from '@constructflow/shared/src/authSchemas.js';
 import { ROLES } from '@constructflow/shared/src/roles.js';
+import { userFields as fields } from '@constructflow/shared/src/userSchemas.js';
 import { z } from 'zod';
 
 import { answer, answerList } from '../http/answer.js';
@@ -10,14 +10,6 @@ import { noPlace, permission } from './access.js';
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.');
 const idParams = z.strictObject({ id });
 
-const fields = {
-  name: z.string().trim().min(1).max(100),
-  email: emailField,
-  roles: z.array(z.enum(ROLES)).min(1).max(ROLES.length),
-  projectIds: z.array(id).max(200),
-  siteIds: z.array(id).max(200),
-  warehouseIds: z.array(id).max(200),
-};
 const createBody = z.strictObject({
   ...fields,
   projectIds: fields.projectIds.optional(),
@@ -50,7 +42,7 @@ const auditQuery = z.strictObject({
   result: z.enum(['SUCCESS', 'REFUSED', 'FAILED']).optional(),
 });
 
-export function userRoutes({ userActions, audit }) {
+export function userRoutes({ userActions, audit, history }) {
   const manage = {
     access: permission('shared.user.manage'),
     places: noPlace('A user account belongs to no project, site or warehouse.'),
@@ -83,7 +75,8 @@ export function userRoutes({ userActions, audit }) {
       path: '/users/:id',
       middleware: [validate({ params: idParams })],
       async handler(req, res) {
-        answer(req, res, await userActions.get(req.valid.params.id));
+        const user = await userActions.get(req.valid.params.id);
+        answer(req, res, { ...user, history: await history.of('user', req.valid.params.id) });
       },
     },
     {

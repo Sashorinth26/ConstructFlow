@@ -1,26 +1,44 @@
 // Contract of StockRecords: the fake and the real service must both pass (T-A06).
 import { describe, expect, it } from 'vitest';
 
+import { StockRecords } from '../../src/modules/inventory/index.js';
 import { FakeStockRecords } from '../fakes/inventory/FakeStockRecords.js';
+import { contractDatabase } from './database.js';
 import { asFake, refusesWithoutSession } from './harness.js';
 
 
 const implementations = [['fake', (records) => asFake(new FakeStockRecords(records))]];
-const warehouse = { warehouseId: 'w1', code: 'WH-1', name: 'Central', active: true };
-const balance = { warehouseId: 'w1', materialId: 'm1', onHandQuantity: 80_000, reservedQuantity: 0 };
-const requestLine = { siteRequestId: 'sr1', siteRequestLineId: 'srl1', warehouseId: 'w1', materialId: 'm1' };
-const source = { sourceType: 'GRN', sourceId: 'g1', sourceLineId: 'gl1', warehouseId: 'w1', materialId: 'm1' };
+const [W1, W2, W3] = ['1', '2', '3'].map((digit) => digit.repeat(24));
+const warehouse = { warehouseId: W1, code: 'WH-1', name: 'Central', active: true };
+const warehouses = [warehouse, { ...warehouse, warehouseId: W2, code: 'WH-2', active: false }];
+
+// The real service has only requireActiveWarehouse so far, so only this part runs on both.
+const database = contractDatabase();
+const warehouseChecks = [
+  ['fake', async () => new FakeStockRecords({ warehouses })],
+  [
+    'real',
+    async () => {
+      await database.save('warehouses', 'warehouseId', warehouses);
+      return new StockRecords({ connection: database.connection });
+    },
+  ],
+];
+
+describe.each(warehouseChecks)('StockRecords.requireActiveWarehouse (%s)', (_name, make) => {
+  it('gives code and name, and refuses an inactive or unknown warehouse', async () => {
+    const service = await make();
+    expect(await service.requireActiveWarehouse(W1)).toEqual({ warehouseId: W1, code: 'WH-1', name: 'Central' });
+    await expect(service.requireActiveWarehouse(W2)).rejects.toMatchObject({ code: 'WRONG_STATUS' });
+    await expect(service.requireActiveWarehouse(W3)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+const balance = { warehouseId: W1, materialId: 'm1', onHandQuantity: 80_000, reservedQuantity: 0 };
+const requestLine = { siteRequestId: 'sr1', siteRequestLineId: 'srl1', warehouseId: W1, materialId: 'm1' };
+const source = { sourceType: 'GRN', sourceId: 'g1', sourceLineId: 'gl1', warehouseId: W1, materialId: 'm1' };
 
 describe.each(implementations)('StockRecords (%s)', (_name, make) => {
-  const given = () =>
-    make({ warehouses: [warehouse, { ...warehouse, warehouseId: 'w2', active: false }], balances: [balance] });
-
-  it('requireActiveWarehouse gives code and name, and refuses an inactive one', async () => {
-    const { service } = given();
-    expect(await service.requireActiveWarehouse('w1')).toEqual({ warehouseId: 'w1', code: 'WH-1', name: 'Central' });
-    await expect(service.requireActiveWarehouse('w2')).rejects.toMatchObject({ code: 'WRONG_STATUS' });
-    await expect(service.requireActiveWarehouse('w3')).rejects.toMatchObject({ code: 'NOT_FOUND' });
-  });
+  const given = () => make({ warehouses, balances: [balance] });
 
   it('reserve takes only what is available', async () => {
     const { service, write } = given();

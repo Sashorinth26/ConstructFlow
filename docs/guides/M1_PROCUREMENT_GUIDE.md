@@ -88,7 +88,7 @@ On each later request `load` (line 69) reads the session and the user again. It 
 
 **Temporary password:** made by the server, returned once, saved only as a hash. Until it is changed, only change-password, me and logout work.
 
-**Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 135); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 116) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
+**Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 151); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 132) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
 
 **First administrator:** `npm run create-admin`. It asks for name, email and the password twice, and does not show the password. The question is given to Node's `readline` as its prompt (`scripts/create-admin.js`, `createPrompter`), because `readline` draws the line again after Backspace or an arrow key. Before this fix it wrote `>` over the question (F050). A test in `createAdmin.test.js` reads the screen as a terminal would.
 
@@ -115,7 +115,7 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
   } }
 ```
 
-`ScopeService.js`: the table `LIMITED` (line 9) says which kinds of place limit which role. `require` (line 58) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 90) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
+`ScopeService.js`: the table `LIMITED` (line 9) says which kinds of place limit which role. `require` (line 61) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 93) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
 
 **Numbers and repeats:** your actions take a number with `numbers.next` (M2 guide, 1.3) and, on routes with a key, use `repeats.run` (M4 guide, 1.4).
 
