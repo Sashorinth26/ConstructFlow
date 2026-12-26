@@ -34,8 +34,9 @@ const unreachable = (status) =>
   new ApiError({ status, code: NO_CONNECTION, message: NO_CONNECTION_MESSAGE });
 
 // Gives back the "data" of the answer, or throws ApiError.
-export async function api(method, path, body) {
-  return (await request(method, path, body)).data;
+// headers: extra ones, such as the Idempotency-Key of a posting.
+export async function api(method, path, body, headers) {
+  return (await request(method, path, body, headers)).data;
 }
 
 // A list: { items, total, page, pageSize }.
@@ -44,8 +45,8 @@ export async function apiList(path) {
   return { items: data, total: meta.total, page: meta.page, pageSize: meta.pageSize };
 }
 
-async function request(method, path, body) {
-  const headers = {};
+async function request(method, path, body, extra) {
+  const headers = { ...extra };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers['x-csrf-token'] = csrfToken;
 

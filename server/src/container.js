@@ -12,9 +12,14 @@ import { NumberService } from './common/numbering/NumberService.js';
 import { AddressLimiter } from './common/security/AddressLimiter.js';
 import { IdempotencyService } from './common/transactions/IdempotencyService.js';
 import { TransactionRunner } from './common/transactions/TransactionRunner.js';
+import { CostingService } from './modules/finance/index.js';
+import { StockValueReport } from './modules/finance/reports/StockValueReport.js';
 import { MaterialActions } from './modules/inventory/actions/MaterialActions.js';
+import { StockActions } from './modules/inventory/actions/StockActions.js';
 import { WarehouseActions } from './modules/inventory/actions/WarehouseActions.js';
 import { MaterialRecords, StockRecords } from './modules/inventory/index.js';
+import { SupplierActions } from './modules/procurement/actions/SupplierActions.js';
+import { SupplierRecords } from './modules/procurement/index.js';
 import { ProjectActions } from './modules/site/actions/ProjectActions.js';
 import { ProjectRecords } from './modules/site/index.js';
 
@@ -47,9 +52,21 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
   const materialActions = new MaterialActions(master);
   const warehouseActions = new WarehouseActions(master);
   const projectActions = new ProjectActions({ ...master, scope });
+  const supplierRecords = new SupplierRecords({ connection });
+  const supplierActions = new SupplierActions(master);
+  const costing = new CostingService({ connection, numbers });
+  const stockActions = new StockActions({
+    ...master,
+    repeats,
+    scope,
+    materialRecords,
+    stockRecords,
+    costing,
+  });
+  const stockValueReport = new StockValueReport({ costing, stockRecords, materialRecords, scope });
   const services = {
     transactions, repeats, numbers, audit, history, sessions, scope, userActions, authActions,
-    materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions,
+    materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions, supplierRecords, supplierActions, costing, stockActions, stockValueReport,
   };
 
   return {
@@ -63,6 +80,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
         ...(await materialActions.duplicateNames()),
         ...(await warehouseActions.duplicateNames()),
         ...(await projectActions.duplicateNames()),
+        ...(await supplierActions.duplicateNames()),
       ];
       if (doubles.length > 0) {
         throw new StartError(
@@ -70,7 +88,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
             'Give each its own name in the database, then start again. Nothing was changed.',
         );
       }
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare()]);
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare()]);
     },
   };
 }

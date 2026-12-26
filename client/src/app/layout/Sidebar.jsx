@@ -35,7 +35,7 @@ export function Sidebar({ id, items, open, onClose }) {
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
-                      end={item.to === '/'}
+                      end={item.to === '/' || item.to === '/stock'}
                       onClick={onClose}
                       className={({ isActive }) =>
                         `block min-h-11 rounded-md border-l-4 px-3 py-2.5 ${isActive ? 'border-primary bg-sidebar-active font-semibold text-surface' : 'border-transparent'}`

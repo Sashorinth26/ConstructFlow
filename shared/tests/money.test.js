@@ -144,3 +144,14 @@ describe('the shared folder', () => {
     }
   });
 });
+
+describe('the price of one unit, for showing an average', () => {
+  it.each([
+    [1000, '4', '2.50'],
+    [3302, '0.33', '100.06'],
+    [100, '3', '0.33'],
+  ])('%i cents for %s is %s each', (cents, quantity, each) => {
+    const amount = Quantity.parse(quantity, { unit: 'KG', field: 'quantity' });
+    expect(Money.fromCents(cents).perUnit(amount).toText()).toBe(each);
+  });
+});

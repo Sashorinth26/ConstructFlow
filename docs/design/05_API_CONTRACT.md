@@ -63,7 +63,7 @@ The server adds the material, unit, warehouse, number and status by itself.
 |---|---|---|---|
 | `GET /suppliers` | `procurement.supplier.read` |  | List, search, filter, page |
 | `GET /suppliers/:id` | `procurement.supplier.read` |  | Details |
-| `POST /suppliers` | `procurement.supplier.manage` | name, contact, categories | Create |
+| `POST /suppliers` | `procurement.supplier.manage` | name, contactName, phone, categories; email and address optional (D102) | Create. The server numbers the code (D98) |
 | `PATCH /suppliers/:id` | `procurement.supplier.manage` | changed fields, version | Edit |
 | `POST /suppliers/:id/deactivate` | `procurement.supplier.deactivate` | reason | Blocks new quotations and orders only |
 | `POST /suppliers/:id/activate` | `procurement.supplier.deactivate` |  |  |
@@ -202,9 +202,11 @@ The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-
 | `PATCH /warehouses/:id` | `inventory.warehouse.manage` | changed fields, version | Edit |
 | `POST /warehouses/:id/deactivate` | `inventory.warehouse.manage` | reason | Refused while it holds stock. Blocks new work only (D61) |
 | `POST /warehouses/:id/activate` | `inventory.warehouse.manage` |  |  |
-| `GET /stock-balances` | `inventory.stock.read` |  | On hand, reserved, available |
+| `GET /stock-balances` | `inventory.stock.read` |  | On hand, reserved, available. No cost or value for anybody (D103, D105) |
+| `GET /stock-balances/:id` | `inventory.stock.read` |  | Details with the counting opening stock and the history |
 | `PUT /stock-balances/settings` | `inventory.stock.configure` | warehouseId, materialId, reorderLevel, targetLevel, version |  |
-| `POST /opening-stock` | `inventory.stock.configure` | warehouseId, materialId, quantity, unitCost | Once per warehouse and material. Key |
+| `POST /opening-stock` | `inventory.stock.configure` | warehouseId, materialId, quantity, unitCost | Once per warehouse and material. Key. The answer holds no cost (D103) |
+| `POST /opening-stock/:id/reverse` | `inventory.stock.configure` | reason | `:id` is the opening movement. Another warehouse manager (D101). Key |
 | `GET /stock-movements` | `inventory.stock.read` |  |  |
 
 **M2.3**
@@ -527,6 +529,11 @@ Rules for all of them:
 | `StockRecords.reserve(requestLine, quantity, session)` | Quantity really reserved, may be less | | M3 |
 | `StockRecords.release(requestLine, quantity, session)` | New reservation | | M3 |
 | `StockRecords.receive(event, session)` | New balance | `DUPLICATE_NUMBER` | M2 |
+| `StockRecords.getWarehouse(warehouseId)` | Code and name, also inactive. Read only | `NOT_FOUND` | M2, M4 |
+| `StockRecords.lockWarehouse(warehouseId, session)` | Nothing. Call before posting into a warehouse | `WRONG_STATUS` | M2 |
+| `StockRecords.reverseOpening(movementId, userId, session)` | What was reversed | `NOT_FOUND`, `ALREADY_REVERSED`, `HAS_DEPENDENT_RECORDS` | M2 |
+| `MaterialRecords.markUsed(materialId, session)` | The material. Locks unit and decimals (D14) | `WRONG_STATUS` | M2, later M1 and M3 |
+| `CostingService.getStockValues(places)` | Quantity and value of warehouse stock. Read only | | M4 |
 | `StockRecords.dispatch(event, session)` | New balance | `INSUFFICIENT_STOCK` | M2 |
 | `TransitRecords.confirmIssue(issueId, lines, session)` | Discrepancies created | `WRONG_STATUS`, `EXCEEDS_REQUEST` | M3 |
 | `TransitRecords.undoConfirm(issueId, session)` | | `HAS_DEPENDENT_RECORDS` | M3 |

@@ -82,6 +82,10 @@ async function addInventory(services, actor, users) {
     ['manager', 'Wasana Manager', ['WM'], { warehouseIds: [central.id] }],
     ['engineer', 'Sunil Engineer', ['SE'], { siteIds: [site] }],
     ['director', 'Priya Director', ['PJ'], { projectIds: [harbour.id, lake.id] }],
+    // A second manager of the same warehouse, to reverse what the first posted.
+    ['checker', 'Nuwan Checker', ['WM'], { warehouseIds: [central.id] }],
+    ['buyer', 'Dilani Buyer', ['PM'], {}],
+    ['finance', 'Ruwan Finance', ['FM'], {}],
   ]) {
     const email = `${key}@example.test`;
     const made = await services.userActions.create(actor, { name, email, roles, ...places });

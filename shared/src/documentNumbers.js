@@ -30,4 +30,5 @@ export const CODE_PREFIXES = Object.freeze({
   material: 'MAT',
   warehouse: 'WH',
   project: 'PRJ',
+  supplier: 'SUP',
 });

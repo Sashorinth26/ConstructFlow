@@ -11,6 +11,9 @@ const schema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     address: { type: String, required: true },
     active: { type: Boolean, default: true },
+    // Written by every posting of stock, so that a posting and a deactivation at the same
+    // moment cannot pass each other (F054).
+    stockActivity: Number,
     version: { type: Number, default: 1 },
     createdBy: ObjectId,
     updatedBy: ObjectId,

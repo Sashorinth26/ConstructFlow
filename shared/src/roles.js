@@ -1,6 +1,8 @@
 // The roles and which role has which permission (design/03_PERMISSIONS.md). Owner: M1.
 // Used by the server, which decides, and by the website, which only hides things.
+import { FINANCE_PERMISSIONS } from './finance/permissions.js';
 import { INVENTORY_PERMISSIONS } from './inventory/permissions.js';
+import { PROCUREMENT_PERMISSIONS } from './procurement/permissions.js';
 import { SITE_PERMISSIONS } from './site/permissions.js';
 
 export const ROLES = Object.freeze([
@@ -36,6 +38,8 @@ export const ROLE_NAMES = Object.freeze({
 export const PERMISSIONS = Object.freeze({
   ...INVENTORY_PERMISSIONS,
   ...SITE_PERMISSIONS,
+  ...PROCUREMENT_PERMISSIONS,
+  ...FINANCE_PERMISSIONS,
   'shared.user.manage': Object.freeze(['AD']),
   'shared.audit.read': Object.freeze(['AD', 'AU']),
 });

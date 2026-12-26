@@ -1,7 +1,7 @@
 # M3 Site planning and utilization guide
 
 **Owner:** Member 3 (name not assigned yet)
-**State on 2026-12-26:** projects, sites and phases (M3.1) are written and tested (pull request 11). Every other site feature is PLANNED. Closing a site is only partly checked.
+**State on 2026-12-26:** projects, sites and phases (M3.1) are Implemented (pull request 11). Every other site feature is PLANNED. Closing a site is only partly checked.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:34` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:40` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -90,10 +90,10 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 | Code, under `client/src/` | What it does |
 |---|---|
 | `app/theme.css` | Every colour, with a name. Tailwind's own colours are switched off. A test refuses colour codes in components |
-| `app/router.jsx`, `routes` line 25 | Which address shows which page |
-| `app/menu.js`, `visibleItems` line 17 | The menu items a user's roles allow |
+| `app/router.jsx`, `routes` line 27 | Which address shows which page |
+| `app/menu.js`, `visibleItems` line 21 | The menu items a user's roles allow |
 | `app/layout/AppShell.jsx`, line 15 | Sidebar, top bar and content. The phone menu opens, takes the keyboard, and closes with Escape, a link or its button |
-| `shared/api/apiClient.js`, `api` line 37 | Adds the CSRF token to changes, turns refusals into `ApiError`, notices an ended session, and says when the server cannot be reached |
+| `shared/api/apiClient.js`, `api` line 38 | Adds the CSRF token to changes, turns refusals into `ApiError`, notices an ended session, and says when the server cannot be reached |
 | `shared/ui/states.jsx` | Loading, empty, error and "not allowed". Only the code `UNEXPECTED` shows "Error reference: ..." (D80) |
 | `shared/ui/Brand.jsx` | `FullLogo` for white pages, `LogoTile` (crane and building on a white tile) for the sidebar and the phone header |
 | `home/OverviewPage.jsx`, line 10 | Name, role and assigned places. No figures, because no module has any yet |
@@ -239,7 +239,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | When pull request 11 is merged | Yes, except the site-closing checks | pull request 11 |
+| Yes | Yes, except the site-closing checks | Yes, except the site-closing checks | pull request 11 |
 
 - **Problem:** Requests come without saying which project or block they are for.
 - **Why we need it:** Material, cost and access all depend on project and site.
@@ -351,7 +351,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Closing a site is only partly checked.** Material on the site, unfinished requests, deliveries, missing quantities and returns are not checked, because those features do not exist yet (F058 to F062, D97).
 
-**State:** written on `m3/projects-sites` and Tested. Implemented when pull request 11 is merged. Tests: `server/tests/api/projects.test.js`, `server/tests/contracts/ProjectRecords.contract.test.js`, `client/src/tests/projects.test.jsx`, `e2e/projects.spec.js`.
+**State:** Implemented (pull request 11) and Tested. Tests: `server/tests/api/projects.test.js`, `server/tests/contracts/ProjectRecords.contract.test.js`, `client/src/tests/projects.test.jsx`, `e2e/projects.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|

@@ -1,0 +1,4 @@
+// The procurement items of the menu and the permission each needs. Owner: M1.
+export const procurementMenu = [
+  { to: '/suppliers', label: 'Suppliers', section: 'Procurement', permission: 'procurement.supplier.read' },
+];

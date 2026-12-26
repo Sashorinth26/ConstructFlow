@@ -10,8 +10,11 @@ import { requestId } from './common/http/requestId.js';
 import { securityHeaders } from './common/security/headers.js';
 import { originCheck } from './common/security/origin.js';
 import { idempotencyKey } from './common/transactions/idempotencyKey.js';
+import { financeReportRoutes } from './modules/finance/routes/report.routes.js';
 import { materialRoutes } from './modules/inventory/routes/material.routes.js';
+import { stockRoutes } from './modules/inventory/routes/stock.routes.js';
 import { warehouseRoutes } from './modules/inventory/routes/warehouse.routes.js';
+import { supplierRoutes } from './modules/procurement/routes/supplier.routes.js';
 import { projectRoutes } from './modules/site/routes/project.routes.js';
 
 // A document has at most 20 lines (D19), so 100 kB is plenty.
@@ -25,6 +28,9 @@ export function moduleRoutes(services) {
     ...(services.materialActions ? materialRoutes(services) : []),
     ...(services.warehouseActions ? warehouseRoutes(services) : []),
     ...(services.projectActions ? projectRoutes(services) : []),
+    ...(services.supplierActions ? supplierRoutes(services) : []),
+    ...(services.stockActions ? stockRoutes(services) : []),
+    ...(services.stockValueReport ? financeReportRoutes(services) : []),
   ];
 }
 

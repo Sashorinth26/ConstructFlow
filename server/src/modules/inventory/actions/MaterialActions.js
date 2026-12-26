@@ -3,7 +3,7 @@ import { UNIT_DECIMALS } from '@constructflow/shared/src/quantity.js';
 
 import { ConflictError, ValidationError } from '../../../common/errors/errors.js';
 import { materialModel } from '../models/material.model.js';
-import { MasterDataActions } from './MasterDataActions.js';
+import { MasterDataActions } from '../../../common/actions/MasterDataActions.js';
 
 export class MaterialActions extends MasterDataActions {
   constructor({ connection, ...services }) {

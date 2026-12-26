@@ -20,6 +20,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: during the foundation steps** (14) | D70 to D83 |
 | **Accepted: first screens of Phase 2** (6) | D84 to D89 |
 | **Accepted: projects, sites and phases** (8) | D90 to D97 |
+| **Accepted: suppliers and opening stock** (9) | D98 to D106 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -339,6 +340,15 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | D95 | What may still be changed when a site is closed or a project completed? | The design only blocked postings and new requests | Only the status. A closed or under-correction site and a completed project are read-only, and a completed project gets no new site. Planned and on hold can be edited | ACCEPTED (user, 2026-12-26) |
 | D96 | Which fields of a project are required? | Not said | Name, client name, location and start date; the end date is optional and never before the start. A site needs name and address | ACCEPTED (user, 2026-12-26) |
 | D97 | The site-closing checks of D58 need features that do not exist yet | A check that is forgotten lets a site close with material on it | Binding: the feature that creates each kind of record is **not complete** until its site-closing check is built and tested. Listed in `design/13` and `FIXES_NEEDED.md`. Until then, closing a site is only partly checked | ACCEPTED (user, 2026-12-26) |
+| D98 | Where does a supplier's code come from? | It is unique, and no one types it | The server numbers it: `SUP-0001`. Never edited, never reused | ACCEPTED (user, 2026-12-26) |
+| D99 | May two suppliers have the same name? | The same supplier could be entered twice | No, compared and protected like D89 | ACCEPTED (user, 2026-12-26) |
+| D100 | Which values has a supplier category? | Not said | The same fixed list as materials (D85) | ACCEPTED (user, 2026-12-26) |
+| D101 | How is a wrong opening stock corrected? | One per warehouse and material; adjustments are only for count differences; posted records are never edited | A linked reversal (D10) by a different warehouse manager (D52), with a reason, only while it is that pair's only movement and nothing is reserved. Quantity and value go back in one transaction; a new opening stock can then be posted | ACCEPTED (user, 2026-12-26) |
+| D102 | Which supplier fields are required? | Not said | Name, contact person, phone and at least one category. Email and address are optional | ACCEPTED (user, 2026-12-26) |
+| D103 | Does the warehouse manager see the cost they typed? | They have no `finance.cost.read` | No. Nobody without that permission gets a cost or value from the server | ACCEPTED (user, 2026-12-26) |
+| D104 | Does the audit log show the cost of an opening stock? | The administrator reads it and has no `finance.cost.read` | The audit entry holds no cost. It is kept only in finance's cost entry | ACCEPTED (user, 2026-12-26) |
+| D105 | Where do roles with `finance.cost.read` see stock value? | The stock page lists no cost | In the stock value report (`GET /reports/finance/stock-value`) and its page. Stock pages and addresses carry no cost for anyone. A project manager sees all warehouses there (D76) | ACCEPTED (user, 2026-12-26) |
+| D106 | Which rules have reorder and target levels? | Not said | Target never below reorder; 0 means none. May be set before the opening stock. Refused for an inactive material or warehouse. Setting a level counts as first use (D14) | ACCEPTED (user, 2026-12-26) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 
@@ -360,6 +370,12 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 ### Documentation requirement
 
 The user requires learning guides that are maintained together with the code (2026-12-25). Five guides are in `docs/guides/`. The rules are in `design/12_CODING_STANDARDS.md`, section 9, and in `CLAUDE.md`.
+
+## Open: found while building suppliers and opening stock
+
+| ID | Question | What the documents say | Now | State |
+|---|---|---|---|---|
+| D107 | What does a costing reversal receive? | `design/05`, section 5: `reverse(source, session)`, the source document. `design/08`, rule 5: the original entry's ID | Built as `design/05` and the fake of pull request 9 say: the source. Confirm before the next reversal is built | **OPEN** |
 
 ## D. Only people outside this project can answer
 

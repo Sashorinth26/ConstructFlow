@@ -1,7 +1,7 @@
-// List, add, edit, deactivate and activate a simple inventory record. Owner: M2.
-// Materials and warehouses work the same way; each says what differs.
-import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../common/errors/errors.js';
-import { SAME_NAME } from '../../../common/database/uniqueName.js';
+// List, add, edit, deactivate and activate a simple record with a unique name. Owner: M2.
+// Materials, warehouses and suppliers work the same way; each says what differs.
+import { AppError, ConflictError, NotFoundError, ValidationError } from '../errors/errors.js';
+import { SAME_NAME } from '../database/uniqueName.js';
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -14,7 +14,7 @@ export class MasterDataActions {
   #kind;
   #fields;
 
-  // kind: 'material' or 'warehouse'. fields: the names a person may set.
+  // kind: 'material', 'warehouse' or 'supplier'. fields: the names a person may set.
   constructor({ model, kind, fields, transactions, audit, numbers, history }) {
     this.#model = model;
     this.#kind = kind;
@@ -69,6 +69,9 @@ export class MasterDataActions {
 
   // Rules on the whole record, after a change is applied. A subclass adds its own.
   check() {}
+
+  // What must hold, inside the transaction, before a record is deactivated.
+  async beforeDeactivate() {}
 
   // scope: the filter of ScopeService, or {}. filters: further exact matches.
   async list({ page = 1, pageSize = 25, search, sort = 'name', ...filters }, scope = {}) {
@@ -181,6 +184,7 @@ export class MasterDataActions {
       if (before.active === active) {
         throw new ConflictError('WRONG_STATUS', `This ${this.#kind} is already ${active ? 'active' : 'inactive'}.`);
       }
+      if (!active) await this.beforeDeactivate(before, session);
       const after = await this.#save(before, { active }, actor, session);
       await this.#record(action, actor, before, after, requestId, session, reason);
       return this.view(after);

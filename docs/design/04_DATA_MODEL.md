@@ -520,6 +520,7 @@ Unique and search indexes: purchase order.
 | unit | fixed list |
 | decimals | 0 to 3 |
 | firstUsedAt | time, locks unit and decimals |
+| useCount | number, raised by each use so that a use and an edit at the same moment conflict (F055) |
 | active | yes/no |
 
 Unique and search indexes: code; name, without regard to capital letters (D89). The name is saved without spaces at the start and end.
@@ -531,6 +532,7 @@ Unique and search indexes: code; name, without regard to capital letters (D89). 
 | code | text, **unique** |
 | name, address | text |
 | active | yes/no |
+| stockActivity | number, raised by each posting so that a posting and a deactivation at the same moment conflict (F054) |
 
 Unique and search indexes: code; name, without regard to capital letters (D89). The name is saved without spaces at the start and end.
 
@@ -544,6 +546,7 @@ Unique and search indexes: code; name, without regard to capital letters (D89). 
 | reservedQuantity | quantity |
 | reorderLevel | quantity |
 | targetLevel | quantity |
+| version | number, for two people editing |
 
 Unique and search indexes: warehouse + material.
 
@@ -568,8 +571,11 @@ Unique and search indexes: request line + balance.
 | quantityAfter | quantity |
 | sourceType, sourceId, sourceLineId | source |
 | occurredAt | time |
+| postedBy | → users |
+| active | no for a reversal and for a reversed movement |
+| reversesId, reversedById | → stockMovements, the two sides of a reversal (D10) |
 
-Unique and search indexes: source + line + type + balance; balance + time.
+Unique and search indexes: source + line + type + balance; balance + time; one active opening stock for each balance; one reversal for each movement.
 
 **goodsReceipts**
 

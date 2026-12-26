@@ -44,6 +44,18 @@ export class NumberService {
     return this.#take(CODE_PREFIXES[kind]);
   }
 
+  // An ordering number for a ledger, taken on its own, also while a transaction is open:
+  // a repeated transaction takes a new one, and a gap is allowed. Taking it inside would
+  // make every posting wait for one counter. No session is given on purpose.
+  async nextEntry(name) {
+    const counter = await this.#counters.findOneAndUpdate(
+      { name },
+      [{ $set: { next: { $add: [{ $ifNull: ['$next', 1] }, 1] } } }],
+      { upsert: true, returnDocument: 'after', updatePipeline: true },
+    );
+    return counter.next - 1;
+  }
+
   async #take(name) {
     if (inTransaction()) {
       // Inside, everyone would wait for one counter, and a repeat would take another number.
