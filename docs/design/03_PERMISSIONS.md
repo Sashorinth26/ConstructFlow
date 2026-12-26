@@ -18,7 +18,7 @@ All three run on the server. A user with two roles still cannot approve their ow
 | PM | Procurement manager | All purchasing |
 | SK | Storekeeper | Assigned warehouses |
 | WM | Warehouse manager | Assigned warehouses |
-| SE | Site engineer / supervisor | Assigned sites |
+| SE | Site engineer / supervisor | Assigned sites, and only the projects of those sites (D92) |
 | PJ | Project manager | Assigned projects and all their sites |
 | FO | Finance officer | All projects, finance data |
 | FM | Finance manager | All projects, finance data |

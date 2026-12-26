@@ -1,7 +1,7 @@
 # M3 Site planning and utilization guide
 
 **Owner:** Member 3 (name not assigned yet)
-**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are Implemented, and the website shell (step F13) is Implemented, see sections 1.1 and 1.2.
+**State on 2026-12-26:** projects, sites and phases (M3.1) are written and tested (pull request 11). Every other site feature is PLANNED. Closing a site is only partly checked.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:32` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:34` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -90,8 +90,8 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 | Code, under `client/src/` | What it does |
 |---|---|
 | `app/theme.css` | Every colour, with a name. Tailwind's own colours are switched off. A test refuses colour codes in components |
-| `app/router.jsx`, `routes` line 24 | Which address shows which page |
-| `app/menu.js`, `visibleItems` line 15 | The menu items a user's roles allow |
+| `app/router.jsx`, `routes` line 25 | Which address shows which page |
+| `app/menu.js`, `visibleItems` line 17 | The menu items a user's roles allow |
 | `app/layout/AppShell.jsx`, line 15 | Sidebar, top bar and content. The phone menu opens, takes the keyboard, and closes with Escape, a link or its button |
 | `shared/api/apiClient.js`, `api` line 37 | Adds the CSRF token to changes, turns refusals into `ApiError`, notices an ended session, and says when the server cannot be reached |
 | `shared/ui/states.jsx` | Loading, empty, error and "not allowed". Only the code `UNEXPECTED` shows "Error reference: ..." (D80) |
@@ -239,11 +239,13 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | When pull request 11 is merged | Yes, except the site-closing checks | pull request 11 |
 
 - **Problem:** Requests come without saying which project or block they are for.
 - **Why we need it:** Material, cost and access all depend on project and site.
 - **How to use it:** The administrator creates the project with its first site. The project manager adds sites and phases.
+
+**Closing a site is only partly checked.** Material on the site, unfinished requests, deliveries, missing quantities and returns are not checked, because those features do not exist yet (F058 to F062, D97).
 
 **Rules and calculations.** A project has one or more sites (D30). Staff see only assigned sites. A site cannot be closed while it holds material or has an unfinished request, delivery or return. After closing, its records can no longer be posted or reversed (D58). For a genuine error, the project manager opens the site for correction with a reason, and closes it again (D59). A project on hold accepts no new work, but deliveries on the way, use, returns and corrections can be finished (D62).
 
@@ -275,12 +277,12 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 ```json
 { "name": "Harbour Heights", "clientName": "Example Client", "location": "Colombo", "startDate": "2027-01-05",
-  "firstSite": { "name": "Site A" } }
+  "site": { "name": "Site A", "address": "Harbour Road" } }
 ```
 
 **Answer:** `{ "data": { "id": "...", "code": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
@@ -294,7 +296,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 **Database**
 
-`projects`: construction projects. Must be unique or fast to find: code.
+`projects`: construction projects. Unique: code; name, without regard to capital letters.
 
 | Field | Type |
 |---|---|
@@ -302,8 +304,9 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | `name`, `clientName`, `location` | text |
 | `startDate`, `endDate` | date |
 | `status` | status |
+| `siteCounter`, `activityVersion` | numbers |
 
-`sites`: places inside a project, with phases. Must be unique or fast to find: project + code.
+`sites`: places inside a project, with phases. Unique: project + code; project + name.
 
 | Field | Type |
 |---|---|
@@ -311,7 +314,6 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | `code` | text |
 | `name`, `address` | text |
 | `status` | status |
-| `activityVersion` | number |
 | `phases` | list of ID, name, status, progress |
 
 **Security**
@@ -345,7 +347,30 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Show it in the viva.** Show two sites and different access.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+#### M3.1 code walkthrough
+
+**Closing a site is only partly checked.** Material on the site, unfinished requests, deliveries, missing quantities and returns are not checked, because those features do not exist yet (F058 to F062, D97).
+
+**State:** written on `m3/projects-sites` and Tested. Implemented when pull request 11 is merged. Tests: `server/tests/api/projects.test.js`, `server/tests/contracts/ProjectRecords.contract.test.js`, `client/src/tests/projects.test.jsx`, `e2e/projects.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The list | `ProjectListPage`, `client/src/modules/site/pages/ProjectListPage.jsx:20` | Uses the shared list; a row opens the project's own page |
+| The project page | `ProjectDetailPage`, `client/src/modules/site/pages/ProjectDetailPage.jsx:57` | Facts, sites, phases, status buttons, history |
+| The addresses | `projectRoutes`, `server/src/modules/site/routes/project.routes.js:26` | Login, permission, input check. The place is checked in the action |
+| Create | `create`, `server/src/modules/site/actions/ProjectActions.js:279` | Project `PRJ-0001` and its first site `SITE-01` in one transaction |
+| Add a site | `addSite`, `server/src/modules/site/actions/ProjectActions.js:374` | The next number is counted on the project, inside the transaction |
+| The lock | `#touch`, `server/src/modules/site/actions/ProjectActions.js:264` | Every site change writes to its project first, so a project cannot be completed while a site is added or opened |
+| Status | `changeStatus`, `server/src/modules/site/actions/ProjectActions.js:336` | Uses `statusChange` with a reason. `#requireAllClosed` refuses completing with an open site |
+| Close and correct | `#changeSite`, `server/src/modules/site/actions/ProjectActions.js:417` | Close, or open for correction, each with a reason |
+| Phases | `checkPhases`, `server/src/modules/site/actions/ProjectActions.js:61` | Planned is 0, completed is 100; names differ; none is removed |
+| Other code | `requireAssignableProject`, `server/src/modules/site/records/ProjectRecords.js:51` | Only open places can be given to a user. `sitesOfProjects` and `projectsOfSites` tell `ScopeService` who sees what |
+
+**Who sees what (D92).** A project manager sees their projects and all their sites. A site engineer sees only projects that have one of their sites, and in them only their sites. Other projects answer 404.
+
+**Read-only (D95).** A closed site, also under correction, and a completed project can only change their status.
+
+**Why is the site number counted on the project?** A separate counter before the transaction would skip a number after each refused name. Counted inside, two adds at the same moment conflict, one is repeated, and each gets its own number.
 
 ### M3.2 Material plans
 
@@ -1250,6 +1275,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F13 review: logo, error reference only for unexpected errors (D80) | Sashorinth Nimalanathan reviewed, decided and provided the logo; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F14 (`crudRoutes`), F15 (M3 fakes) | Owned by M3. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | Shared list components (1.4) | Owned by M3. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | M3.1 projects, sites and phases; F039 | Owned by M3. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 11 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1261,3 +1287,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Section 1.2: logo and error reference (D80) |
 | 2026-12-26 | Added section 1.3 about steps F14 and F15 |
 | 2026-12-26 | Added section 1.4 about the list components |
+| 2026-12-26 | M3.1 walkthrough |

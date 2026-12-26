@@ -32,9 +32,17 @@ it('stops with a message that names them, and repairs nothing', async () => {
   const insert = (collection, list) => records(collection).insertMany(list.map(([code, name]) => ({ code, name, active: true })));
   await insert('materials', [['MAT-0001', 'Cement'], ['MAT-0002', ' CEMENT '], ['MAT-0003', 'Sand']]);
   await insert('warehouses', [['WH-0001', 'North'], ['WH-0002', 'north'], ['WH-0003', 'Sand']]);
+  await insert('projects', [['PRJ-0001', 'Harbour'], ['PRJ-0002', 'HARBOUR ']]);
+  // Two projects may each have a "Site A"; one project may not have it twice (D91).
+  const [first, second] = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+  await records('sites').insertMany([
+    { projectId: first, code: 'SITE-01', name: 'Site A' },
+    { projectId: first, code: 'SITE-02', name: 'site a' },
+    { projectId: second, code: 'SITE-09', name: 'Site A' },
+  ]);
   const everything = async () =>
     Promise.all(
-      ['materials', 'warehouses'].map(async (name) => ({
+      ['materials', 'warehouses', 'projects', 'sites'].map(async (name) => ({
         records: await records(name).find().sort({ code: 1 }).toArray(),
       })),
     );
@@ -46,6 +54,9 @@ it('stops with a message that names them, and repairs nothing', async () => {
   expect(output).toContain('The server did not start.');
   expect(output).toContain('materials with the same name: "Cement" (MAT-0001, MAT-0002)');
   expect(output).toContain('warehouses with the same name: "North" (WH-0001, WH-0002)');
+  expect(output).toContain('projects with the same name: "Harbour" (PRJ-0001, PRJ-0002)');
+  expect(output).toContain('sites of one project with the same name: "Site A" (SITE-01, SITE-02)');
+  expect(output).not.toContain('SITE-09');
   expect(output).not.toContain('Sand');
   expect(output).not.toContain('listening on');
   expect(output).not.toContain('mongodb://');

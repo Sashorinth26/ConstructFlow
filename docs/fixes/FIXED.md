@@ -2,6 +2,20 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F038: a user could be given a place that does not exist
+- Fixed on: 2026-12-26
+- Module: Users
+- Cause: only the form of an ID was checked, because the records did not exist.
+- Fix: a new warehouse, project or site must exist and be open (D88, D94). Warehouses in pull request 10, projects and sites in pull request 11.
+- Test that proves it: `server/tests/api/masterData.test.js`, "warehouses of a user"; `server/tests/api/projects.test.js`, "places of a user".
+
+### F039: a project manager saw no record that belongs to a site
+- Fixed on: 2026-12-26
+- Module: Scope
+- Cause: nothing told `ScopeService` which sites a project has.
+- Fix: M3's `ProjectRecords.sitesOfProjects`, given to `ScopeService` in `container.js` (pull request 11).
+- Test that proves it: `server/tests/api/projects.test.js`; with the method switched off, the tests in which a project manager works on a site failed.
+
 ### F005: small text in the brief's colours was hard to read
 - Fixed on: 2026-12-26 (checked and recorded; built earlier)
 - Module: Website

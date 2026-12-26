@@ -281,6 +281,15 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** tests written first and failing; then all tests, lint, `docs:check` and browser tests pass on one Windows laptop; results are in pull request 10. The index, the start check and the code/name distinction were each switched off once and tests failed. The repair command in the guide was tried on a throw-away database.
 - **Not done:** the user's development database was not opened; whether it already has equal names is unknown until the next start.
 
+## 2026-12-26: Projects, sites and phases (M3.1)
+
+- **Phase:** 2
+- **Member:** M3; users and scope parts M1. Sashorinth Nimalanathan directed and decided (D90 to D97); Claude Code wrote the code, tests and documents.
+- **Done:** merged pull request 10 and recorded it; F005 and F007 to F009 moved to fixed with their tests. Project list and page, sites, phases, status changes, closing and correction. Real `ProjectRecords`. F038 and F039 complete. A site engineer sees only the projects of their sites.
+- **Found while testing:** a new site was sent with an empty phase list, the server refused it, and the page showed nothing. Both fixed, with tests.
+- **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and browser tests in Chrome and Edge; results are in pull request 11. New rules were switched off one at a time.
+- **Not done:** **closing a site is only partly checked** (F058 to F062). No plans, requests, stock, suppliers or budgets. No package added. The user's `.env`, administrator, database and seller system were not touched.
+
 ## Entry format
 
 ```

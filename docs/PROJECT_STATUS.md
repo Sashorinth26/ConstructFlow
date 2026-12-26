@@ -1,10 +1,10 @@
 # Project status
 
 **Updated:** 2026-12-26
-**Current phase:** Phase 2. F1 to F16, F036, F037, checkpoint IC1, and the users page, materials and warehouses are Implemented (pull requests 1 to 10)
-**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials and warehouse records. No stock, purchasing or finance feature
+**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials and warehouses are Implemented (pull requests 1 to 10). Projects, sites and phases are written and tested, and wait for the user's review and the merge of pull request 11. **Closing a site is only partly checked** (F058 to F062, D97)
+**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouse records. On `m3/projects-sites`: projects, sites and phases. No stock, purchasing or finance feature
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** projects, sites and phases (M3.1) on `m3/projects-sites`, as pull request 11
+**Next step:** the user reviews pull request 11 in the browser. Then the next Phase 2 feature: suppliers (proposed)
 
 ## Readiness
 
@@ -45,7 +45,7 @@
 |---|---|
 | 0 Finish the design | Done |
 | 1 Foundation | Done: F1 to F16 and IC1 |
-| 2 Master data and one thin flow | In progress: users, materials, warehouses done; projects and sites next |
+| 2 Master data and one thin flow | In progress: users, materials, warehouses done; projects and sites waiting for merge |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |
 | 5 Invoice, payment and corrections | Not started |

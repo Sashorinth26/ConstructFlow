@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-26:** the foundation (F1 to F16, checkpoint IC1) is Implemented. Materials, warehouse records and the users page are Implemented (pull request 10). There is no stock and no purchasing, site or finance feature yet. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-26:** the foundation (F1 to F16, IC1), the users page, materials and warehouses are Implemented. Projects, sites and phases are written and tested, and wait for pull request 11. **Closing a site is only partly checked** (F058 to F062). There is no stock, purchasing or finance feature. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -998,7 +998,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 32): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 34): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1302,7 +1302,7 @@ Update this table when a feature changes state. Details are in the member guides
 | M2.5 Warehouse transfers | Yes | No | No |
 | M2.6 Stock adjustments | Yes | No | No |
 | M2.7 Return receipts | Yes | No | No |
-| M3.1 Projects and sites | Yes | No | No |
+| M3.1 Projects and sites | Yes | When pull request 11 is merged | Yes, except the site-closing checks |
 | M3.2 Material plans | Yes | No | No |
 | M3.3 Site requests | Yes | No | No |
 | M3.4 Site receipts | Yes | No | No |
@@ -1331,3 +1331,4 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-26 | Steps F037, F14 to F16 and checkpoint IC1 (4.2, 16, 17) |
 | 2026-12-26 | Materials, warehouses, users page (1, 17, 21) |
 | 2026-12-26 | Unique names, and what to do if the start names two equal ones (16) |
+| 2026-12-26 | Projects and sites (1, 21) |
