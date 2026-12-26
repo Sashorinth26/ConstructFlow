@@ -129,6 +129,18 @@ return this.#repeats.run(repeat, async (session) => { /* check status, post, aud
 
 **Rules for your actions:** check the status **inside** the work, or a repeat is refused before it can get the saved answer. Never answer with a password or token: the service stops the action. A route with a key that does not use `repeats.run` answers 500, so a test notices. With two server processes a slow action could answer the second with `TRY_AGAIN`; we run one (D50).
 
+### 1.5 Your service contracts (step F15)
+
+**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/contracts/`.
+
+A **fake** is a small stand-in for a service that is not written yet. It keeps its data in memory. A **contract test** states what the service must do: the fake passes it now, and your real service must pass the same tests later. Fakes are deleted at IC2.
+
+Your fakes are `FakeCostingService.js` and `FakeBudgetRecords.js` in `server/tests/fakes/finance/`. Above each method a comment says what it takes, gives back and refuses. The field names are in `design/05_API_CONTRACT.md`, section 5, and are proposed until you approve them (D82).
+
+Opening stock is the only costing event that carries a price, `unitCostCents` (D83). The reconciliation check is due at IC2 (D81), so every module already gives its check figures.
+
+**Your models** must name their collection, one of your own list in `scripts/lint-rules/collections.js` (F037).
+
 ## 2. What happens when you click a button
 
 Example: the user presses **"Approve invoice"**. *(Planned journey. Real code and line numbers are added after implementation.)*
@@ -1093,6 +1105,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F3: settings check and server start | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-25 | F5: transaction helper. F7: money helper | Sashorinth Nimalanathan (directed) | 5 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-25 | F12: repeat protection (1.4) | Owned by M4. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F15: finance fakes and contract tests (1.5) | Owned by M4. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1102,3 +1115,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added section 1.1 about step F3 |
 | 2026-12-25 | Added sections 1.2 and 1.3 about steps F5 and F7. F3 marked Implemented |
 | 2026-12-25 | Added section 1.4 about step F12 |
+| 2026-12-26 | Added section 1.5 about step F15 |

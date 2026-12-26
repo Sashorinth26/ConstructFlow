@@ -19,7 +19,7 @@ const MEMBER = /^[A-Za-z_]\w*\.(#?[a-z]\w*)$/;
 const NAME = /^(?:[A-Za-z_]\w*\.)?(#?[A-Za-z_]\w*)(?:\(.*\))?$/;
 const ADDRESS = /^(?:(GET|POST|PATCH|DELETE) )?(\/[\w:/.-]*)$/;
 const DONE = /\b(Implemented|Tested)\b/i;
-const NOT_DONE = /Implemented when|\bPLANNED\b/;
+const NOT_DONE = /\bPLANNED\b/;
 
 function listFiles(root, folder = '') {
   return readdirSync(path.join(root, folder), { withFileTypes: true }).flatMap((entry) => {

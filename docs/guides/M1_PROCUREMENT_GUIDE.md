@@ -119,7 +119,7 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
 
 **Numbers and repeats:** your actions take a number with `numbers.next` (M2 guide, 1.3) and, on routes with a key, use `repeats.run` (M4 guide, 1.4).
 
-**For module owners:** call `req.scope` in every route that has places. Nothing notices if you forget (F041). Add your permissions to `PERMISSIONS` in `shared/src/roles.js`, or ask M1.
+**For module owners:** call `req.scope` in every route that has places. Nothing notices if you forget (F041); only the addresses made by `crudRoutes` check it for you. Add your permissions to `PERMISSIONS` in `shared/src/roles.js`, or ask M1.
 
 ### 1.5 Login and password pages (step F13)
 
@@ -139,6 +139,23 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
 **Logo.** `AuthLayout.jsx` shows the whole logo with its words inside the white card, on the login and the password pages.
 
 **Hiding is not security.** `RequireLogin` and `PermissionGuard` run in the browser, where anybody can change them. The server checks every request again. The browser test sends `GET` and `POST /api/v1/users` as a site engineer and gets 403.
+
+### 1.6 Collection owners, status changes and contracts (steps F037, F14, F15)
+
+**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `data-borders.test.js`, `statusChange.test.js` and `server/tests/contracts/`.
+
+**Collection owners (F037).** `scripts/lint-rules/collections.js` lists the 40 collections of `design/04` by module. Every model in a module must write its collection name, and it must be one of its own:
+
+```js
+const schema = new mongoose.Schema({ name: String }, { collection: 'suppliers' });
+export default mongoose.model('Supplier', schema);
+```
+
+The schema must be made in the model file, so that the name can be read without running the code (`data-borders.js`, `namesItsCollection` line 81).
+
+**`statusChange` (F14).** `server/src/common/auth/statusChange.js`, `statusChange` line 39. You describe your record once, when the server starts: its scope rule and, for each action, the permission, the statuses, and whether another person or a reason is needed. A missing permission or scope rule stops the start (T-S06). In your action service, inside the transaction, you read the record and call `apply` (line 49). It checks role, place, status, person and reason, asks you to save, and writes the audit entry. A submit keeps a full copy of the record. Stock, money and everything else stay in your own service.
+
+**Your part of the contracts (F15).** `FakeOrderRecords.js`, `FakeRequisitionRecords.js` and `FakeSupplierRecords.js` in `server/tests/fakes/procurement/`. When you write the real service, add it to the matching file in `server/tests/contracts/`: it must pass the same tests.
 
 ## 2. What happens when you click a button
 
@@ -1111,6 +1128,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F10 audit log, F8 login and users, F9 permission and scope (1.2 to 1.4) | Owned by M1. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 6 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F13: login and password pages (1.5), shared input rules | Owned by M1. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F13 review: no request ID on the login page, logo on the login page, `create-admin` questions (F050) | Sashorinth Nimalanathan reviewed, decided and provided the logo; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F037, F14 (`statusChange`), F15 (M1 fakes), F16 (`docs:check`) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1122,3 +1140,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added sections 1.2 to 1.4 about steps F10, F8 and F9 |
 | 2026-12-26 | Added section 1.5 about step F13 |
 | 2026-12-26 | Section 1.3 and 1.5: create-admin fix, logo, no request ID on login (D80) |
+| 2026-12-26 | Added section 1.6 about steps F037, F14 and F15 |

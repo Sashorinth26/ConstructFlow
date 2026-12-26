@@ -106,7 +106,7 @@ All details: `design/01_ARCHITECTURE.md`.
 | `scripts/lint-rules/module-borders.js` | `normalize` (17) | Makes Windows and Linux paths look the same |
 | | `resolveImport` (27) | Works out which file an import points to |
 | | `findBorderProblem` (42) | Decides whether that import is allowed |
-| | `create` (103) | Calls the check for `import`, `export ... from`, `import()` and `require` |
+| | `create` (110) | Calls the check for `import`, `export ... from`, `import()` and `require` |
 | `scripts/lint-rules/data-borders.js` | `create` (56) | Reports database side roads in `server/src/modules/` |
 | `scripts/lint-rules/static-string.js` | `staticString` (3) | Reads a text that is known without running the code |
 | `eslint.config.js` | | Switches both rules on. `noInlineConfig` makes comments such as `eslint-disable` useless |
@@ -132,9 +132,23 @@ if (sides.includes('server') && sides.includes('client')) return 'otherSide';
 **What the rules cannot find.** Review must cover these:
 
 - a name or path built while the program runs
-- a model that names another module's collection with the schema option `collection` (F037)
 - `populate` done by a helper outside the modules
 - `require` under another name
+
+### 4.2 Collection owners, shared helpers, contracts and IC1
+
+**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged.
+
+| Part | Where | What it gives |
+|---|---|---|
+| Collection owners (F037) | `scripts/lint-rules/collections.js` | A module model may name only its own module's collections |
+| `crudRoutes` (F14) | `server/src/common/http/crudRoutes.js` | The door of simple records: login, permission, scope, input |
+| `statusChange` (F14) | `server/src/common/auth/statusChange.js` | Status, other person, reason, submitted copy, audit |
+| Fakes and contract tests (F15) | `server/tests/fakes/`, `server/tests/contracts/` | 35 service methods that IC2 needs. `server/src` may not import them (T-A04) |
+| Guide check (F16) | `scripts/docs-check.js` | Files, methods, lines and addresses in the guides must exist |
+| Checkpoint IC1 | `server/tests/flows/ic1.test.js` | One request changes a test record of each of four modules in one transaction |
+
+**IC1 proves the foundation, not the modules.** No module has business code yet, so test record services stand for them.
 
 ## 5. Folders
 
@@ -1167,7 +1181,7 @@ The tests make their own throw-away databases and never touch yours.
 
 **Browser tests** (step F13): `npm run test:e2e` starts a throw-away database, the server and the website, and uses the Google Chrome and Microsoft Edge already installed. It downloads no browser. They also run on GitHub.
 
-**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 463 automatic tests: module borders (141), errors and validation, settings and server start, transactions and repeats, quantities, money, numbers, the audit, login, user and permission tests, and the website tests (30). On Windows 461 pass and 2 signal tests are skipped. Also 6 browser tests (3, each in two browsers). The server tests share one throw-away database server, each file with its own database. **No business test has been run, because there is no business code yet.**
+**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 610 automatic tests (module and collection borders, helpers, contracts, IC1, server and website) and 6 browser tests. On Windows 2 signal tests are skipped. **No business test has been run, because there is no business code yet.**
 
 ## 18. Demonstration of the whole system, about 12 minutes
 
@@ -1305,3 +1319,4 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-25 | Step F1: module borders (4.1), automatic checks (15), commands (16), first test results (17) |
 | 2026-12-26 | Step F13: website, one development address, install and run, browser tests (6, 16, 17) |
 | 2026-12-26 | The request ID is shown only for an unexpected error (13, D80) |
+| 2026-12-26 | Steps F037, F14 to F16 and checkpoint IC1 (4.2, 16, 17) |

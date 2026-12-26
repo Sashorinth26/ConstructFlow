@@ -256,6 +256,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** on one Windows laptop: all automatic tests, lint, build, audit and the 6 browser tests; the results of this laptop and of GitHub are in pull request 8. The new `create-admin` test failed on the old code.
 - **Not done:** `create-admin` not tried by hand in a real terminal. F051. The user's `.env`, administrator and database were not touched.
 
+## 2026-12-26: Foundation finished (F037, F14, F15, F16, IC1)
+
+- **Phase:** 1
+- **Member:** shared work of M1 to M4 as module owners. Sashorinth Nimalanathan directed and decided (D81, D83); Claude Code wrote the code, tests and documents.
+- **Done:** merged pull request 8 (F13). Collection owners in the border check. `crudRoutes` and `statusChange`. Fakes and contract tests for 35 methods, with field names proposed in `design/05` (D82). `docs:check`, also in the automatic checks; it found guide line numbers that were out of date. First "Install and run", tried from a ZIP copy (install, lint, `docs:check`, build; no database there). IC1 test, and a rule that `server/src` never imports test code (T-A04).
+- **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and browser tests; results are in pull request 9. Sixteen checks were switched off one at a time and tests failed each time. No package added.
+- **Not done:** no business feature. `server/dev/container.dev.js` was not created: there is nothing to run with fakes yet. D82 is open. F052. The install guide was not tried on a second laptop. The user's `.env`, administrator and database were not touched.
+
 ## Entry format
 
 ```

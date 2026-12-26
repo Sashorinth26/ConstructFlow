@@ -117,6 +117,24 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 
 **Not built yet:** the project and site selector, tables, side panel and other shared components of `design/06` section 4, and icons.
 
+### 1.3 `crudRoutes` and your contracts (steps F14, F15)
+
+**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/api/crudRoutes.test.js` and `server/tests/contracts/`.
+
+**Words.** **CRUD** means create, read, update, delete. A **helper** is code written once and used by many.
+
+**`crudRoutes`** (`server/src/common/http/crudRoutes.js`, `crudRoutes` line 45) makes the list, details, create, edit and delete addresses of a simple record. You give two permissions, a scope rule, the input schemas and your own action service.
+
+| It does | It does not do |
+|---|---|
+| Login, permission, input check | Status rules, transactions, audit entries |
+| 404 for a record of another place, also when an edit would move a record there | Any stock, money or budget rule |
+| Refuses to start without a permission or scope rule (T-S06) | |
+
+Your service must still refuse an edit or delete that the record's status does not allow, for example of a record that was ever submitted.
+
+**Your part of the contracts (F15).** `FakeProjectRecords.js`, `FakeRequestRecords.js` and `FakeSiteStockRecords.js` in `server/tests/fakes/site/`. A **fake** is a small stand-in that keeps its data in memory. A **contract test** states what a service must do; the fake passes it now and your real service must pass it later. The fields are in `design/05_API_CONTRACT.md`, section 5.
+
 ## 2. What happens when you click a button
 
 Example: the user presses **"Confirm delivery"**. *(Planned journey. Real code and line numbers are added after implementation.)*
@@ -1209,6 +1227,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F4: errors, request ID, validation | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-26 | F13: website shell (1.2) | Owned by M3. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F13 review: logo, error reference only for unexpected errors (D80) | Sashorinth Nimalanathan reviewed, decided and provided the logo; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F14 (`crudRoutes`), F15 (M3 fakes) | Owned by M3. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1218,3 +1237,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added section 1.1 about step F4 |
 | 2026-12-26 | Added section 1.2 about step F13 |
 | 2026-12-26 | Section 1.2: logo and error reference (D80) |
+| 2026-12-26 | Added section 1.3 about steps F14 and F15 |
