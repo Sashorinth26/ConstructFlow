@@ -404,7 +404,7 @@ The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-
 | `POST /budgets/:id/approve` | `finance.budget.approve` |  | SUBMITTED to APPROVED |
 | `POST /budgets/:id/reject` | `finance.budget.approve` | reason | SUBMITTED to DRAFT |
 | `POST /budgets/:id/cancel` | `finance.budget.prepare` | reason | DRAFT to CANCELLED |
-| `GET /projects/:id/budget-position` | `finance.budget.read` |  | Budget, cost, commitments, available |
+| `GET /projects/:id/budget-position` | `finance.budget.read` |  | Budget, cost, commitments, available. **Not built** until costs and commitments exist (D111) |
 | `GET /budget-overrides` | `finance.budget.read` |  |  |
 | `POST /budget-overrides` | `finance.override.request` | sourceType, sourceId, reason | The server calculates the shortfall |
 | `POST /budget-overrides/:id/approve` | `finance.override.decide` |  | REQUESTED to APPROVED |
@@ -567,6 +567,9 @@ Rules for all of them:
 | `CostingService.reverse(source, session)` | New cost entry ID | `ALREADY_REVERSED`, `HAS_DEPENDENT_RECORDS` | M2, M3 |
 | `CostingService.getProjectFigures(projectId, session)` | All figures in `08_MATERIAL_COSTING.md`, section 7 | | M4 |
 | `CostingService.getExpectedPrice(materialId)` | Latest purchase price, or no value | | M3 |
+| `BudgetRecords.requireApprovedBudget(projectId, session)` | Budget ID and total of the APPROVED budget. Read only | `WRONG_STATUS` without one (D64) | M1, M3, later |
+| `ProjectRecords.get(projectId)` | Code, name, status. Read only | `NOT_FOUND` | M4 |
+| `ProjectRecords.lockOpenProject(projectId, session)` | Nothing. Marks the project as used, refuses a completed one (D110) | `NOT_FOUND`, `WRONG_STATUS` | M4 |
 | `BudgetRecords.checkAndHold(projectId, extraCents, source, session)` | Available amount. Never called for a refill order (D64) | `BUDGET_EXCEEDED` with the shortfall. `WRONG_STATUS` if the project has no approved budget. This cannot be overridden (D64) | M1, M3 |
 | `FinanceApprovals.getWaitingApprovals(user)` | Read only, see below | | Shared page |
 

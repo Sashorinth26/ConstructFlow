@@ -153,7 +153,7 @@ export default mongoose.model('Supplier', schema);
 
 The schema must be made in the model file, so that the name can be read without running the code (`data-borders.js`, `namesItsCollection` line 81).
 
-**`statusChange` (F14).** `server/src/common/auth/statusChange.js`, `statusChange` line 39. You describe your record once, when the server starts: its scope rule and, for each action, the permission, the statuses, and whether another person or a reason is needed. A missing permission or scope rule stops the start (T-S06). In your action service, inside the transaction, you read the record and call `apply` (line 49). It checks role, place, status, person and reason, asks you to save, and writes the audit entry. A submit keeps a full copy of the record. Stock, money and everything else stay in your own service.
+**`statusChange` (F14).** `server/src/common/auth/statusChange.js`, `statusChange` line 40. You describe your record once, when the server starts: its scope rule and, for each action, the permission, the statuses, and whether another person or a reason is needed. A missing permission or scope rule stops the start (T-S06). In your action service, inside the transaction, you read the record and call `apply` (line 50). It checks role, place, status, person and reason, asks you to save, and writes the audit entry. A submit keeps a full copy of the record. Stock, money and everything else stay in your own service.
 
 **Your part of the contracts (F15).** `FakeOrderRecords.js`, `FakeRequisitionRecords.js` and `FakeSupplierRecords.js` in `server/tests/fakes/procurement/`. When you write the real service, add it to the matching file in `server/tests/contracts/`: it must pass the same tests.
 
@@ -1181,3 +1181,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.7 about the users page |
 | 2026-12-26 | Added section 1.8 |
 | 2026-12-26 | M1.1 suppliers; section 1.8 marked Implemented |
+| 2026-12-26 | `statusChange`: "another person" also means nobody in the record's `editedBy` list (D108) |

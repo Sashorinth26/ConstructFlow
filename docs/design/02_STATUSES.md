@@ -231,6 +231,11 @@ Becomes RECEIVED when the warehouse posts the return receipt.
 
 Changed later only by a budget revision.
 
+- One budget per project that is not cancelled: after a cancel, a new one may be made (D108).
+- Whoever created, edited or submitted a budget cannot approve it (D108).
+- Submit needs a total above 0. A category may be 0, or left out (D109).
+- Create, submit and approve: project PLANNED, ACTIVE or ON_HOLD (D110). Editing a draft, reject and cancel: always.
+
 ### Budget revision
 
 | From | Action | To | Permission |

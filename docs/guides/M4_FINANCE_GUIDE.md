@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-26:** the value of opening stock and the stock value report are Implemented (pull request 12, section 1.6). All six finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
+**State on 2026-12-26:** the value of opening stock and the stock value report are Implemented (pull request 12, section 1.6). Project budgets (M4.1, without overrides) are written and tested. The other five finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -233,13 +233,15 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | Budgets: when the pull request is merged. Overrides: no | Budgets: yes | - |
 
 - **Problem:** Managers discover overspending after the money is gone.
 - **Why we need it:** The budget must be checked before buying.
 - **How to use it:** Choose the project. Enter an amount for each category. Submit. The finance manager approves.
 
 **Rules and calculations.** available = budget - net material cost - expenses - commitments. Over budget is blocked until the finance manager approves an override with a reason (D17). Without an approved budget, nothing can be approved or ordered for the project (D64). Refill orders use no project budget.
+
+**What exists now:** one budget per project that is not cancelled (D108). The server adds up the total; an explicit 0 is kept and an empty category is left out; submit needs more than 0 (D109). Not for a completed project (D110). Whoever created, edited or submitted it cannot approve it. An approved budget cannot be changed. **"Used" and "Available" say "Not tracked yet"** (D111): no costs or commitments are built, so the check above, overrides and revisions do not exist (F067).
 
 > **Example:** Budget 1,000,000. Net cost 363,280. No commitments or expenses: available = 636,720.
 
@@ -248,7 +250,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | Screen | Address | Type |
 |---|---|---|
 | Budgets | `/budgets` | List + side form |
-| Budget details, revisions and overrides | `/budgets/:id` | Details + approval |
+| Budget details (revisions and overrides not built) | `/budgets/:id` | Details + approval |
 
 **What a user can do**
 
@@ -263,23 +265,19 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | Approve (SUBMITTED to APPROVED) | `POST /api/v1/budgets/:id/approve` | - | - |
 | Reject (SUBMITTED to DRAFT) | `POST /api/v1/budgets/:id/reject` | reason | - |
 | Cancel (DRAFT to CANCELLED) | `POST /api/v1/budgets/:id/cancel` | reason | - |
-| Budget position (budget, cost, commitments, available) | `GET /api/v1/projects/:id/budget-position` | - | - |
-| See budget overrides | `GET /api/v1/budget-overrides` | - | - |
-| Create budget overrides (the server calculates the shortfall) | `POST /api/v1/budget-overrides` | sourceType, sourceId, reason | - |
-| Approve (REQUESTED to APPROVED) | `POST /api/v1/budget-overrides/:id/approve` | - | - |
-| Reject (REQUESTED to REJECTED) | `POST /api/v1/budget-overrides/:id/reject` | reason | - |
+| Budget position, overrides (**not built**) | No address yet | - | - |
 
 **If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
 
 **Example request:** `POST /api/v1/budgets`
 
 ```json
-{ "projectId": "...", "categories": [{ "category": "CEMENT", "amount": "600000.00" }, { "category": "STEEL", "amount": "400000.00" }] }
+{ "projectId": "...", "categories": [{ "category": "CEMENT_CONCRETE", "amount": "600000.00" }, { "category": "STEEL", "amount": "400000.00" }] }
 ```
 
 **Answer:** `{ "data": { "id": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
@@ -287,7 +285,6 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | Calls to the server | `client/src/modules/finance/api/budgetApi.js` | Sends requests and refreshes lists |
 | Input rules | `shared/src/finance/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/finance/routes/budget.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/finance/controllers/budget.controller.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/finance/actions/BudgetActions.js` | Class `BudgetActions`. Runs each action in one transaction |
 | Model | `server/src/modules/finance/models/budget.model.js` | Shape of the record in MongoDB |
 
@@ -300,9 +297,9 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | `projectId` | link to projects |
 | `categories` | list of category and amount |
 | `totalCents` | money, calculated |
-| `checkNumber` | number, changes at every budget check |
-| `overrides` | list of source, shortfall, reason, status, by |
 | `status` | status |
+| `open` | no once cancelled |
+| `createdBy`, `editedBy`, `submittedBy` | who may not approve |
 
 **Security**
 
@@ -323,20 +320,35 @@ Every request also needs login and, where it applies, an assigned project, site 
 | `BUDGET_EXCEEDED` | Not enough budget |
 | `SAME_PERSON` | You cannot approve your own work |
 
-**OOP.** **Abstraction:** M1 and M3 ask "is there enough budget?" with one method.
+**OOP.** **Abstraction:** other modules ask `BudgetRecords` for the approved budget without knowing how it is stored. Later they will ask "is there enough?" with one method.
 
 **Other modules**
 
-- It calls: `RequestRecords.getCommitted`, `OrderRecords.getUnbilledDelivery`.
-- It is called by: M1 and M3 use `BudgetRecords.checkAndHold`.
+- It calls: `ProjectRecords.get` and `lockOpenProject`, `AuditService.write`. Later: `RequestRecords.getCommitted`, `OrderRecords.getUnbilledDelivery`.
+- It is called by: nobody yet. Later M1 and M3 use `requireApprovedBudget` and `checkAndHold` (not built).
 
-**Transaction.** Approval and audit together. The budget check runs inside the caller's transaction. If one part fails, everything is cancelled.
+**Transaction.** Approval and audit together. If one part fails, everything is cancelled. Two approvals at the same moment conflict in the database: one is repeated, finds the status changed, and gets `WRONG_STATUS`.
 
-**Test it alone.** Two checks at the same moment for the last money: one must fail.
+**Test it alone.** Create two budgets for one project at the same moment: one is refused.
 
-**Show it in the viva.** Show the budget position before and after an order.
+**Show it in the viva.** Submit, return with a reason, edit, submit, approve. Then show that the person who prepared it has no Approve button.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough**
+
+**State:** written on `m4/budgets` and Tested. Implemented when its pull request is merged. Tests: `server/tests/api/budgets.test.js`, `server/tests/contracts/budget.contract.test.js`, `client/src/tests/budgets.test.jsx`, `e2e/budgets.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The list | `BudgetListPage`, `client/src/modules/finance/pages/BudgetListPage.jsx:24` | Shared `RecordListPage`; a row opens the budget |
+| One budget | `BudgetDetailPage`, `client/src/modules/finance/pages/BudgetDetailPage.jsx:32` | Shows the steps this user may try; asks before each |
+| The amounts | `BudgetForm`, `client/src/modules/finance/components/BudgetForm.jsx:19` | One box for each category |
+| The addresses | `budgetRoutes`, `server/src/modules/finance/routes/budget.routes.js:16` | `crudRoutes` plus submit, approve, reject, cancel |
+| Total | `amounts`, `server/src/modules/finance/actions/BudgetActions.js:17` | The server adds up with `Money` |
+| Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:128` | Project not completed; one per project |
+| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:154` | Draft only, old version refused, editor remembered |
+| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:185` | Only if never submitted |
+| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:210` | Uses the shared `statusChange` |
+| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:20` | Reads only |
 
 ### M4.2 Invoices
 
@@ -1128,6 +1140,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | F12: repeat protection (1.4) | Owned by M4. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F15: finance fakes and contract tests (1.5) | Owned by M4. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | Value of opening stock and the stock value report (1.6) | Owned by M4. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | M4.1 project budgets | Owned by M4. Sashorinth Nimalanathan directed and decided (D108 to D111); Claude Code wrote the code and tests | Not merged yet | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1139,3 +1152,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | Added section 1.4 about step F12 |
 | 2026-12-26 | Added section 1.5 about step F15 |
 | 2026-12-26 | Added section 1.6 |
+| 2026-12-26 | M4.1 budgets |

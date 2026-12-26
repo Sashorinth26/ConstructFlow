@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:40` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:42` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -1288,3 +1288,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.3 about steps F14 and F15 |
 | 2026-12-26 | Added section 1.4 about the list components |
 | 2026-12-26 | M3.1 walkthrough |
+| 2026-12-26 | `ProjectRecords.get` and `lockOpenProject`, used by budgets: the second marks the project as used and refuses a completed one |

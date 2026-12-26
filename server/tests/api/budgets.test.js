@@ -2,6 +2,7 @@
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { ProjectRecords } from '../../src/modules/site/index.js';
 import { ADMIN, startAuthApp } from '../setup/authApp.js';
 
 let app;
@@ -314,5 +315,27 @@ describe('submitting and approving', () => {
     const back = (await act(draft, 'reject', users.FM, { reason: 'Project is finished' })).data;
     await must(200, 'PATCH', `/budgets/${draft.id}`, users.FO, { version: back.version, categories: [] });
     expect((await act(draft, 'cancel', users.FO, { reason: 'Project is finished' })).status).toBe(200);
+  });
+
+  // The completion lands after the approval has started and before it takes the project.
+  it('does not approve when the project is completed at the same moment', async () => {
+    await setStatus(mine.id, 'ACTIVE');
+    const budget = await submitted();
+    const original = ProjectRecords.prototype.lockOpenProject;
+    let first = true;
+    ProjectRecords.prototype.lockOpenProject = async function interrupted(projectId, session) {
+      if (first) {
+        first = false;
+        await db('projects').findOne({ _id: oid(mine.id) }, { session }); // the snapshot is taken
+        await setStatus(mine.id, 'COMPLETED');
+      }
+      return original.call(this, projectId, session);
+    };
+    try {
+      expect((await act(budget, 'approve', users.FM)).error?.code).toBe('WRONG_STATUS');
+      expect((await stored())[0].status).toBe('SUBMITTED');
+    } finally {
+      ProjectRecords.prototype.lockOpenProject = original;
+    }
   });
 });

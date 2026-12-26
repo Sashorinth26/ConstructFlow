@@ -55,6 +55,9 @@ Severity: **High** = wrong stock, money or access. **Medium** = feature works ba
 | F063 | 2026-12-26 | M1 suppliers | Medium | Supplier performance (on-time rate, rejected quantity) and evaluations are not built: there are no orders or receipts. Every supplier shows "New". `GET /suppliers/:id/performance` does not exist | Build with M1.6, after purchase orders and goods receipts |
 | F064 | 2026-12-26 | M2, M4 contracts | Low | Not built yet: `StockRecords.reserve`, `release`, `dispatch`, `getAvailable`, `getReceiptFacts`, `getCheckFigures`; `CostingService` for every event except opening stock, `getProjectFigures`, `getExpectedPrice`. Their fakes remain | Build each with the feature that needs it, passing the contract tests of its fake |
 | F066 | 2026-12-26 | M2, M4 stock pages | Low | `06_SCREENS.md` lists export on the stock, movement and stock value pages, opening a movement's source, and reservations of a row. None is built | Exports with the other exports; reservations with site requests |
+| F067 | 2026-12-26 | M4 budgets | Medium | Not built: the over-budget check `BudgetRecords.checkAndHold` (its fake remains), budget position (used, available, `GET /projects/:id/budget-position`), overrides, revisions (M4.6) and the budget export. The pages say "Not tracked yet" (D111). So an approved budget with a mistake cannot be corrected until revisions are built (D108) | The check with costs and commitments; revisions in Stage B |
+| F068 | 2026-12-26 | Audit, finance | Low | The audit log keeps a full copy of each submitted budget (D55 S1). The administrator may read the audit log but has no `finance.budget.read`, so sees budget amounts there | Ask the user whether that is wanted |
+| F069 | 2026-12-26 | M4 budgets | Low | The budget form offers the first 100 projects, also ones that already have a budget; the server then refuses | A search box for projects, and leave out those with a budget |
 
 ## Entry format
 
