@@ -29,8 +29,15 @@ jobs:
       # version come from docker-compose.yml.
       - run: docker compose pull mongo
       - run: npm test
-      # Does nothing until a workspace has a build script.
       - run: npm run build --workspaces --if-present
+      # The browser tests use the Google Chrome and Microsoft Edge that GitHub's runner
+      # already has. Nothing is downloaded: if one is missing, this step fails.
+      - name: Installed browsers
+        run: |
+          google-chrome --version
+          microsoft-edge --version
+      - name: Browser tests
+        run: npm run test:e2e
       # Lists every problem. Fails only for high or critical ones.
       - run: npm audit --audit-level=high
 
