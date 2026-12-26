@@ -4,3 +4,8 @@ export function answer(req, res, data, status = 200) {
   if (req.repeat && !req.repeat.used) throw new Error('This route has a key but did not use repeats.run.');
   res.status(status).json({ data, meta: { requestId: req.id } });
 }
+
+// A list: the records, and in "meta" the counts for the pages (section 1).
+export function answerList(req, res, { items, ...counts }) {
+  res.json({ data: items, meta: { requestId: req.id, ...counts } });
+}

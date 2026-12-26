@@ -22,7 +22,7 @@ export async function startAuthApp({ extraRoutes = () => [], permissions, sitesO
   async function listen() {
     const app = createApp({
       ...services,
-      routes: [...services.routes, ...extraRoutes(services)],
+      routes: [...services.routes, ...extraRoutes(services, connection)],
       permissions,
       appOrigin: ORIGIN,
       logger: { error: (entry) => logged.push(entry) },

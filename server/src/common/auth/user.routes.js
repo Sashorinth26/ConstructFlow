@@ -3,7 +3,7 @@ import { emailField } from '@constructflow/shared/src/authSchemas.js';
 import { ROLES } from '@constructflow/shared/src/roles.js';
 import { z } from 'zod';
 
-import { answer } from '../http/answer.js';
+import { answer, answerList } from '../http/answer.js';
 import { validate } from '../http/validate.js';
 import { noPlace, permission } from './access.js';
 
@@ -49,9 +49,6 @@ const auditQuery = z.strictObject({
   action: z.string().max(100).optional(),
   result: z.enum(['SUCCESS', 'REFUSED', 'FAILED']).optional(),
 });
-
-const answerList = (req, res, { items, ...counts }) =>
-  res.json({ data: items, meta: { requestId: req.id, ...counts } });
 
 export function userRoutes({ userActions, audit }) {
   const manage = {
