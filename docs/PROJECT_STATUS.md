@@ -4,7 +4,7 @@
 **Current phase:** Phase 1, foundation. F1 to F13 and F036 are Implemented (pull requests 1 to 8). F037, F14, F15, F16 and checkpoint IC1 are written and tested, and wait for pull request 9 to be merged
 **Application code:** no business features yet. Login, users, permissions, audit log, website shell. On `shared/finish-foundation`: collection owners, `crudRoutes`, `statusChange`, fakes and contracts, `docs:check`
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** review pull request 9, including the field names (D82, OPEN). Then Phase 2. Do not build on the contracts before D82 is accepted
+**Next step:** merge pull request 9 (D82 accepted). Then Phase 2
 
 ## Readiness
 

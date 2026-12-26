@@ -158,7 +158,7 @@ await transactions.run(async (session) => { /* save the order with this number *
 
 A **fake** is a small stand-in for a service that is not written yet. It keeps its data in memory. A **contract test** states what the service must do: the fake passes it now, and your real service must pass the same tests later. Fakes are deleted at IC2.
 
-Your fakes are `FakeMaterialRecords.js`, `FakeStockRecords.js` and `FakeTransitRecords.js` in `server/tests/fakes/inventory/`. Above each method a comment says what it takes, gives back and refuses. The field names are in `design/05_API_CONTRACT.md`, section 5, and are proposed until you approve them (D82).
+Your fakes are `FakeMaterialRecords.js`, `FakeStockRecords.js` and `FakeTransitRecords.js` in `server/tests/fakes/inventory/`. Above each method a comment says what it takes, gives back and refuses. The field names are in `design/05_API_CONTRACT.md`, section 5, and were accepted (D82).
 
 Reservation is per request line: `dispatch` uses the reservation of its line first and never the stock reserved for others.
 

@@ -576,7 +576,7 @@ An automatic test (T-G11) will check that none of them writes. A permission is c
 
 ### Methods IC2 needs, and their fields (F15, D82)
 
-**Proposed in pull request 9. The user approves these names when reviewing it (D82).**
+**Accepted by the user, 2026-12-26 (D82).**
 
 The 35 methods of the forward flow, from site request to payment, have a fake and contract tests. Reversals, cancel, close, returns, transfers, replenishment and dashboards are not among them.
 

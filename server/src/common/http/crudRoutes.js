@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { noPlace, permission } from '../auth/access.js';
 import { answer, answerList } from './answer.js';
+import { onlySent } from './onlySent.js';
 import { validate } from './validate.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.');
@@ -116,9 +117,11 @@ export function crudRoutes({ path, permissions, scope, actions, schemas = {}, ta
     );
   }
   if (actions.update) {
-    const body = schemas.update.partial().extend({ version });
+    // strict: a field the schema does not name refuses the whole edit.
+    const body = schemas.update.partial().extend({ version }).strict();
     routes.push(
       route('patch', `${path}/:id`, 'write', { params: idParams, body }, async (req, res) => {
+        req.valid.body = onlySent(req.valid.body, req.body);
         const record = await current(req);
         // Both places count: nobody moves a record into a place that is not theirs.
         if (record) await check(req, { ...record, ...req.valid.body });

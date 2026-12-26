@@ -135,7 +135,7 @@ return this.#repeats.run(repeat, async (session) => { /* check status, post, aud
 
 A **fake** is a small stand-in for a service that is not written yet. It keeps its data in memory. A **contract test** states what the service must do: the fake passes it now, and your real service must pass the same tests later. Fakes are deleted at IC2.
 
-Your fakes are `FakeCostingService.js` and `FakeBudgetRecords.js` in `server/tests/fakes/finance/`. Above each method a comment says what it takes, gives back and refuses. The field names are in `design/05_API_CONTRACT.md`, section 5, and are proposed until you approve them (D82).
+Your fakes are `FakeCostingService.js` and `FakeBudgetRecords.js` in `server/tests/fakes/finance/`. Above each method a comment says what it takes, gives back and refuses. The field names are in `design/05_API_CONTRACT.md`, section 5, and were accepted (D82).
 
 Opening stock is the only costing event that carries a price, `unitCostCents` (D83). The reconciliation check is due at IC2 (D81), so every module already gives its check figures.
 

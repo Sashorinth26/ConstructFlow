@@ -2,6 +2,14 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F053: an edit through `crudRoutes` could change fields the user never sent
+- Fixed on: 2026-12-26
+- Module: Shared, `crudRoutes`
+- Cause: with Zod 4 a field with `.default()` gets its default also after `.partial()`, so an edit of the name could reset other fields. No record used `crudRoutes` yet, so no data was affected.
+- Fix: an edit keeps only the fields that were really sent, and its schema is always strict.
+- Files changed: `server/src/common/http/onlySent.js`, `server/src/common/http/crudRoutes.js`
+- Test that proves it: `server/tests/api/crudRoutes.test.js`, "an edit changes only the fields that were sent". The test for omitted fields failed on the old code.
+
 ### F037: a module model could name another module's collection
 - Fixed on: 2026-12-26
 - Module: Shared, borders

@@ -21,6 +21,10 @@ const { ObjectId } = mongoose.Schema.Types;
 const schema = new mongoose.Schema(
   {
     name: String,
+    code: String,
+    // Two fields whose input has a default, to check that an edit does not apply it.
+    count: Number,
+    flag: Boolean,
     warehouseId: ObjectId,
     status: { type: String, default: 'DRAFT' },
     version: { type: Number, default: 1 },
@@ -39,7 +43,12 @@ export const itemModel = (connection) =>
   connection.models.TestItem ?? connection.model('TestItem', schema, 'testItems');
 
 const warehouseId = z.string().regex(/^[0-9a-f]{24}$/);
-const fields = z.strictObject({ name: z.string().min(1), warehouseId });
+const fields = z.strictObject({
+  name: z.string().min(1),
+  warehouseId,
+  count: z.number().int().min(0).default(7),
+  flag: z.boolean().default(true),
+});
 
 export const BY_WAREHOUSE = {
   places: ['warehouse'],

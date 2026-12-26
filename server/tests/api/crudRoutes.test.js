@@ -95,6 +95,38 @@ describe('crudRoutes', () => {
   });
 });
 
+describe('an edit changes only the fields that were sent', () => {
+  // Both values differ from the defaults (7 and true).
+  const stored = { count: 3, flag: false, code: 'A-1' };
+  const read = () => itemModel(app.connection).findById(mine._id).lean();
+  const edit = (body) => app.call('PATCH', `/test-items/${mine._id}`, { as: keeper, body: { version: 1, ...body } });
+  beforeEach(() => itemModel(app.connection).updateOne({ _id: mine._id }, stored));
+
+  it('leaves omitted fields unchanged, also when they differ from the default', async () => {
+    expect((await edit({ name: 'Renamed' })).status).toBe(200);
+    expect(await read()).toMatchObject({ name: 'Renamed', count: 3, flag: false, code: 'A-1' });
+  });
+
+  it('saves a sent false and 0', async () => {
+    await itemModel(app.connection).updateOne({ _id: mine._id }, { flag: true });
+    expect((await edit({ count: 0, flag: false })).status).toBe(200);
+    expect(await read()).toMatchObject({ name: 'Mine', count: 0, flag: false });
+  });
+
+  it.each([
+    ['status', 'APPROVED'],
+    ['createdBy', 'a'.repeat(24)],
+    ['code', 'B-2'],
+    ['_id', 'b'.repeat(24)],
+    ['version2', 9],
+  ])('refuses "%s" with 422 and saves nothing, also not the allowed fields', async (field, value) => {
+    const before = await read();
+    const answer = await edit({ name: 'Renamed', count: 0, [field]: value });
+    expect([answer.status, answer.error.code]).toEqual([422, 'INVALID_INPUT']);
+    expect(await read()).toEqual(before);
+  });
+});
+
 describe('T-S06: crudRoutes without a rule does not start', () => {
   const good = {
     path: '/x',

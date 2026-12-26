@@ -123,13 +123,15 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 
 **Words.** **CRUD** means create, read, update, delete. A **helper** is code written once and used by many.
 
-**`crudRoutes`** (`server/src/common/http/crudRoutes.js`, `crudRoutes` line 45) makes the list, details, create, edit and delete addresses of a simple record. You give two permissions, a scope rule, the input schemas and your own action service.
+**`crudRoutes`** (`server/src/common/http/crudRoutes.js`, `crudRoutes` line 46) makes the list, details, create, edit and delete addresses of a simple record. You give two permissions, a scope rule, the input schemas and your own action service.
 
 | It does | It does not do |
 |---|---|
 | Login, permission, input check | Status rules, transactions, audit entries |
 | 404 for a record of another place, also when an edit would move a record there | Any stock, money or budget rule |
 | Refuses to start without a permission or scope rule (T-S06) | |
+
+**An edit holds only what was sent.** Zod fills in a field's `.default()` when it is missing, even in an edit. `onlySent` (`server/src/common/http/onlySent.js`) removes every field the browser did not send, so your service never overwrites one by accident (F053). A field that is not in the edit schema refuses the whole edit with 422.
 
 Your service must still refuse an edit or delete that the record's status does not allow, for example of a record that was ever submitted.
 
