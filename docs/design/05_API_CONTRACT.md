@@ -181,6 +181,8 @@ The server adds the material, unit, warehouse, number and status by itself.
 
 **M2.1**
 
+The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-0001` (D86). The details of a material, warehouse or user include `history`: who did what and when (D87). A user can be newly given only an existing, active warehouse (D88).
+
 | Endpoint | Permission | Sends | Notes |
 |---|---|---|---|
 | `GET /materials` | `inventory.material.read` |  | List, search, filter, page |

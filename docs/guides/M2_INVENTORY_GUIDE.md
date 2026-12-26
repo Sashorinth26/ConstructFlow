@@ -1,7 +1,7 @@
 # M2 Inventory guide
 
 **Owner:** Member 2 (name not assigned yet)
-**State on 2026-12-25:** all inventory **features** are PLANNED. The local database (F2) your quantity helper (F6) and document numbers (F11) exist, see sections 1.1 to 1.3.
+**State on 2026-12-26:** materials (M2.1) and the warehouse records of M2.2 are built and tested (pull request 10). Stock and every other inventory feature are PLANNED.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -154,7 +154,7 @@ await transactions.run(async (session) => { /* save the order with this number *
 
 ### 1.4 Your service contracts (step F15)
 
-**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/contracts/`.
+**State:** Implemented (pull request 9) and Tested. Tests: `server/tests/contracts/`.
 
 A **fake** is a small stand-in for a service that is not written yet. It keeps its data in memory. A **contract test** states what the service must do: the fake passes it now, and your real service must pass the same tests later. Fakes are deleted at IC2.
 
@@ -228,7 +228,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | When pull request 10 is merged | Yes | pull request 10 |
 
 - **Problem:** The same material has different names and units in different places.
 - **Why we need it:** Quantities can be compared only when the unit is fixed.
@@ -258,20 +258,20 @@ Every feature has the same headings, so you can find answers quickly. API answer
 **Example request:** `POST /api/v1/materials`
 
 ```json
-{ "name": "Portland cement 50 kg", "category": "CEMENT", "unit": "BAG", "decimals": 0 }
+{ "name": "Portland cement 50 kg", "category": "CEMENT_CONCRETE", "unit": "BAG", "decimals": 0 }
 ```
 
 **Answer:** `{ "data": { "id": "...", "code": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
 | Pages | `client/src/modules/inventory/pages/` | The screens above |
-| Calls to the server | `client/src/modules/inventory/api/materialApi.js` | Sends requests and refreshes lists |
+| Calls to the server | `client/src/modules/inventory/api/inventoryApi.js` | Sends requests and refreshes lists |
 | Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/inventory/routes/material.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/inventory/controllers/material.controller.js` | Reads the request and calls one action |
+| Controller | `server/src/modules/inventory/controllers/activation.controller.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/inventory/actions/MaterialActions.js` | Class `MaterialActions`. Runs each action in one transaction |
 | Model | `server/src/modules/inventory/models/material.model.js` | Shape of the record in MongoDB |
 
@@ -319,13 +319,27 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Show it in the viva.** Show why the unit field is locked on a used material.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough**
+
+**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The page | `MaterialListPage`, `client/src/modules/inventory/pages/MaterialListPage.jsx:25` | Gives columns and filters to the shared `RecordListPage` |
+| The form | `MaterialForm`, `client/src/modules/inventory/components/MaterialForm.jsx:12` | A new material sends all fields; an edit sends only the changed ones and the version |
+| The addresses | `materialRoutes`, `server/src/modules/inventory/routes/material.routes.js:13` | Made by `crudRoutes`: login, permission, input check |
+| Create | `create`, `server/src/modules/inventory/actions/MasterDataActions.js:104` | Takes the code `MAT-0001` first, then saves record and audit entry in one transaction |
+| Edit | `update`, `server/src/modules/inventory/actions/MasterDataActions.js:130` | Refuses an old version with 409 `OLD_VERSION`, so two people cannot overwrite each other |
+| Unit rule | `check`, `server/src/modules/inventory/actions/MaterialActions.js:19` | Decimals fit the unit (D71); unit and decimals locked after first use (D14) |
+| Other modules | `get`, `server/src/modules/inventory/records/MaterialRecords.js:27` | Passes the same contract tests as its fake |
+
+**The nine categories** are in `shared/src/inventory/categories.js` (D85). **Nothing sets `firstUsedAt` yet:** the first feature that uses a material must do it (F055).
 
 ### M2.2 Warehouses and stock levels
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Warehouse records: yes. Stock: no | Warehouse records when pull request 10 is merged | Warehouse records: yes | pull request 10 |
 
 - **Problem:** Nobody knows how much stock each warehouse really has.
 - **Why we need it:** Buying and sending depend on correct stock.
@@ -366,15 +380,15 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Answer:** `{ "data": { "id": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files** (the stock files are planned)
 
 | Layer | File | Job |
 |---|---|---|
 | Pages | `client/src/modules/inventory/pages/` | The screens above |
-| Calls to the server | `client/src/modules/inventory/api/warehouseApi.js` | Sends requests and refreshes lists |
+| Calls to the server | `client/src/modules/inventory/api/inventoryApi.js` | Sends requests and refreshes lists |
 | Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/inventory/routes/warehouse.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/inventory/controllers/warehouse.controller.js` | Reads the request and calls one action |
+| Controller | `server/src/modules/inventory/controllers/activation.controller.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/inventory/actions/WarehouseActions.js` | Class `WarehouseActions`. Runs each action in one transaction |
 | Model | `server/src/modules/inventory/models/warehouse.model.js` | Shape of the record in MongoDB |
 
@@ -450,7 +464,19 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Show it in the viva.** Show available stock and explain the suggestion of 200.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+#### M2.2 code walkthrough: the warehouse records only
+
+Stock balances, opening stock, levels and movements are not built.
+
+**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: the same three files as M2.1, and `server/tests/contracts/`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The page | `WarehouseListPage`, `client/src/modules/inventory/pages/WarehouseListPage.jsx:19` | List and side panel |
+| The addresses | `warehouseRoutes`, `server/src/modules/inventory/routes/warehouse.routes.js:11` | A warehouse is itself a place: a storekeeper or warehouse manager sees only their own, others get 404 |
+| Asked by other code | `requireActiveWarehouse`, `server/src/modules/inventory/records/StockRecords.js:17` | Used when a user is given a warehouse (F038) |
+
+**Not built: "refused while it holds stock".** There is no stock, so a warehouse can always be deactivated now. The stock feature must add the check (F054).
 
 ### M2.3 Goods receipts
 
@@ -1258,6 +1284,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 |---|---|---|---|---|---|
 | 2026-12-25 | F11: document numbers (1.3) | Owned by M2. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F15: inventory fakes and contract tests (1.4) | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | M2.1 materials and the warehouse records of M2.2 | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1266,3 +1293,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Added section 1.3 about step F11 |
 | 2026-12-26 | Added section 1.4 about step F15 |
+| 2026-12-26 | M2.1 and M2.2: walkthroughs for the built parts |

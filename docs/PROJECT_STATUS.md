@@ -1,10 +1,10 @@
 # Project status
 
 **Updated:** 2026-12-26
-**Current phase:** Phase 1, foundation. F1 to F13 and F036 are Implemented (pull requests 1 to 8). F037, F14, F15, F16 and checkpoint IC1 are written and tested, and wait for pull request 9 to be merged
-**Application code:** no business features yet. Login, users, permissions, audit log, website shell. On `shared/finish-foundation`: collection owners, `crudRoutes`, `statusChange`, fakes and contracts, `docs:check`
+**Current phase:** Phase 2 started. F1 to F16, F036, F037 and checkpoint IC1 are Implemented (pull requests 1 to 9). The users page, materials and warehouses are written and tested, and wait for the user's review and the merge of pull request 10
+**Application code:** login, users, permissions, audit log and website shell, the shared helpers, fakes and contracts. On `m2/materials-warehouses-users`: users page, materials, warehouse records, shared list components. No stock, purchasing, site or finance feature
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** merge pull request 9 (D82 accepted). Then Phase 2
+**Next step:** the user reviews pull request 10 in the browser. Then the next Phase 2 feature: projects, sites and phases (proposed)
 
 ## Readiness
 
@@ -44,8 +44,8 @@
 | Phase | State |
 |---|---|
 | 0 Finish the design | Done |
-| 1 Foundation | F1 to F13 done; F037, F14 to F16 and IC1 waiting for merge |
-| 2 Master data and one thin flow | Not started |
+| 1 Foundation | Done: F1 to F16 and IC1 |
+| 2 Master data and one thin flow | In progress: users, materials, warehouses (waiting for merge) |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |
 | 5 Invoice, payment and corrections | Not started |

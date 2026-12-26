@@ -131,7 +131,7 @@ return this.#repeats.run(repeat, async (session) => { /* check status, post, aud
 
 ### 1.5 Your service contracts (step F15)
 
-**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/contracts/`.
+**State:** Implemented (pull request 9) and Tested. Tests: `server/tests/contracts/`.
 
 A **fake** is a small stand-in for a service that is not written yet. It keeps its data in memory. A **contract test** states what the service must do: the fake passes it now, and your real service must pass the same tests later. Fakes are deleted at IC2.
 

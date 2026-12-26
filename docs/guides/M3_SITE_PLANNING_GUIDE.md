@@ -90,8 +90,8 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 | Code, under `client/src/` | What it does |
 |---|---|
 | `app/theme.css` | Every colour, with a name. Tailwind's own colours are switched off. A test refuses colour codes in components |
-| `app/router.jsx`, `routes` line 20 | Which address shows which page |
-| `app/menu.js`, `visibleItems` line 11 | The menu items a user's roles allow |
+| `app/router.jsx`, `routes` line 24 | Which address shows which page |
+| `app/menu.js`, `visibleItems` line 15 | The menu items a user's roles allow |
 | `app/layout/AppShell.jsx`, line 15 | Sidebar, top bar and content. The phone menu opens, takes the keyboard, and closes with Escape, a link or its button |
 | `shared/api/apiClient.js`, `api` line 37 | Adds the CSRF token to changes, turns refusals into `ApiError`, notices an ended session, and says when the server cannot be reached |
 | `shared/ui/states.jsx` | Loading, empty, error and "not allowed". Only the code `UNEXPECTED` shows "Error reference: ..." (D80) |
@@ -119,7 +119,7 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 
 ### 1.3 `crudRoutes` and your contracts (steps F14, F15)
 
-**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged. Tests: `server/tests/api/crudRoutes.test.js` and `server/tests/contracts/`.
+**State:** Implemented (pull request 9) and Tested. Tests: `server/tests/api/crudRoutes.test.js` and `server/tests/contracts/`.
 
 **Words.** **CRUD** means create, read, update, delete. A **helper** is code written once and used by many.
 
@@ -136,6 +136,25 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 Your service must still refuse an edit or delete that the record's status does not allow, for example of a record that was ever submitted.
 
 **Your part of the contracts (F15).** `FakeProjectRecords.js`, `FakeRequestRecords.js` and `FakeSiteStockRecords.js` in `server/tests/fakes/site/`. A **fake** is a small stand-in that keeps its data in memory. A **contract test** states what a service must do; the fake passes it now and your real service must pass it later. The fields are in `design/05_API_CONTRACT.md`, section 5.
+
+### 1.4 Shared list components
+
+**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: `client/src/tests/pages.test.jsx`.
+
+| Component, in `client/src/shared/ui/` | What it is |
+|---|---|
+| `DataTable.jsx` | The list; on a phone each row is a card |
+| `FilterBar.jsx`, `Pagination.jsx` | Search, filters and pages, all done by the server |
+| `SidePanel.jsx` | The panel beside the list; it takes the whole screen on a phone |
+| `SelectField.jsx`, `StatusBadge.jsx` | A drop-down, and "Active" or "Inactive" in words |
+| `ConfirmDialog.jsx`, `ReasonDialog.jsx` | A question before a step that matters |
+| `HistoryList.jsx` | Who changed the record, and when |
+| `RecordListPage.jsx` | All of these put together, used by the three pages (`RecordListPage` line 24) |
+| `useRecordForm.js` | Sends only changed fields, and shows the server's field errors (`useRecordForm` line 9) |
+
+**Unsaved changes.** Closing the panel, choosing another record or leaving the page asks first. **Two people at once:** the second gets "Somebody else changed this", and the panel loads the new values.
+
+**Using it for your module:** give `RecordListPage` your columns, filters, six API calls (`client/src/shared/api/recordApi.js`) and a form.
 
 ## 2. What happens when you click a button
 
@@ -1230,6 +1249,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F13: website shell (1.2) | Owned by M3. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F13 review: logo, error reference only for unexpected errors (D80) | Sashorinth Nimalanathan reviewed, decided and provided the logo; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F14 (`crudRoutes`), F15 (M3 fakes) | Owned by M3. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | Shared list components (1.4) | Owned by M3. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1240,3 +1260,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.2 about step F13 |
 | 2026-12-26 | Section 1.2: logo and error reference (D80) |
 | 2026-12-26 | Added section 1.3 about steps F14 and F15 |
+| 2026-12-26 | Added section 1.4 about the list components |

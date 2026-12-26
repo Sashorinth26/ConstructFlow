@@ -18,6 +18,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: module borders and ownership, step F1** (3) | D66 to D68 |
 | **Accepted: working alone for now** (1) | D69 |
 | **Accepted: during the foundation steps** (14) | D70 to D83 |
+| **Accepted: first screens of Phase 2** (5) | D84 to D88 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -318,6 +319,16 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | D81 | Is the reconciliation check due at IC2 or IC3? `BUILD_PHASES.md` and `design/13` section 6 said IC2, `design/13` section 4 said IC3 | It decides whether the `getCheckFigures` methods are needed now | **IC2.** The row in section 4 is corrected. The IC2 hours in `design/13` section 5 were not recalculated | ACCEPTED (user, 2026-12-26) |
 | D82 | Which field names do the service methods use, and which methods does IC2 need? Section 5 named the methods but not their fields | Contract tests fix these names for all four modules | The forward flow only, 35 methods. Names proposed from `design/04` and `design/08`, written in `design/05` section 5 | ACCEPTED (user, 2026-12-26) |
 | D83 | May a costing event carry a price for opening stock? `design/08` said the caller sends no price; D15 needs a typed unit cost | M4 has no other way to learn it | Yes, `unitCostCents`, for `OPENING_STOCK` only | ACCEPTED (user, 2026-12-26) |
+
+### First screens of Phase 2
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D84 | When are the screens built? `design/13` puts them at IC3 and IC5 | The user develops alone and reviews every feature in the browser | Build each screen with its feature: users, materials and warehouses now | ACCEPTED (user, 2026-12-26) |
+| D85 | Which values has the material category, a "fixed list" in `design/04`? | Budgets are split by it later | Cement and concrete, Aggregates, Steel, Masonry, Timber, Plumbing, Electrical, Finishes, Other | ACCEPTED (user, 2026-12-26) |
+| D86 | Where does the `code` of a material or warehouse come from? | It is unique, and no endpoint sends it | The server numbers it: `MAT-0001`, `WH-0001`, with no year, never reused or edited | ACCEPTED (user, 2026-12-26) |
+| D87 | What is the "history" of a record with no approvals? | `design/06` puts a history on every details panel | From the audit log: who did what and when, for anybody who may read the record | ACCEPTED (user, 2026-12-26) |
+| D88 | May a user be given an unknown or inactive warehouse? (F038) | The design did not say | No, not newly. One the user already has stays | ACCEPTED (user, 2026-12-26) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 

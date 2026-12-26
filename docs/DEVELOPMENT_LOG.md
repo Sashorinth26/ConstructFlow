@@ -265,6 +265,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **After the review:** an edit through `crudRoutes` keeps only the fields that were sent (F053, test written first). D82 accepted by the user.
 - **Not done:** no business feature. `server/dev/container.dev.js` was not created: there is nothing to run with fakes yet. D82 is open. F052. The install guide was not tried on a second laptop. The user's `.env`, administrator and database were not touched.
 
+## 2026-12-26: Users page, materials and warehouses (first features of Phase 2)
+
+- **Phase:** 2
+- **Member:** users page M1, materials and warehouses M2, shared list components M3. Sashorinth Nimalanathan directed and decided (D84 to D88); Claude Code wrote the code, tests and documents.
+- **Done:** merged pull request 9. Materials and warehouses on server and website. Users page. Record history. Only existing, active warehouses for users (F038, warehouses). Real `MaterialRecords`, and `StockRecords` with `requireActiveWarehouse` only, both on the contract tests of their fakes.
+- **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and 14 browser tests; results are in pull request 10. New checks were switched off one at a time; one had no test (history of refused attempts), which was added.
+- **Not done:** no stock, opening stock or export. "Refused while it holds stock" is not built (F054). F055, F056. No package added. The user's `.env`, administrator and database were not touched.
+
 ## Entry format
 
 ```

@@ -516,7 +516,7 @@ Unique and search indexes: purchase order.
 |---|---|
 | code | text, **unique** |
 | name | text |
-| category | fixed list |
+| category | fixed list: CEMENT_CONCRETE, AGGREGATES, STEEL, MASONRY, TIMBER, PLUMBING, ELECTRICAL, FINISHES, OTHER (D85) |
 | unit | fixed list |
 | decimals | 0 to 3 |
 | firstUsedAt | time, locks unit and decimals |
