@@ -25,6 +25,7 @@
     "start": "npm start --workspace server",
     "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
     "test": "vitest run",
-    "test:e2e": "playwright test --config e2e/playwright.config.js"
+    "test:e2e": "playwright test --config e2e/playwright.config.js",
+    "docs:check": "node scripts/docs-check.js"
   }
 }

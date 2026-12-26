@@ -88,7 +88,7 @@ On each later request `load` (line 69) reads the session and the user again. It 
 
 **Temporary password:** made by the server, returned once, saved only as a hash. Until it is changed, only change-password, me and logout work.
 
-**Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 128); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 109) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
+**Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 135); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 116) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
 
 **First administrator:** `npm run create-admin`. It asks for name, email and the password twice, and does not show the password. The question is given to Node's `readline` as its prompt (`scripts/create-admin.js`, `createPrompter`), because `readline` draws the line again after Backspace or an arrow key. Before this fix it wrote `>` over the question (F050). A test in `createAdmin.test.js` reads the screen as a terminal would.
 
@@ -123,7 +123,7 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
 
 ### 1.5 Login and password pages (step F13)
 
-**State:** written on `m3/website-shell` and Tested. Implemented when pull request 8 is merged. Tests: `client/src/tests/login.test.jsx` (7) and `e2e/website.spec.js`.
+**State:** Implemented (pull request 8) and Tested. Tests: `client/src/tests/login.test.jsx` (7) and `e2e/website.spec.js`.
 
 | File in `client/src/auth/` | What it does |
 |---|---|

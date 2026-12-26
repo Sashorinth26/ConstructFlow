@@ -123,7 +123,7 @@ A material may allow fewer decimals than its unit, never more.
 |---|---|
 | Read typed text. Refuses numbers that are not text, words, negatives, zero, too many decimals and more than 1,000,000 (D72) | `Quantity.parse`, `shared/src/quantity.js:52` |
 | Read a saved number | `fromThousandths`, `shared/src/quantity.js:73` |
-| `add`, `subtract`, `compare`: only the same unit, never below zero | `shared/src/quantity.js:93` |
+| Only the same unit, never below zero | `add`, `shared/src/quantity.js:105`; `subtract`, `shared/src/quantity.js:111`; `compare`, `shared/src/quantity.js:117` |
 | Show as text | `toText`, `shared/src/quantity.js:123` |
 
 ```js

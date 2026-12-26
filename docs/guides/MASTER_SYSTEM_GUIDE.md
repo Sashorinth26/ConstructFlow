@@ -107,7 +107,7 @@ All details: `design/01_ARCHITECTURE.md`.
 | | `resolveImport` (27) | Works out which file an import points to |
 | | `findBorderProblem` (42) | Decides whether that import is allowed |
 | | `create` (103) | Calls the check for `import`, `export ... from`, `import()` and `require` |
-| `scripts/lint-rules/data-borders.js` | `create` (44) | Reports database side roads in `server/src/modules/` |
+| `scripts/lint-rules/data-borders.js` | `create` (56) | Reports database side roads in `server/src/modules/` |
 | `scripts/lint-rules/static-string.js` | `staticString` (3) | Reads a text that is known without running the code |
 | `eslint.config.js` | | Switches both rules on. `noInlineConfig` makes comments such as `eslint-disable` useless |
 
@@ -984,7 +984,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 21): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 22): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1089,36 +1089,70 @@ Then close and reopen VS Code, so that the terminal can find `gitleaks`.
 
 ## 16. Install and run
 
-With Docker Desktop running, in the project folder (PowerShell). The first four steps are needed once:
+**State:** Implemented (step F16, first version) and tried on **one** Windows laptop. **It will be completed, and tested on a second laptop before the members use it, after the whole system is finished.** There are no business features or demo data yet: you can log in and see your own account.
+
+All commands are for PowerShell, in the project folder.
+
+### 1. Programs you need
+
+| Program | Why | Check |
+|---|---|---|
+| Node.js 22 (22.13 or newer) or 24 | Runs the server and the website | `node --version` |
+| Docker Desktop, started | Runs the database | `docker --version` |
+| Git | Only to clone. Not needed with the ZIP | `git --version` |
+| Google Chrome and Microsoft Edge | Only for the browser tests | |
+
+### 2. Get the code
+
+Choose one:
+
+- **Clone:** `git clone https://github.com/Sashorinth26/ConstructFlow.git`, then `cd ConstructFlow`.
+- **ZIP:** on the GitHub page press **Code**, then **Download ZIP**. Unpack it, and open PowerShell in the unpacked folder (the one that holds `package.json`). A ZIP has no history: you cannot send changes back with it.
+
+### 3. Set up, once
 
 ```powershell
-npm ci                          # install the packages
-Copy-Item .env.example .env     # settings; never commit .env
-docker compose up -d --wait     # start the development database
-npm run create-admin            # asks name, email and password
-npm run dev                     # start server and website; Ctrl+C stops both
+npm ci                          # install exactly the listed packages
+Copy-Item .env.example .env     # your settings; never commit .env
+docker compose up -d --wait     # start your own database
+npm run create-admin            # asks name, email and a password twice
 ```
 
-Then open `http://localhost:5173`. Write `localhost`, not `127.0.0.1`: the server accepts changes only from the address in `APP_ORIGIN`. A copy of `.env.example` works without changes. `npm start` still starts the server alone. `docker compose down` stops the database and keeps the data. The database is for development only: no password, reachable from this computer only. The demo database needs a login.
+A copy of `.env.example` works without changes. It holds no password.
 
-| Problem | What to do |
+### 4. Start
+
+```powershell
+npm run dev                     # server and website; Ctrl+C stops both
+```
+
+Open `http://localhost:5173`. Write `localhost`, not `127.0.0.1`: the server accepts changes only from the address in `APP_ORIGIN`. Next time only Docker Desktop, `docker compose up -d --wait` and `npm run dev` are needed. `docker compose down` stops the database and keeps the data. The database is for development only: no password, reachable from this computer only.
+
+### 5. Tests
+
+```powershell
+npm run lint          # code rules, also the borders between modules
+npm run docs:check    # the guides name only things that exist
+npm test              # automatic tests; Docker must run
+npm run test:e2e      # browser tests; Docker, Chrome and Edge
+```
+
+The tests make their own throw-away databases and never touch yours.
+
+### 6. Common problems on Windows
+
+| What you see | What to do |
 |---|---|
-| `APP_ORIGIN is missing` | Copy `.env.example` to `.env` |
-| `Cannot connect to the database` | Start Docker Desktop, then `docker compose up -d --wait` |
-| `Port 5173 is already in use` or the port message of the server | Stop the program that uses it, or change `APP_ORIGIN` or `PORT` in `.env` |
+| `npm.ps1 cannot be loaded because running scripts is disabled` | Type `npm.cmd` instead of `npm` |
+| `failed to connect to the docker API` or `Cannot connect to the Docker daemon` | Start Docker Desktop and wait until it says it is running |
+| `ports are not available` for 27017 | Another MongoDB uses the port. Stop it (Windows "Services", MongoDB) |
+| `Cannot connect to the database` | `docker compose up -d --wait` |
+| `APP_ORIGIN is missing` or `Wrong settings` | Copy `.env.example` to `.env` again |
+| `Port 5173 is already in use`, or the port in PORT is used | Is `npm run dev` still running in another window? Stop it there |
 | "This request did not come from the application" | Open the exact address in `APP_ORIGIN` |
-
-**State:** database Implemented (pull request 3), tried on one laptop, see the M2 guide, section 1.1. Server start Implemented (pull request 4), see the M4 guide, section 1.1. Planned steps for the whole application:
-
-1. Install Node.js (current LTS), Git and Docker Desktop.
-2. Copy the repository with Git.
-3. Copy `.env.example` to `.env`. Never commit `.env`.
-4. Install the packages.
-5. Start the database.
-6. Load the demo data.
-7. Start website and server, then log in with a demo user (demo data is not there yet).
-
-Step 6 is planned.
+| `create-admin` says an administrator already exists | Log in with it. There is only one first administrator |
+| `EPERM` or `EBUSY` during `npm ci` | Close `npm run dev` and VS Code, then try again. Do not keep the folder inside OneDrive |
+| The browser tests say a browser is not found | Install Google Chrome. Edge comes with Windows |
 
 ## 17. Testing
 

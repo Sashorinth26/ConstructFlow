@@ -48,12 +48,12 @@ flowchart LR
 
 | Step | Code | If it fails |
 |---|---|---|
-| 1. Read the settings | `readEnv`, `server/src/config/env.js:30` | Stops and names every missing or wrong setting, never its value |
-| 2. Connect | `connect`, `server/src/startServer.js:38` | "Cannot connect to the database" |
-| 3. Try a transaction | `assertTransactions`, `server/src/startServer.js:21` | "The database does not support transactions" (T-A01) |
-| 4. Listen | `listen`, `server/src/startServer.js:47` | "The port ... is already used" |
+| 1. Read the settings | `readEnv`, `server/src/config/env.js:34` | Stops and names every missing or wrong setting, never its value |
+| 2. Connect | `connect`, `server/src/startServer.js:39` | "Cannot connect to the database" |
+| 3. Try a transaction | `assertTransactions`, `server/src/startServer.js:22` | "The database does not support transactions" (T-A01) |
+| 4. Listen | `listen`, `server/src/startServer.js:48` | "The port ... is already used" |
 
-`startServer` (`server/src/startServer.js:63`) runs steps 2 to 4 and gives back `stop`. `main` in `server/src/server.js:7` calls it, and on Ctrl+C or `SIGTERM` (a request to stop) finishes the running requests, closes the database and ends. After 10 seconds it ends anyway.
+`startServer` (`server/src/startServer.js:64`) runs steps 2 to 4 and gives back `stop`. `main` in `server/src/server.js:7` calls it, and on Ctrl+C or `SIGTERM` (a request to stop) finishes the running requests, closes the database and ends. After 10 seconds it ends anyway.
 
 **Why try a real transaction?** Only the database knows if it can do one. A database that is not a replica set refuses even a transaction that only reads.
 
@@ -75,11 +75,11 @@ const result = await transactions.run(async (session) => {
 
 | Rule | Code |
 |---|---|
-| `run` opens the transaction, commits, and always closes the session | `server/src/common/transactions/TransactionRunner.js:35` |
-| An error in your work cancels everything | `server/src/common/transactions/TransactionRunner.js:65` |
-| Only a **temporary conflict** repeats the work, at most 5 times, then 409 `TRY_AGAIN` (D73) | `server/src/common/transactions/TransactionRunner.js:51` |
-| A lost answer to a commit repeats only the commit | `server/src/common/transactions/TransactionRunner.js:80` |
-| A `run` inside a `run` is refused | `server/src/common/transactions/TransactionRunner.js:38` |
+| `run` opens the transaction, commits, and always closes the session | `server/src/common/transactions/TransactionRunner.js:38` |
+| An error in your work cancels everything | `server/src/common/transactions/TransactionRunner.js:74` |
+| Only a **temporary conflict** repeats the work, at most 5 times, then 409 `TRY_AGAIN` (D73) | `server/src/common/transactions/TransactionRunner.js:54` |
+| A lost answer to a commit repeats only the commit | `server/src/common/transactions/TransactionRunner.js:83` |
+| A `run` inside a `run` is refused | `server/src/common/transactions/TransactionRunner.js:41` |
 
 **Because the work may run twice**, never send an email, write a file or change a variable outside it. **A call without `session` is not part of the transaction** and stays saved even when everything else is cancelled. The helper cannot detect that; review and tests must.
 

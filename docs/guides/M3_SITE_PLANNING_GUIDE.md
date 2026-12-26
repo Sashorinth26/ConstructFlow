@@ -1,7 +1,7 @@
 # M3 Site planning and utilization guide
 
 **Owner:** Member 3 (name not assigned yet)
-**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are Implemented, and the website shell (step F13) is written and tested, see sections 1.1 and 1.2.
+**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are Implemented, and the website shell (step F13) is Implemented, see sections 1.1 and 1.2.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:15` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:22` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -83,7 +83,7 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 
 ### 1.2 Website shell (step F13)
 
-**State:** written on `m3/website-shell` and Tested. Implemented when pull request 8 is merged. Tests: `client/src/tests/` (30) and `e2e/website.spec.js` (3 tests, each in Chrome and Edge).
+**State:** Implemented (pull request 8) and Tested. Tests: `client/src/tests/` (30) and `e2e/website.spec.js` (3 tests, each in Chrome and Edge).
 
 **Words.** **React** builds the page from small pieces called **components**. A **router** chooses the page from the address. **Tailwind** styles with class names. The **API client** is the one file that talks to the server. A **proxy** passes a request on to another program.
 
