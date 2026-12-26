@@ -316,6 +316,12 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** the budget history sends the names of changed fields only, never amounts; this was already so. The user and project histories hold no budget amount.
 - **Note:** no real user can read the audit log and be limited to certain projects (only the administrator, who has no other role, and the auditor, who sees all). That rule is tested directly on the class.
 
+## 2026-12-26: Pull request 13 merged, new way of working, manual test plan
+
+- **Phase:** 2
+- **Member:** all four components. Sashorinth Nimalanathan accepted pull request 13 on the technical review and the automated tests, and decided D114; Claude Code merged it and wrote the plan.
+- **Done:** `docs/MANUAL_ACCEPTANCE_TEST_PLAN.md` (no test performed: all Not Tested or Blocked), `docs/AUTOMATED_TEST_RESULTS.md`, and a check in `docs:check` for unique test IDs and a true summary.
+
 ## Entry format
 
 ```
