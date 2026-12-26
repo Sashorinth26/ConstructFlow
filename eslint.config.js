@@ -1,5 +1,6 @@
 // Lint settings for the whole repository. ESLint reads code without running it.
 import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 
@@ -42,6 +43,14 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    // React's rules for hooks: the common mistakes with state and effects.
+    extends: [reactHooks.configs.flat.recommended],
+  },
+
+  // Browser tests run in Node.js, with small pieces that run inside the page.
+  {
+    files: ['e2e/**/*.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 
   // Shared code runs on the server and in the browser, so only names that exist in both.
