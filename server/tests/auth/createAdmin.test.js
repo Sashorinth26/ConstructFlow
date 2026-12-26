@@ -34,6 +34,30 @@ beforeEach(() => inDatabase((db) => db.collection('users').deleteMany({})));
 
 const PASSWORD = 'Blue-kettle-41-river';
 
+// The lines a person sees. A terminal obeys codes that move the cursor and erase, so
+// text that was written can be gone again.
+function visibleLines(written) {
+  const lines = [''];
+  let row = 0;
+  let column = 0;
+  // eslint does not allow a control character inside a pattern, so it is built here.
+  const tokens = new RegExp(`${String.fromCharCode(27)}\\[(\\d*)([A-Za-z])|\r|\n|.`, 'gs');
+  for (const [token, count, code] of written.matchAll(tokens)) {
+    if (code === 'G') column = Number(count || 1) - 1;
+    else if (code === 'J') lines.splice(row, Infinity, lines[row].slice(0, column));
+    else if (code === 'A') row = Math.max(0, row - Number(count || 1));
+    else if (code === 'C') column += Number(count || 1);
+    else if (code === 'D') column -= Number(count || 1);
+    else if (token === '\r') column = 0;
+    else if (token === '\n') lines[++row] ??= '';
+    else {
+      lines[row] = lines[row].padEnd(column).slice(0, column) + token + lines[row].slice(column + 1);
+      column += 1;
+    }
+  }
+  return lines;
+}
+
 // Behaves like a person at a terminal: waits for each question, then types the answer.
 async function type(answers, args = []) {
   const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => {} });
@@ -71,6 +95,25 @@ describe('create-admin', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ roles: ['AD'], active: true, mustChangePassword: false });
     expect(JSON.stringify(saved)).not.toContain(PASSWORD);
+  }, 60_000);
+
+  it('keeps all four questions visible when answers are corrected', async () => {
+    const BACKSPACE = '\x7f';
+    const LEFT = `${String.fromCharCode(27)}[D`;
+    const corrected = answers(`${PASSWORD}x${BACKSPACE}`, PASSWORD);
+    corrected[0][1] = `Firsx${BACKSPACE}t Admin`;
+    // One letter too many in the middle: move back to it with the arrow key and erase it.
+    corrected[1][1] = `first@exaample.test${LEFT.repeat(9)}${BACKSPACE}`;
+    const result = await type(corrected);
+    expect(result.code).toBe(0);
+    const lines = visibleLines(result.screen);
+    expect(lines.slice(0, 4)).toEqual([
+      'Full name: First Admin',
+      'Email: first@example.test',
+      'Password (at least 12 characters, not shown): ',
+      'Password again: ',
+    ]);
+    expect(result.screen).not.toContain(PASSWORD);
   }, 60_000);
 
   it.each([

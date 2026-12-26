@@ -27,7 +27,11 @@ export function createPrompter(input, output) {
   const lines = reader[Symbol.asyncIterator]();
 
   async function ask(question, { secret = false } = {}) {
-    output.write(question);
+    // The question must be readline's own prompt. readline draws the whole line again
+    // after Backspace or an arrow key, and with another prompt ("> ") it would wipe
+    // the question out.
+    reader.setPrompt(question);
+    reader.prompt();
     hidden = secret;
     const { value, done } = await lines.next();
     hidden = false;
