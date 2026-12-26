@@ -40,11 +40,15 @@ event:
   from, to        locations
   projectId       only when a site is involved
   accepted, missing  only when a delivery is confirmed
+  orderLineId     only for a goods receipt: where M4 reads the price
+  unitCostCents   only for opening stock (D83)
 ```
 
 Rules:
 
-1. The caller sends **no price and no value**. For a goods receipt, M4 reads the order price from M1's service.
+1. The caller sends **no price and no value**. For a goods receipt, M4 reads the order price from M1's service. **The one exception is opening stock (D83):** its unit cost is typed by the warehouse manager (D15) and exists nowhere else, so the event carries `unitCostCents`. Any other event with a price is refused.
+
+The event types IC2 needs are `OPENING_STOCK`, `GOODS_RECEIPT`, `ISSUE_SENT` and `SITE_RECEIPT`. A place is `{ type, id }` with type `OPENING`, `SUPPLIER`, `WAREHOUSE`, `IN_TRANSIT` (id: the issue line) or `SITE` (D82).
 2. The caller changes its quantity first. If that fails, costing is never called.
 3. Quantity, value, document and audit entry are saved in **one transaction**. If costing fails, everything is cancelled.
 4. `sourceType + sourceId + sourceLineId + type` is unique in the database. The same event can never be costed twice.

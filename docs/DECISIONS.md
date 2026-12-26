@@ -17,8 +17,8 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: last rules before development** (6) | D60 to D65 |
 | **Accepted: module borders and ownership, step F1** (3) | D66 to D68 |
 | **Accepted: working alone for now** (1) | D69 |
-| **Accepted: during the foundation steps** (11) | D70 to D80 |
-| **Open** | None. Questions for people outside the project are in section D |
+| **Accepted: during the foundation steps** (13) | D70 to D81, D83 |
+| **Open** | D82, waiting for the review of pull request 9. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
 
@@ -310,6 +310,14 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | ID | Question | Why it matters | Decision | Status |
 |---|---|---|---|---|
 | D80 | When does the website show the request ID? | It was shown under every error, also a wrong password, where it only confuses | Only for the error code `UNEXPECTED`, in small text as "Error reference: ...". Not for a wrong password, a locked login, wrong input, not allowed or no connection. Only what the website shows changes: the server still sends the request ID in every answer and writes it in its log | ACCEPTED (user, 2026-12-26) |
+
+### Service contracts, decided in step F15
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D81 | Is the reconciliation check due at IC2 or IC3? `BUILD_PHASES.md` and `design/13` section 6 said IC2, `design/13` section 4 said IC3 | It decides whether the `getCheckFigures` methods are needed now | **IC2.** The row in section 4 is corrected. The IC2 hours in `design/13` section 5 were not recalculated | ACCEPTED (user, 2026-12-26) |
+| D82 | Which field names do the service methods use, and which methods does IC2 need? Section 5 named the methods but not their fields | Contract tests fix these names for all four modules | The forward flow only, 35 methods. Names proposed from `design/04` and `design/08`, written in `design/05` section 5 | **OPEN**: proposed in pull request 9, the user approves it in review |
+| D83 | May a costing event carry a price for opening stock? `design/08` said the caller sends no price; D15 needs a typed unit cost | M4 has no other way to learn it | Yes, `unitCostCents`, for `OPENING_STOCK` only | ACCEPTED (user, 2026-12-26) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 

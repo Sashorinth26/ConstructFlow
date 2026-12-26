@@ -1,0 +1,97 @@
+// Fake of StockRecords (05_API_CONTRACT.md, section 5). Owner: M2. Deleted at IC2.
+import { ConflictError } from '../../../src/common/errors/errors.js';
+import { copy, find, requireSession } from '../fake.js';
+
+export class FakeStockRecords {
+  // warehouses: { warehouseId, code, name, active }
+  // balances:   { warehouseId, materialId, onHandQuantity, reservedQuantity }
+  constructor({ warehouses, balances } = {}) {
+    this.warehouses = copy(warehouses);
+    this.balances = copy(balances);
+    this.reservations = new Map(); // "request line|warehouse|material" -> thousandths
+    this.sources = new Set();
+    this.accepted = new Map(); // order line -> thousandths
+  }
+
+  #balance({ warehouseId, materialId }) {
+    let balance = this.balances.find((b) => b.warehouseId === warehouseId && b.materialId === materialId);
+    if (!balance) {
+      balance = { warehouseId, materialId, onHandQuantity: 0, reservedQuantity: 0 };
+      this.balances.push(balance);
+    }
+    return balance;
+  }
+
+  // In: warehouse. Out: { warehouseId, code, name }. Only for NEW work (D61). Read only.
+  // Errors: NOT_FOUND, WRONG_STATUS (inactive).
+  async requireActiveWarehouse(warehouseId) {
+    const { active, ...warehouse } = find(this.warehouses, 'warehouseId', warehouseId);
+    if (!active) throw new ConflictError('WRONG_STATUS', 'This warehouse is inactive.');
+    return warehouse;
+  }
+
+  // In: { siteRequestId, siteRequestLineId, warehouseId, materialId } and thousandths.
+  // Out: { reservedQuantity } really reserved now, which may be less than asked, or 0.
+  async reserve(requestLine, quantity, session) {
+    requireSession(session);
+    const balance = this.#balance(requestLine);
+    const reserved = Math.max(0, Math.min(quantity, balance.onHandQuantity - balance.reservedQuantity));
+    balance.reservedQuantity += reserved;
+    const key = `${requestLine.siteRequestLineId}|${requestLine.warehouseId}|${requestLine.materialId}`;
+    this.reservations.set(key, (this.reservations.get(key) ?? 0) + reserved);
+    return { reservedQuantity: reserved };
+  }
+
+  #once({ sourceType, sourceId, sourceLineId }) {
+    const source = `${sourceType}|${sourceId}|${sourceLineId}`;
+    if (this.sources.has(source)) throw new ConflictError('DUPLICATE_NUMBER', 'This was already posted.');
+    this.sources.add(source);
+  }
+
+  // Goods come in. In: { sourceType, sourceId, sourceLineId, warehouseId, materialId,
+  // quantity, orderLineId (for a goods receipt) }. Out: the new balance
+  // { onHandQuantity, reservedQuantity }. Errors: DUPLICATE_NUMBER for the same source line.
+  async receive(event, session) {
+    requireSession(session);
+    this.#once(event);
+    const balance = this.#balance(event);
+    balance.onHandQuantity += event.quantity;
+    if (event.orderLineId) {
+      this.accepted.set(event.orderLineId, (this.accepted.get(event.orderLineId) ?? 0) + event.quantity);
+    }
+    return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
+  }
+
+  // Goods go out, using the reservation of the request line first. In: { sourceType,
+  // sourceId, sourceLineId, warehouseId, materialId, quantity, siteRequestLineId }.
+  // Out: { onHandQuantity, reservedQuantity, releasedReservation }.
+  // Errors: INSUFFICIENT_STOCK (also: stock reserved for others is not used).
+  async dispatch(event, session) {
+    requireSession(session);
+    const balance = this.#balance(event);
+    const key = `${event.siteRequestLineId}|${event.warehouseId}|${event.materialId}`;
+    const own = this.reservations.get(key) ?? 0;
+    if (event.quantity > own + balance.onHandQuantity - balance.reservedQuantity) {
+      throw new ConflictError('INSUFFICIENT_STOCK', 'Not enough stock in this warehouse.');
+    }
+    this.#once(event);
+    const used = Math.min(own, event.quantity);
+    this.reservations.set(key, own - used);
+    balance.reservedQuantity -= used;
+    balance.onHandQuantity -= event.quantity;
+    return {
+      onHandQuantity: balance.onHandQuantity,
+      reservedQuantity: balance.reservedQuantity,
+      releasedReservation: used,
+    };
+  }
+
+  // Read only, for reconciliation. Out: { balances: [{ warehouseId, materialId,
+  // onHandQuantity, reservedQuantity }], acceptedLines: [{ orderLineId, acceptedQuantity }] }.
+  async getCheckFigures() {
+    return {
+      balances: copy(this.balances),
+      acceptedLines: [...this.accepted].map(([orderLineId, acceptedQuantity]) => ({ orderLineId, acceptedQuantity })),
+    };
+  }
+}

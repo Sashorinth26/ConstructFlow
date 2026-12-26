@@ -509,7 +509,7 @@ Rules for all of them:
 | `OrderRecords.getCheckFigures()`, `RequisitionRecords.getCheckFigures()` | Accepted and billed for each order line, claimed for each request line. Read only | | M4 |
 | `ProcurementApprovals.getWaitingApprovals(user)` | Read only, see below | | Shared page |
 | `RequisitionRecords.getUnorderedRefill(warehouseId, materialId)` | Quantity approved but not ordered | | M2 |
-| `SupplierRecords.requireActive(supplierId)` | Supplier | `WRONG_STATUS` | M1 |
+| `SupplierRecords.requireActive(supplierId)` | Supplier | `NOT_FOUND`, `WRONG_STATUS` | M1 |
 
 ### M2 MaterialRecords, StockRecords, TransitRecords
 
@@ -573,6 +573,48 @@ These methods let a module **see** what it needs. They never change data, never 
 | `getWaitingApprovals(user)` | Every logged-in user | The **owner** filters: only documents the user may approve, in the user's places, and not prepared by the same user. Gives type, number, date and link |
 
 An automatic test (T-G11) will check that none of them writes. A permission is checked on the route, and again by the owner where a `user` is given.
+
+### Methods IC2 needs, and their fields (F15, D82)
+
+**Proposed in pull request 9. The user approves these names when reviewing it (D82).**
+
+The 35 methods of the forward flow, from site request to payment, have a fake and contract tests. Reversals, cancel, close, returns, transfers, replenishment and dashboards are not among them.
+
+Names: `...Id` is an ID, `...Quantity` and `quantity` are whole thousandths, `...Cents` is whole cents. An event's source is `sourceType`, `sourceId`, `sourceLineId`.
+
+| Method | Takes | Gives back |
+|---|---|---|
+| `OrderRecords.getLine` | orderLineId | orderLineId, orderId, orderStatus, supplierId, projectId (null for refill), warehouseId, requisitionLineId, siteRequestLineId, materialId, netUnitPriceCents, orderedQuantity, acceptedQuantity, billedQuantity, closedQuantity |
+| `OrderRecords.addAccepted` | orderLineId, quantity | acceptedQuantity, released |
+| `OrderRecords.addBilled` | orderLineId, quantity | billedQuantity |
+| `OrderRecords.addBilledDelivery` | orderId, cents | unbilledCents of the order |
+| `OrderRecords.getUnbilledDelivery` | projectId | unbilledCents |
+| `OrderRecords.getCheckFigures` | | orderLines: orderLineId, acceptedQuantity, billedQuantity |
+| `RequisitionRecords.getCheckFigures` | | requestLines: siteRequestLineId, claimedQuantity |
+| `SupplierRecords.requireActive` | supplierId | supplierId, code, name |
+| `MaterialRecords.get`, `requireActive` | materialId | materialId, code, name, unit, decimals |
+| `StockRecords.requireActiveWarehouse` | warehouseId | warehouseId, code, name |
+| `StockRecords.reserve` | requestLine: siteRequestId, siteRequestLineId, warehouseId, materialId; quantity | reservedQuantity: what was reserved now |
+| `StockRecords.receive` | event: source, warehouseId, materialId, quantity, orderLineId (goods receipt) | onHandQuantity, reservedQuantity |
+| `StockRecords.dispatch` | event: source, warehouseId, materialId, quantity, siteRequestLineId | onHandQuantity, reservedQuantity, releasedReservation |
+| `StockRecords.getCheckFigures` | | balances: warehouseId, materialId, onHandQuantity, reservedQuantity. acceptedLines: orderLineId, acceptedQuantity |
+| `TransitRecords.confirmIssue` | issueId; lines: issueLineId, acceptedQuantity, missingQuantity, missingReason. Every line of the issue, accepted + missing = dispatched | discrepancies: issueLineId, materialId, missingQuantity |
+| `TransitRecords.getCheckFigures` | | onTheWay: materialId, quantity |
+| `ProjectRecords.requireActiveProject` | projectId, { allowOnHold } | projectId, code, name |
+| `ProjectRecords.requireActiveSite` | siteId, { allowCorrection, allowOnHold } | siteId, projectId, siteName, projectName |
+| `RequestRecords.getLine` | siteRequestLineId | the line's fields in `04_DATA_MODEL.md` with siteRequestId, requestStatus, siteId, projectId, warehouseId, and shortageQuantity |
+| `RequestRecords.addRequisitioned`, `removeRequisitioned`, `addReserved`, `removeReserved` | siteRequestLineId, quantity | shortageQuantity |
+| `RequestRecords.addDispatched` | siteRequestLineId, quantity | openQuantity: still to be sent |
+| `RequestRecords.addReceived` | siteRequestLineId, quantity | openQuantity: still on the way |
+| `RequestRecords.setExpectedPrice` | siteRequestLineId, cents | nothing |
+| `RequestRecords.getCommitted` | projectId | committedCents |
+| `RequestRecords.getCheckFigures` | | requestLines: siteRequestLineId, requisitionedQuantity, reservedQuantity |
+| `SiteStockRecords.receive` | event: source, siteId, materialId, quantity | onHandQuantity |
+| `SiteStockRecords.getCheckFigures` | | balances: siteId, materialId, onHandQuantity |
+| `CostingService.record` | event: `08_MATERIAL_COSTING.md`, section 3 | costEntryId |
+| `CostingService.getExpectedPrice` | materialId | unitPriceCents, or null |
+| `CostingService.getProjectFigures` | projectId | allocatedMaterialCostCents, usableReturnCents, netMaterialCostCents, consumptionCents, wasteCents, returnLossCents, materialExpenseCents, projectTotalCostCents, supplierLiabilityCents, paymentCents |
+| `BudgetRecords.checkAndHold` | projectId, extraCents, source: sourceType, sourceId | availableCents left after it. `BUDGET_EXCEEDED` carries shortfallCents |
 
 ### Shared
 
