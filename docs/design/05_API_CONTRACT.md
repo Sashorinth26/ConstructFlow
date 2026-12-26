@@ -181,7 +181,7 @@ The server adds the material, unit, warehouse, number and status by itself.
 
 **M2.1**
 
-The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-0001` (D86). The details of a material, warehouse or user include `history`: who did what and when (D87). A user can be newly given only an existing, active warehouse (D88).
+The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-0001` (D86). The details of a material, warehouse or user include `history`: who did what and when (D87). A user can be newly given only an existing, active warehouse (D88). Creating or editing with a name that another record of the same kind has is refused: 422 `INVALID_INPUT` on the field `name`, with the code of that record; for an inactive one the message says to activate it (D89).
 
 | Endpoint | Permission | Sends | Notes |
 |---|---|---|---|

@@ -25,13 +25,13 @@ const cement = { materialId: M1, code: 'CEM', name: 'Cement', unit: 'BAG', decim
 describe.each(implementations)('MaterialRecords (%s)', (_name, make) => {
   let service;
   beforeAll(async () => {
-    ({ service } = await make({ materials: [cement, { ...cement, materialId: M2, code: 'OLD', active: false }] }));
+    ({ service } = await make({ materials: [cement, { ...cement, materialId: M2, code: 'OLD', name: 'Old cement', active: false }] }));
   });
   const view = { materialId: M1, code: 'CEM', name: 'Cement', unit: 'BAG', decimals: 0 };
 
   it('get also gives an inactive material, for existing work', async () => {
     expect(await service.get(M1)).toEqual(view);
-    expect(await service.get(M2)).toEqual({ ...view, materialId: M2, code: 'OLD' });
+    expect(await service.get(M2)).toEqual({ ...view, materialId: M2, code: 'OLD', name: 'Old cement' });
     await expect(service.get(M3)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(service.get('not-an-id')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });

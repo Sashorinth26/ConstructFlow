@@ -18,7 +18,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: module borders and ownership, step F1** (3) | D66 to D68 |
 | **Accepted: working alone for now** (1) | D69 |
 | **Accepted: during the foundation steps** (14) | D70 to D83 |
-| **Accepted: first screens of Phase 2** (5) | D84 to D88 |
+| **Accepted: first screens of Phase 2** (6) | D84 to D89 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -329,6 +329,7 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | D86 | Where does the `code` of a material or warehouse come from? | It is unique, and no endpoint sends it | The server numbers it: `MAT-0001`, `WH-0001`, with no year, never reused or edited | ACCEPTED (user, 2026-12-26) |
 | D87 | What is the "history" of a record with no approvals? | `design/06` puts a history on every details panel | From the audit log: who did what and when, for anybody who may read the record | ACCEPTED (user, 2026-12-26) |
 | D88 | May a user be given an unknown or inactive warehouse? (F038) | The design did not say | No, not newly. One the user already has stays | ACCEPTED (user, 2026-12-26) |
+| D89 | May two materials, or two warehouses, have the same name? | The design made only the code unique, so the same material could be entered twice | No. Capital letters and spaces at the start and end do not count, and inactive records count too. The database enforces it. A material and a warehouse may share a name | ACCEPTED (user, 2026-12-26) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 

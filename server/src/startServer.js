@@ -5,17 +5,12 @@ import { createServer } from 'node:http';
 import mongoose from 'mongoose';
 
 import { createApp } from './app.js';
+import { StartError } from './common/errors/StartError.js';
 import { createContainer } from './container.js';
 
 const CONNECT_TIMEOUT_MS = 5000;
 
-// A start problem with a message that is safe to show.
-export class StartError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'StartError';
-  }
-}
+export { StartError };
 
 // A real transaction is tried, because only the database itself knows if it can do one.
 // It only reads, so nothing is created.

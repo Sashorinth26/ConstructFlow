@@ -49,11 +49,11 @@ flowchart LR
 | Step | Code | If it fails |
 |---|---|---|
 | 1. Read the settings | `readEnv`, `server/src/config/env.js:34` | Stops and names every missing or wrong setting, never its value |
-| 2. Connect | `connect`, `server/src/startServer.js:39` | "Cannot connect to the database" |
-| 3. Try a transaction | `assertTransactions`, `server/src/startServer.js:22` | "The database does not support transactions" (T-A01) |
-| 4. Listen | `listen`, `server/src/startServer.js:48` | "The port ... is already used" |
+| 2. Connect | `connect`, `server/src/startServer.js:34` | "Cannot connect to the database" |
+| 3. Try a transaction | `assertTransactions`, `server/src/startServer.js:17` | "The database does not support transactions" (T-A01) |
+| 4. Listen | `listen`, `server/src/startServer.js:43` | "The port ... is already used" |
 
-`startServer` (`server/src/startServer.js:64`) runs steps 2 to 4 and gives back `stop`. `main` in `server/src/server.js:7` calls it, and on Ctrl+C or `SIGTERM` (a request to stop) finishes the running requests, closes the database and ends. After 10 seconds it ends anyway.
+`startServer` (`server/src/startServer.js:59`) runs steps 2 to 4 and gives back `stop`. `main` in `server/src/server.js:7` calls it, and on Ctrl+C or `SIGTERM` (a request to stop) finishes the running requests, closes the database and ends. After 10 seconds it ends anyway.
 
 **Why try a real transaction?** Only the database knows if it can do one. A database that is not a replica set refuses even a transaction that only reads.
 

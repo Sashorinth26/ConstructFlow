@@ -4,7 +4,7 @@
 **Current phase:** Phase 2 started. F1 to F16, F036, F037 and checkpoint IC1 are Implemented (pull requests 1 to 9). The users page, materials and warehouses are written and tested, and wait for the user's review and the merge of pull request 10
 **Application code:** login, users, permissions, audit log and website shell, the shared helpers, fakes and contracts. On `m2/materials-warehouses-users`: users page, materials, warehouse records, shared list components. No stock, purchasing, site or finance feature
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** the user reviews pull request 10 in the browser. Then the next Phase 2 feature: projects, sites and phases (proposed)
+**Next step:** the user reviews pull request 10 in the browser, now with unique names (D89). Do not start projects and sites before that
 
 ## Readiness
 

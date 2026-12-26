@@ -1157,6 +1157,7 @@ The tests make their own throw-away databases and never touch yours.
 
 | What you see | What to do |
 |---|---|
+| "Some records have the same name" | Two materials or two warehouses have one name (D89). The message gives their codes. Rename one with the command below, then `npm run dev` again |
 | `npm.ps1 cannot be loaded because running scripts is disabled` | Type `npm.cmd` instead of `npm` |
 | `failed to connect to the docker API` or `Cannot connect to the Docker daemon` | Start Docker Desktop and wait until it says it is running |
 | `ports are not available` for 27017 | Another MongoDB uses the port. Stop it (Windows "Services", MongoDB) |
@@ -1167,6 +1168,14 @@ The tests make their own throw-away databases and never touch yours.
 | `create-admin` says an administrator already exists | Log in with it. There is only one first administrator |
 | `EPERM` or `EBUSY` during `npm ci` | Close `npm run dev` and VS Code, then try again. Do not keep the folder inside OneDrive |
 | The browser tests say a browser is not found | Install Google Chrome. Edge comes with Windows |
+
+To rename a record when the server does not start because of equal names, change the code and the new name in this command. It changes the database directly, so no history entry is made: use it only for this.
+
+```powershell
+docker exec constructflow-mongo-1 mongosh constructflow --quiet --eval "db.warehouses.updateOne({ code: 'WH-0002' }, { `$set: { name: 'North yard 2' } })"
+```
+
+For a material, write `db.materials` instead of `db.warehouses`.
 
 ## 17. Testing
 
@@ -1321,3 +1330,4 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-26 | The request ID is shown only for an unexpected error (13, D80) |
 | 2026-12-26 | Steps F037, F14 to F16 and checkpoint IC1 (4.2, 16, 17) |
 | 2026-12-26 | Materials, warehouses, users page (1, 17, 21) |
+| 2026-12-26 | Unique names, and what to do if the start names two equal ones (16) |

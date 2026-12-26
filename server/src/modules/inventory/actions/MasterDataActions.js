@@ -1,6 +1,7 @@
 // List, add, edit, deactivate and activate a simple inventory record. Owner: M2.
 // Materials and warehouses work the same way; each says what differs.
-import { AppError, ConflictError, NotFoundError } from '../../../common/errors/errors.js';
+import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../common/errors/errors.js';
+import { SAME_NAME } from '../models/uniqueName.js';
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -26,6 +27,38 @@ export class MasterDataActions {
 
   async prepare() {
     await this.#model.init();
+  }
+
+  // For the start: the names that more than one record has, compared like the index does.
+  // Read only. Each entry reads: materials with the same name: "Cement" (MAT-0001, MAT-0002).
+  async duplicateNames() {
+    const groups = await this.#model
+      .aggregate([
+        { $sort: { code: 1 } },
+        { $group: { _id: { $trim: { input: '$name' } }, name: { $first: '$name' }, codes: { $push: '$code' } } },
+        { $match: { 'codes.1': { $exists: true } } },
+        { $sort: { _id: 1 } },
+      ])
+      .collation(SAME_NAME);
+    return groups.map(
+      ({ name, codes }) => `${this.#kind}s with the same name: "${name.trim()}" (${codes.join(', ')})`,
+    );
+  }
+
+  // What the database refused, in words. Only a refused NAME is reported at the name field.
+  async #explain(error, name, action) {
+    if (error.code !== 11000) return error;
+    if (!error.keyPattern?.name) {
+      return new ConflictError('DUPLICATE_NUMBER', `This ${this.#kind} code is already used. Try again.`);
+    }
+    const other = await this.#model.findOne({ name: name.trim() }).collation(SAME_NAME).lean();
+    let message = `Another ${this.#kind} already has this name.`;
+    if (other?.active) message = `Another ${this.#kind} already has this name (${other.code}).`;
+    else if (other) {
+      const instead = action.endsWith('create') ? 'creating a new one' : 'renaming this one';
+      message = `The inactive ${this.#kind} ${other.code} has this name. Activate it instead of ${instead}.`;
+    }
+    return new ValidationError(message, [{ field: 'name', message }]);
   }
 
   // What may leave the server.
@@ -68,10 +101,11 @@ export class MasterDataActions {
 
   // One transaction for the change and its audit entry. A refusal is logged, except a
   // repeated click (old version, wrong status).
-  async #change(action, actor, recordId, requestId, work) {
+  async #change(action, actor, recordId, requestId, work, name) {
     try {
       return await this.#transactions.run(work);
-    } catch (error) {
+    } catch (caught) {
+      const error = await this.#explain(caught, name, action);
       if (error instanceof AppError && !['WRONG_STATUS', 'OLD_VERSION'].includes(error.code)) {
         await this.#audit.writeRefused({
           userId: actor.id,
@@ -109,7 +143,7 @@ export class MasterDataActions {
       const [created] = await this.#model.create([{ ...input, code, createdBy: actor.id }], { session });
       await this.#record('create', actor, null, created, requestId, session);
       return this.view(created);
-    });
+    }, input.name);
   }
 
   // Saves only if the version is still the one that was read, so of two people editing at
@@ -137,7 +171,7 @@ export class MasterDataActions {
       const after = await this.#save(before, changes, actor, session);
       await this.#record('update', actor, before, after, requestId, session);
       return this.view(after);
-    });
+    }, changes.name);
   }
 
   #setActive(actor, id, active, requestId, reason) {

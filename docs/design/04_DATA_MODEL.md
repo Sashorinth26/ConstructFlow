@@ -522,7 +522,7 @@ Unique and search indexes: purchase order.
 | firstUsedAt | time, locks unit and decimals |
 | active | yes/no |
 
-Unique and search indexes: code.
+Unique and search indexes: code; name, without regard to capital letters (D89). The name is saved without spaces at the start and end.
 
 **warehouses**
 
@@ -532,7 +532,7 @@ Unique and search indexes: code.
 | name, address | text |
 | active | yes/no |
 
-Unique and search indexes: code.
+Unique and search indexes: code; name, without regard to capital letters (D89). The name is saved without spaces at the start and end.
 
 **stockBalances**
 

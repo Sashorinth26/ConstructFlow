@@ -1,6 +1,7 @@
 // Creates the real services and connects them. Owner: M4.
 import { AuditService } from './common/audit/AuditService.js';
 import { HistoryService } from './common/audit/HistoryService.js';
+import { StartError } from './common/errors/StartError.js';
 import { AuthActions } from './common/auth/AuthActions.js';
 import { authRoutes } from './common/auth/auth.routes.js';
 import { ScopeService } from './common/auth/ScopeService.js';
@@ -44,6 +45,17 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
     routes: [...authRoutes(services), ...userRoutes(services)],
     // Collections and indexes exist before the first request.
     async prepare() {
+      // Before any index is built: data that breaks a unique name is named, never repaired.
+      const doubles = [
+        ...(await materialActions.duplicateNames()),
+        ...(await warehouseActions.duplicateNames()),
+      ];
+      if (doubles.length > 0) {
+        throw new StartError(
+          `Some records have the same name. There are ${doubles.join('; ')}. ` +
+            'Give each its own name in the database, then start again. Nothing was changed.',
+        );
+      }
       await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare()]);
     },
   };

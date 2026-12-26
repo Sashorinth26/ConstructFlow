@@ -1,12 +1,14 @@
 // The materials collection (design/04). Owner: M2.
 import mongoose from 'mongoose';
 
+import { uniqueName } from './uniqueName.js';
+
 const { ObjectId } = mongoose.Schema.Types;
 
 const schema = new mongoose.Schema(
   {
     code: { type: String, required: true, unique: true },
-    name: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
     category: { type: String, required: true },
     unit: { type: String, required: true },
     decimals: { type: Number, required: true, min: 0, max: 3 },
@@ -19,5 +21,6 @@ const schema = new mongoose.Schema(
   },
   { collection: 'materials', timestamps: true, versionKey: false, strict: 'throw' },
 );
+uniqueName(schema);
 
 export const materialModel = (connection) => connection.model('Material', schema);

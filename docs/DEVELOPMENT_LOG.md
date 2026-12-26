@@ -273,6 +273,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and 14 browser tests; results are in pull request 10. New checks were switched off one at a time; one had no test (history of refused attempts), which was added.
 - **Not done:** no stock, opening stock or export. "Refused while it holds stock" is not built (F054). F055, F056. No package added. The user's `.env`, administrator and database were not touched.
 
+## 2026-12-26: Unique names of materials and warehouses (D89, F057)
+
+- **Phase:** 2
+- **Member:** M2. Sashorinth Nimalanathan decided the rule; Claude Code wrote the code, tests and documents.
+- **Done:** a case-insensitive unique index on the name, the message at the Name field, and a start check that names equal names and repairs nothing.
+- **Checked:** tests written first and failing; then all tests, lint, `docs:check` and browser tests pass on one Windows laptop; results are in pull request 10. The index, the start check and the code/name distinction were each switched off once and tests failed. The repair command in the guide was tried on a throw-away database.
+- **Not done:** the user's development database was not opened; whether it already has equal names is unknown until the next start.
+
 ## Entry format
 
 ```

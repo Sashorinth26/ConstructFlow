@@ -97,6 +97,27 @@ describe('materials page', () => {
     expect(screen.getByRole('alert').textContent).toContain('Somebody else changed');
   });
 
+  it('shows a name that is taken next to the Name field (D89)', async () => {
+    const message = 'The inactive material MAT-0002 has this name. Activate it instead of creating a new one.';
+    manager({
+      'POST /materials': () => fail(422, 'INVALID_INPUT', message, [{ field: 'name', message }]),
+    });
+    const user = userEvent.setup();
+    openApp('/materials?id=new');
+    const form = within(await panel());
+    await user.type(form.getByLabelText('Name'), 'Sand');
+    await user.selectOptions(form.getByLabelText('Category'), 'AGGREGATES');
+    await user.click(form.getByRole('button', { name: 'Save' }));
+
+    const shown = await screen.findByText(message);
+    const name = screen.getByLabelText('Name');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toContain(shown.id);
+    expect(name.value).toBe('Sand');
+    // Only there: not also as a general error box.
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('asks before unsaved changes are lost', async () => {
     manager();
     const user = userEvent.setup();

@@ -10,7 +10,7 @@ import { asFake, refusesWithoutSession } from './harness.js';
 const implementations = [['fake', (records) => asFake(new FakeStockRecords(records))]];
 const [W1, W2, W3] = ['1', '2', '3'].map((digit) => digit.repeat(24));
 const warehouse = { warehouseId: W1, code: 'WH-1', name: 'Central', active: true };
-const warehouses = [warehouse, { ...warehouse, warehouseId: W2, code: 'WH-2', active: false }];
+const warehouses = [warehouse, { ...warehouse, warehouseId: W2, code: 'WH-2', name: 'Old store', active: false }];
 
 // The real service has only requireActiveWarehouse so far, so only this part runs on both.
 const database = contractDatabase();

@@ -76,6 +76,18 @@ test('materials: add, edit, keep unsaved changes, deactivate', async ({ page }, 
   await page.reload();
   await expect(panel(page).getByLabel('Name')).toHaveValue(`${name} large`);
   await panel(page).getByRole('button', { name: 'Close', exact: true }).click();
+
+  // A name that is taken, in other capital letters and with spaces, is refused at the field.
+  await page.getByRole('button', { name: 'Add material' }).click();
+  await panel(page).getByLabel('Name').fill('  cement opc 43 ');
+  await panel(page).getByLabel('Category').selectOption('CEMENT_CONCRETE');
+  await panel(page).getByRole('button', { name: 'Save' }).click();
+  await expect(panel(page).getByLabel('Name')).toHaveAccessibleDescription(
+    'Another material already has this name (MAT-0001).',
+  );
+  await picture(page, testInfo, 'materials-same-name');
+  await panel(page).getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
   await onPhone(page, testInfo, 'materials', 'Cement OPC 43');
 });
 
