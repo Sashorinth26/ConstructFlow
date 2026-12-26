@@ -17,6 +17,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: last rules before development** (6) | D60 to D65 |
 | **Accepted: module borders and ownership, step F1** (3) | D66 to D68 |
 | **Accepted: working alone for now** (1) | D69 |
+| **Accepted: during the foundation steps** (10) | D70 to D79 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -297,6 +298,12 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | D76 | What does the scope check do for a role with no assigned place of that kind? | `03_PERMISSIONS.md` lets some roles read places they are never assigned to, and says in section 2 that they see assigned places | A role is limited only for the kinds it is assigned to: `SK` and `WM` warehouses, `SE` sites, `PJ` projects and their sites. Other roles that have the permission see all. **Every** place of a record is checked (an issue is seen by a site engineer only if it goes to their site, from any warehouse). A role that needs places and has none sees nothing. With several roles, each is checked with its own permission and places. Every route names all kinds of places of its record, or it does not start | ACCEPTED (user, 2026-12-25) |
 | D77 | Which prefix does each document number have, and when does numbering restart? | The design showed only `PO-` and `GRN-` | `REQ` requisition, `RFQ` request for quotation, `QT` quotation, `PO` purchase order, `GRN` goods receipt, `ISS` material issue (as on the approved screens), `TR` warehouse transfer, `ADJ` stock adjustment, `RR` return receipt, `TD` transit discrepancy, `MP` material plan, `SR` site request, `SRC` site receipt, `USE` consumption, `WST` waste, `RET` site return, `BR` budget revision, `INV` invoice, `DSP` invoice dispute, `PAY` payment, `EXP` material expense. Numbering starts at 0001 again each year, by the Sri Lanka date (D37) | ACCEPTED (user, 2026-12-25) |
 | D78 | What does a request get when its `Idempotency-Key` is missing or not valid? | The contract had no code for it | 422 `INVALID_INPUT`, on the field `Idempotency-Key` | ACCEPTED (user, 2026-12-25) |
+
+### Shared input rules, decided in step F13
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D79 | May `shared/` use a downloaded package? (F045) | `CLAUDE.md` puts input schemas in `shared/`, but a browser-safety test allowed only its own files | `shared/` may import `zod`, and nothing else from outside. Only the safety test `shared/tests/money.test.js` changed for this | ACCEPTED (user, 2026-12-26) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 

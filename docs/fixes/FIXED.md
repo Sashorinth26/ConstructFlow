@@ -2,6 +2,22 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F045: a Zod schema could not live in `shared/`
+- Fixed on: 2026-12-26
+- Module: Shared
+- Cause: the browser-safety test let `shared/` import only its own files.
+- Fix: the test also allows `zod`, and nothing else (D79). The login and password rules moved to `shared/src/authSchemas.js`.
+- Files changed: `shared/tests/money.test.js`, `shared/src/authSchemas.js`, `shared/package.json`, the login routes
+- Test that proves it: `shared/tests/money.test.js`, "imports only its own files and zod". With an extra `import 'mongoose'` it failed.
+
+### F044: the strict session cookie was not tried on `http://localhost`
+- Fixed on: 2026-12-26
+- Module: Website
+- Cause: there was no screen to try it with.
+- Fix: nothing had to change. The cookie keeps Secure, HttpOnly, SameSite=Strict and the `__Host-` name.
+- Files changed: none
+- Test that proves it: `e2e/website.spec.js` logs in and reads the cookie's settings, in Chrome 159 and Edge 159 on Windows. Other browsers, such as Firefox and Safari, were not tried.
+
 ### F036: no secret scan before a push
 - Fixed on: 2026-12-25
 - Module: Shared, Git

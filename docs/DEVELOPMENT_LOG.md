@@ -240,6 +240,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** Prototype tests pass (46 checks). Supplier score example recalculated: 98.7 / 84.7 / 78.9.
 - **Not done:** Decisions not accepted yet. Design documents not written. No application code.
 
+## 2026-12-26: F13 website shell and login
+
+- **Phase:** 1
+- **Member:** F13 is M3, its login and password pages M1. Sashorinth Nimalanathan directed; Claude Code wrote the code, tests and documents.
+- **Done:** merged pull request 7 (F11, F12). Website with theme, login, temporary password, logout, overview, my profile and logins, layout with phone menu, page states and one API client. `npm run dev`. `shared/` may use zod (D79). Browser tests in Chrome and Edge, added to `checks.yml`. Packages added with exact versions, among them `@testing-library/dom` (approved when asked); `react-router` 7 and `jsdom` 27, because newer ones need a newer Node than the project allows.
+- **Checked:** on one Windows laptop: 461 tests pass, 2 signal tests skipped; 6 browser tests pass; lint passes; build passes; audit 0. Twelve important checks were switched off one at a time and tests failed each time. The result on GitHub is in pull request 8.
+- **Not done:** no business page, no F14. F048 and F049. The user's own `.env` and administrator were not created.
+
 ## Entry format
 
 ```

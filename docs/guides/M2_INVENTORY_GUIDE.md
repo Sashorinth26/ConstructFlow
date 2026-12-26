@@ -136,7 +136,7 @@ A field that may be zero, such as "rejected", must say `allowZero: true`. A refu
 
 ### 1.3 Document numbers (step F11)
 
-**State:** written on `m2/numbers-and-repeats` and Tested. Implemented when pull request 7 is merged. Tests: `server/tests/numbering/numbers.test.js`, 7. No business record uses it yet.
+**State:** Implemented (pull request 7) and Tested. Tests: `server/tests/numbering/numbers.test.js`, 7. No business record uses it yet.
 
 Every document gets a number people can say, such as `PO-2026-0001`: prefix, year, running number. The prefixes are in `shared/src/documentNumbers.js` (D77). The year is the year in **Sri Lanka**, so numbering restarts at midnight there (18:30 UTC).
 

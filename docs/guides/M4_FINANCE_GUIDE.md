@@ -102,7 +102,7 @@ Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers ca
 
 ### 1.4 Repeat protection (step F12)
 
-**State:** written on `m2/numbers-and-repeats` and Tested with a test record. Implemented when pull request 7 is merged. Tests: `server/tests/transactions/idempotency.test.js`, 17.
+**State:** Implemented (pull request 7) and Tested with a test record. Tests: `server/tests/transactions/idempotency.test.js`, 17.
 
 **Problem:** a user clicks "Pay" twice, or the network drops and the website sends the request again. The payment must happen once.
 

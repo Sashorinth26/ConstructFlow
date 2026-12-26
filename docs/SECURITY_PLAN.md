@@ -61,7 +61,7 @@ In this kind of system the biggest risk is staff fraud and mistakes: fake invoic
 | [ ] | Password again for big actions | Re-enter password before posting a payment, overriding a budget or changing roles | New |
 | [ ] | Two-step login for managers | Authenticator app code for finance manager and administrator | Doc (commercial) |
 | [ ] | Tamper-evident audit log | Each entry includes a hash of the previous one, so a changed entry is detected | New |
-| [ ] | My active sessions | User can see their logins and sign out other devices | New |
+| [x] | My active sessions | User can see their logins and sign out other devices | New |
 | [ ] | Safe file uploads | Real file type checked, size limit, random name, private storage, permission to download. **Must when uploads are built in Stage C (D27)** | Doc |
 
 ## 5. Could: commercial version

@@ -1,7 +1,7 @@
 # M3 Site planning and utilization guide
 
 **Owner:** Member 3 (name not assigned yet)
-**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are written, see section 1.1.
+**State on 2026-12-25:** all site **features** are PLANNED. Your shared error handling and input validation (step F4) are Implemented, and the website shell (step F13) is written and tested, see sections 1.1 and 1.2.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -80,6 +80,37 @@ Use `z.strictObject`. A plain `z.object` silently drops unknown fields instead o
 **Refused values.** The shared helpers for quantities and money throw `InputError`. The handler turns it into 422 with the field name. A transaction that keeps conflicting answers 409 `TRY_AGAIN`.
 
 **Privacy.** For an unexpected error the user sees only a general sentence and the request ID. The log keeps the request ID, the method, the kind of error and the places in the code (`safeDetails`, `server/src/common/errors/errorHandler.js:26`). It does **not** keep the message, the body or the address, because they can hold private data. The price: finding the cause can take longer.
+
+### 1.2 Website shell (step F13)
+
+**State:** written on `m3/website-shell` and Tested. Implemented when pull request 8 is merged. Tests: `client/src/tests/` (30) and `e2e/website.spec.js` (3 tests, each in Chrome and Edge).
+
+**Words.** **React** builds the page from small pieces called **components**. A **router** chooses the page from the address. **Tailwind** styles with class names. The **API client** is the one file that talks to the server. A **proxy** passes a request on to another program.
+
+| Code, under `client/src/` | What it does |
+|---|---|
+| `app/theme.css` | Every colour, with a name. Tailwind's own colours are switched off. A test refuses colour codes in components |
+| `app/router.jsx`, `routes` line 20 | Which address shows which page |
+| `app/menu.js`, `visibleItems` line 11 | The menu items a user's roles allow |
+| `app/layout/AppShell.jsx`, line 15 | Sidebar, top bar and content. The phone menu opens, takes the keyboard, and closes with Escape, a link or its button |
+| `shared/api/apiClient.js`, `api` line 37 | Adds the CSRF token to changes, turns refusals into `ApiError`, notices an ended session, and says when the server cannot be reached |
+| `shared/ui/states.jsx` | Loading, empty, error with request ID, and "not allowed" |
+| `home/OverviewPage.jsx`, line 10 | Name, role and assigned places. No figures, because no module has any yet |
+| `home/ProfilePage.jsx`, line 14 | My active logins, with "Log out" for other devices |
+
+**The journey of a click on "Log out"**
+
+1. `AppShell` calls `useLogout` (`auth/useCurrentUser.js`, line 41).
+2. `api('POST', '/auth/logout')` sends the request with the CSRF token. The browser adds the cookie by itself.
+3. The development proxy (`client/vite.config.js`) passes it to the server, which checks origin, login and token.
+4. `forgetUser` empties what the browser remembered, and `RequireLogin` shows the login page.
+5. If the server cannot be reached, the user stays on the page and is told. It would be wrong to claim a logout that did not happen.
+
+**Why no token in browser storage?** Any script on the page can read `localStorage`. The session is in a cookie that scripts cannot read, and the CSRF token is only in memory. After a reload, `/auth/me` gives it again.
+
+**The menu has two items** (Overview, My profile), for every role, because only these pages exist. The permission filter is tested with sample items. When you add a page, add its route and a menu item with its `permission`.
+
+**Not built yet:** the project and site selector, tables, side panel and other shared components of `design/06` section 4, and icons.
 
 ## 2. What happens when you click a button
 
@@ -1171,6 +1202,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
 | 2026-12-25 | F4: errors, request ID, validation | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
+| 2026-12-26 | F13: website shell (1.2) | Owned by M3. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1178,3 +1210,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Added section 1.1 about step F4 |
+| 2026-12-26 | Added section 1.2 about step F13 |
