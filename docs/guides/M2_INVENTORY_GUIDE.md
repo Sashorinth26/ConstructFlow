@@ -1,7 +1,7 @@
 # M2 Inventory guide
 
 **Owner:** Member 2 (name not assigned yet)
-**State on 2026-12-25:** all inventory **features** are PLANNED. The local database (F2) and your quantity helper (F6) exist, see sections 1.1 and 1.2.
+**State on 2026-12-25:** all inventory **features** are PLANNED. The local database (F2) your quantity helper (F6) and document numbers (F11) exist, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -133,6 +133,24 @@ Quantity.parse('1.5', { unit: 'BAG' }); // refused: BAG must be a whole number.
 ```
 
 A field that may be zero, such as "rejected", must say `allowZero: true`. A refused value throws `InputError` (`shared/src/inputError.js`), and the server answers 422 with the field name. Trailing zeros are accepted: `"5.000"` bags is 5 bags.
+
+### 1.3 Document numbers (step F11)
+
+**State:** written on `m2/numbers-and-repeats` and Tested. Implemented when pull request 7 is merged. Tests: `server/tests/numbering/numbers.test.js`, 7. No business record uses it yet.
+
+Every document gets a number people can say, such as `PO-2026-0001`: prefix, year, running number. The prefixes are in `shared/src/documentNumbers.js` (D77). The year is the year in **Sri Lanka**, so numbering restarts at midnight there (18:30 UTC).
+
+`NumberService.next(type)` (`server/src/common/numbering/NumberService.js:36`) does one thing:
+
+1. It asks the database to **read and raise the counter in one step** (`counters`, one per prefix and year). Two requests can never get the same number, because no one can come between reading and raising.
+2. It adds zeros up to four digits.
+
+```js
+const number = await numbers.next('purchaseOrders'); // BEFORE the transaction
+await transactions.run(async (session) => { /* save the order with this number */ });
+```
+
+**Why before the transaction?** Inside, every user would wait for the same counter. So it refuses to run inside one. **Gaps are allowed:** a cancelled action has used up its number.
 
 ## 2. What happens when you click a button
 
@@ -1226,10 +1244,11 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 
 | Date | Feature | Developer | Pull request | Help received (person or AI tool) | Can explain it alone? |
 |---|---|---|---|---|---|
-| | *No code yet* | | | | |
+| 2026-12-25 | F11: document numbers (1.3) | Owned by M2. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
 | Date | Change |
 |---|---|
 | 2026-12-25 | First version, from the design. Everything is planned |
+| 2026-12-25 | Added section 1.3 about step F11 |

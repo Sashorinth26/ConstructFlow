@@ -6,7 +6,9 @@ import { ScopeService } from './common/auth/ScopeService.js';
 import { SessionService } from './common/auth/SessionService.js';
 import { userRoutes } from './common/auth/user.routes.js';
 import { UserActions } from './common/auth/UserActions.js';
+import { NumberService } from './common/numbering/NumberService.js';
 import { AddressLimiter } from './common/security/AddressLimiter.js';
+import { IdempotencyService } from './common/transactions/IdempotencyService.js';
 import { TransactionRunner } from './common/transactions/TransactionRunner.js';
 
 // now: the clock. Tests move it to check the time limits.
@@ -19,14 +21,16 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
   const authActions = new AuthActions({ connection, sessions, audit, transactions, limiter, now });
   // M3 will give it the sites of a project (see ScopeService).
   const scope = new ScopeService({ sitesOfProjects });
-  const services = { transactions, audit, sessions, scope, userActions, authActions };
+  const numbers = new NumberService(connection, { now });
+  const repeats = new IdempotencyService({ connection, transactions, now });
+  const services = { transactions, repeats, numbers, audit, sessions, scope, userActions, authActions };
 
   return {
     ...services,
     routes: [...authRoutes(services), ...userRoutes(services)],
     // Collections and indexes exist before the first request.
     async prepare() {
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare()]);
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare()]);
     },
   };
 }

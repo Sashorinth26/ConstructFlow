@@ -4,16 +4,16 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import mongoose from 'mongoose';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { run } from '../../../scripts/create-admin.js';
-import { startTestDatabase } from '../setup/testDatabase.js';
+import { fileDatabase } from '../setup/fileDatabase.js';
 
 let database;
 let env;
 
 beforeAll(async () => {
-  database = await startTestDatabase({ replicaSet: true });
+  database = fileDatabase();
   env = {
     NODE_ENV: 'test',
     PORT: '3000',
@@ -21,9 +21,6 @@ beforeAll(async () => {
     MONGODB_URI: database.uri,
   };
 }, 300_000);
-afterAll(async () => {
-  await database?.stop();
-}, 60_000);
 
 const inDatabase = async (work) => {
   const connection = await mongoose.createConnection(database.uri).asPromise();

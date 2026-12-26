@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { readEnv } from '../../src/config/env.js';
 import { startServer } from '../../src/startServer.js';
+import { fileDatabase } from '../setup/fileDatabase.js';
 import { startTestDatabase } from '../setup/testDatabase.js';
 
 const SERVER = fileURLToPath(new URL('../../src/server.js', import.meta.url));
@@ -18,13 +19,12 @@ let replica;
 let single;
 
 beforeAll(async () => {
-  [replica, single] = await Promise.all([
-    startTestDatabase({ replicaSet: true }),
-    startTestDatabase({ replicaSet: false }),
-  ]);
+  replica = fileDatabase();
+  // Its own server, without transactions: only for T-A01.
+  single = await startTestDatabase({ replicaSet: false });
 }, 300_000);
 afterAll(async () => {
-  await Promise.all([replica?.stop(), single?.stop()]);
+  await single?.stop();
 }, 60_000);
 
 function freePort() {

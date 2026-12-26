@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-25: the features are PLANNED. There is no business screen or database record yet.** The tooling (F1), development database (F2), empty server with error handling (F3, F4) and the transaction, quantity and money helpers (F5 to F7) are Implemented. The audit log, login, users, permissions and scope (F10, F8, F9) are written on `m1/login-permissions`, without screens. They are described in sections 13 to 17. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-25: the features are PLANNED. There is no business screen or database record yet.** The tooling (F1), development database (F2), empty server with error handling (F3, F4) and the transaction, quantity and money helpers (F5 to F7) are Implemented. The audit log, login, users, permissions and scope (F10, F8, F9) are Implemented, without screens. Document numbers and repeat protection (F11, F12) are written on `m2/numbers-and-repeats`. They are described in sections 13 to 17. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -982,7 +982,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** written on `m1/login-permissions` and Tested; Implemented when pull request 6 is merged. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 21): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 21): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1037,6 +1037,8 @@ Not everything is a class. Pure calculations and React components are functions,
 MongoDB supports transactions only as a **replica set**. That is why the server refuses to start with any other database.
 
 **What exists now (steps F5 to F7):** Implemented (pull request 5) and tested. `TransactionRunner.run` (M4 guide, 1.2) is the one way to run a transaction. `Quantity` (M2 guide, 1.2) and `Money` (M4 guide, 1.3) are the only places that calculate quantities and money, in whole thousandths and cents, on the server and in the browser.
+
+**Steps F11 and F12:** written on `m2/numbers-and-repeats` and Tested; Implemented when pull request 7 is merged. Document numbers (M2 guide, 1.3) are taken before a transaction. Repeat protection (M4 guide, 1.4) saves the `Idempotency-Key` in the same transaction as the effect.
 
 ## 15. GitHub workflow
 
@@ -1119,7 +1121,7 @@ Also to be added in Phase 1: common installation problems and their solutions.
 | Flow | All four modules | Request to payment, final cost 363,280 |
 | End to end | Real browser | Log in and post a receipt |
 
-**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 386 automatic tests: module borders (141), errors and validation, settings and server start, transactions, quantities, money, and, for F10, F8 and F9, audit, login, users, admin command and permission tests in `server/tests/auth/`. On Windows 384 pass and 2 signal tests are skipped. **No business test has been run, because there is no business code yet.**
+**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 432 automatic tests: module borders (141), errors and validation, settings and server start, transactions and repeats, quantities, money, numbers, and the audit, login, user and permission tests. On Windows 430 pass and 2 signal tests are skipped. The server tests share one throw-away database server, each file with its own database. **No business test has been run, because there is no business code yet.**
 
 ## 18. Demonstration of the whole system, about 12 minutes
 
@@ -1252,5 +1254,6 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Steps F5 to F7: transactions, quantities, money (14, 17) |
 | 2026-12-25 | Steps F10, F8, F9: audit, login, permission and scope (11, 16, 17) |
+| 2026-12-25 | Steps F11, F12: document numbers, repeat protection (14, 17) |
 | 2026-12-25 | Steps F2 to F4: database, server start, errors (13, 16, 17) |
 | 2026-12-25 | Step F1: module borders (4.1), automatic checks (15), commands (16), first test results (17) |

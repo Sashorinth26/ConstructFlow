@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { auditModel, AuditService } from '../../src/common/audit/AuditService.js';
 import { TransactionRunner } from '../../src/common/transactions/TransactionRunner.js';
-import { startTestDatabase } from '../setup/testDatabase.js';
+import { fileDatabase } from '../setup/fileDatabase.js';
 
 let database;
 let connection;
@@ -14,7 +14,7 @@ let stock;
 let entries;
 
 beforeAll(async () => {
-  database = await startTestDatabase({ replicaSet: true });
+  database = fileDatabase();
   connection = await mongoose.createConnection(database.uri).asPromise();
   audit = new AuditService(connection);
   await audit.prepare();
@@ -24,7 +24,6 @@ beforeAll(async () => {
 }, 300_000);
 afterAll(async () => {
   await connection?.close();
-  await database?.stop();
 }, 60_000);
 beforeEach(async () => {
   await entries.deleteMany({});

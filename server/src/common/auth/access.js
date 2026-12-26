@@ -31,6 +31,10 @@ export function checkRoute(route, permissions = PERMISSIONS) {
   if (!isAccess(route.access, permissions)) {
     throw new Error(`Route ${name} does not say who may call it (or names an unknown permission).`);
   }
+  // A key belongs to a user, and only a change can be repeated by accident.
+  if (route.key && (route.access === PUBLIC || route.method === 'get')) {
+    throw new Error(`Route ${name} cannot have a key: it needs a login and must change something.`);
+  }
   if (!arePlaces(route.places)) {
     throw new Error(`Route ${name} does not name the places of its records.`);
   }

@@ -100,6 +100,35 @@ Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers ca
 
 **Tests of the plan:** T-N01, T-N02, T-N03, T-N04 and T-N06 are checked for the calculation, T-N05 mainly by `Quantity`. **Still to do in the costing module:** saving the value already recorded on each line, stock balances and the average, cost events that cannot be counted twice, the count surplus price, and the same tests through real receipts and invoices.
 
+### 1.4 Repeat protection (step F12)
+
+**State:** written on `m2/numbers-and-repeats` and Tested with a test record. Implemented when pull request 7 is merged. Tests: `server/tests/transactions/idempotency.test.js`, 17.
+
+**Problem:** a user clicks "Pay" twice, or the network drops and the website sends the request again. The payment must happen once.
+
+**Idea:** the website makes a random key for one action and sends it in the header `Idempotency-Key`. The server remembers the key and its answer. **Idempotent** means: doing it again changes nothing.
+
+1. A route says `key: true`. `idempotencyKey` (`server/src/common/transactions/idempotencyKey.js:8`) refuses a missing or odd key with 422 (D78) and notes the user, the address and a **hash** (fingerprint) of the data.
+2. The action service calls `repeats.run` **instead of** `transactions.run` (`server/src/common/transactions/IdempotencyService.js:75`).
+3. Inside one transaction (`#once`, line 90): if the key is saved, give the saved answer, or `KEY_REUSED` when the data differs. If not, claim the key, do the work, save the answer.
+
+```js
+// route:   { method: 'post', path: '/payments/:id/post', key: true, ... }
+// handler: answer(req, res, await paymentActions.post(req.valid.params.id, req.repeat));
+// service:
+return this.#repeats.run(repeat, async (session) => { /* check status, post, audit */ return data; });
+```
+
+| Situation | Result |
+|---|---|
+| Same key, same data | First answer again, one effect (T-D01) |
+| Same key, other data | 409 `KEY_REUSED` (T-D02) |
+| Both at the same moment | The second waits. A unique index in the database is the last guard |
+| The action fails | Nothing is saved, so a new try works |
+| After 24 hours | The key is forgotten; status checks still protect |
+
+**Rules for your actions:** check the status **inside** the work, or a repeat is refused before it can get the saved answer. Never answer with a password or token: the service stops the action. A route with a key that does not use `repeats.run` answers 500, so a test notices. With two server processes a slow action could answer the second with `TRY_AGAIN`; we run one (D50).
+
 ## 2. What happens when you click a button
 
 Example: the user presses **"Approve invoice"**. *(Planned journey. Real code and line numbers are added after implementation.)*
@@ -1063,6 +1092,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 |---|---|---|---|---|---|
 | 2026-12-25 | F3: settings check and server start | Sashorinth Nimalanathan (directed) | 4 | Claude Code wrote the code and tests | Not checked yet |
 | 2026-12-25 | F5: transaction helper. F7: money helper | Sashorinth Nimalanathan (directed) | 5 | Claude Code wrote the code and tests | Not checked yet |
+| 2026-12-25 | F12: repeat protection (1.4) | Owned by M4. Sashorinth Nimalanathan directed; Claude Code wrote the code and tests | 7 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1071,3 +1101,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-25 | First version, from the design. Everything is planned |
 | 2026-12-25 | Added section 1.1 about step F3 |
 | 2026-12-25 | Added sections 1.2 and 1.3 about steps F5 and F7. F3 marked Implemented |
+| 2026-12-25 | Added section 1.4 about step F12 |

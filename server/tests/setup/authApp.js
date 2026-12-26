@@ -3,14 +3,14 @@ import mongoose from 'mongoose';
 
 import { createApp } from '../../src/app.js';
 import { createContainer } from '../../src/container.js';
-import { startTestDatabase } from './testDatabase.js';
+import { fileDatabase } from './fileDatabase.js';
 
 export const ORIGIN = 'http://localhost:3000';
 export const ADMIN = { name: 'Test Admin', email: 'admin@example.test', password: 'Blue-kettle-41-river' };
 export const PASSWORD = 'Quiet-harbour-27-lamp';
 
 export async function startAuthApp({ extraRoutes = () => [], permissions, sitesOfProjects } = {}) {
-  const database = await startTestDatabase({ replicaSet: true });
+  const database = fileDatabase();
   const connection = await mongoose.createConnection(database.uri).asPromise();
   let time = Date.now();
   const clock = { advance: (ms) => (time += ms) };
@@ -96,7 +96,6 @@ export async function startAuthApp({ extraRoutes = () => [], permissions, sitesO
     async stop() {
       await new Promise((done) => server.close(done));
       await connection.close();
-      await database.stop();
     },
   };
 }
