@@ -15,6 +15,7 @@
 /server/src/common/security/             @Sashorinth26
 /server/src/common/attachments/          @Sashorinth26
 /shared/src/roles.js                     @Sashorinth26
+/shared/src/authSchemas.js               @Sashorinth26
 /client/src/auth/                        @Sashorinth26
 /client/src/admin/                       @Sashorinth26
 /client/src/shared/forms/                @Sashorinth26

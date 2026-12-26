@@ -134,12 +134,12 @@ describe('rounding', () => {
 });
 
 describe('the shared folder', () => {
-  it('can run in a browser: it imports only its own files', () => {
+  it('can run in a browser: it imports only its own files and zod (F045)', () => {
     const folder = new URL('../src/', import.meta.url);
     for (const file of readdirSync(folder, { recursive: true }).filter((name) => name.endsWith('.js'))) {
       const code = readFileSync(new URL(file.replaceAll('\\', '/'), folder), 'utf8');
       for (const [, from] of code.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-        expect(from, file).toMatch(/^\.\.?\//);
+        expect(from, file).toMatch(/^(\.\.?\/|zod$)/);
       }
     }
   });
