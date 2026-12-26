@@ -14,6 +14,13 @@ export class BudgetRecords {
     this.#budgets = budgetModel(connection);
   }
 
+  // In: budget. Out: its project's ID, or null when there is no such budget.
+  async projectOf(budgetId) {
+    const budget =
+      isObjectIdOrHexString(budgetId) && (await this.#budgets.findById(budgetId).select('projectId').lean());
+    return budget ? String(budget.projectId) : null;
+  }
+
   // In: project, and the session of the caller's transaction when it has one.
   // Out: { budgetId, totalCents } of the APPROVED budget.
   // Errors: WRONG_STATUS without an approved budget (D64).

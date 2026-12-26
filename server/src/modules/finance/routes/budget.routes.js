@@ -12,18 +12,20 @@ const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.');
 const params = z.strictObject({ id });
 const text = z.string().trim().max(500);
 const PROJECT = ['project'];
+// The version of the budget the person was looking at (D112).
+const version = z.int().positive();
 
 export function budgetRoutes({ budgetActions: actions }) {
-  // POST /budgets/:id/<action>. A reason is needed to reject or cancel.
+  // POST /budgets/:id/<action>. Each sends the version; reject and cancel also a reason.
   const change = (action, name, reason) => ({
     method: 'post',
     path: `/budgets/:id/${action}`,
     access: permission(`finance.budget.${name}`),
     places: PROJECT,
-    middleware: [validate({ params, body: z.strictObject(reason ? { reason } : {}) })],
+    middleware: [validate({ params, body: z.strictObject(reason ? { version, reason } : { version }) })],
     async handler(req, res) {
       const { id: budgetId } = req.valid.params;
-      answer(req, res, await actions.changeStatus(req.actor, budgetId, action, req.valid.body.reason, req.id));
+      answer(req, res, await actions.changeStatus(req.actor, budgetId, action, req.valid.body, req.id));
     },
   });
   return [

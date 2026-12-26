@@ -49,6 +49,7 @@ function run(action, actor, extra = {}, after = () => {}) {
       action,
       actor,
       record,
+      version: record.version,
       requestId: 'test-request',
       session,
       save: (set) => items.updateOne({ _id: record._id }, set, { session }),
@@ -109,6 +110,20 @@ describe('statusChange', () => {
     await run('submit', keeper);
     await expect(run('reject', manager, { reason: '   ' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     expect((await saved()).status).toBe('SUBMITTED');
+  });
+
+  it.each(['submit', 'approve', 'reject'])('%s needs the version the person saw (D112)', async (name) => {
+    if (name !== 'submit') await run('submit', keeper);
+    const actor = name === 'submit' ? keeper : manager;
+    const before = await saved();
+    await expect(run(name, actor, { version: before.version - 1, reason: 'x' })).rejects.toMatchObject({
+      code: 'OLD_VERSION',
+    });
+    await expect(run(name, actor, { version: undefined, reason: 'x' })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
+    expect(await saved()).toEqual(before);
+    expect((await entries()).filter((entry) => entry.action === `testItem.${name}`)).toEqual([]);
   });
 
   it('T-S04: two approvals at the same moment give one approval and one audit entry', async () => {

@@ -57,7 +57,8 @@ export function BudgetDetailPage() {
     onError: (error) => {
       if (['OLD_VERSION', 'WRONG_STATUS'].includes(error.code)) {
         onDirty(false);
-        reload();
+        // Waited for, so that the buttons stay blocked until the new amounts are there.
+        return reload();
       }
     },
     onSettled: () => setAsking(null),
@@ -82,7 +83,7 @@ export function BudgetDetailPage() {
       return action.mutate({ run: () => budgetApi.remove(id, budget.version), leave: true });
     }
     const done = { submit: 'Submitted.', approve: 'Approved.', reject: 'Returned.', cancel: 'Cancelled.' }[step];
-    return action.mutate({ run: () => budgetApi.change(id, step, reason), done });
+    return action.mutate({ run: () => budgetApi.change(id, step, budget.version, reason), done });
   };
   const button = (step, label, style = secondaryButton) => (
     <button type="button" className={style} disabled={action.isPending} onClick={() => setAsking(step)}>
@@ -122,7 +123,12 @@ export function BudgetDetailPage() {
         )}
         {budget.returned && <Alert tone="warning">Returned: {budget.returned.reason}</Alert>}
         {saved && <Alert tone="positive">{saved}</Alert>}
-        {failed && !editing && <ErrorState error={failed} />}
+        {failed?.code === 'OLD_VERSION' && !editing && (
+          <Alert tone="warning">
+            This budget changed after you opened it. Nothing was done. Check the amounts again, then decide.
+          </Alert>
+        )}
+        {failed && failed.code !== 'OLD_VERSION' && !editing && <ErrorState error={failed} />}
       </div>
       <div className={`grid gap-4 ${editing ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
         <div className={`min-w-0 space-y-4 ${editing ? 'max-lg:hidden' : ''}`}>

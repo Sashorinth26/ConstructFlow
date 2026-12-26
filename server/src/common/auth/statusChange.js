@@ -8,6 +8,12 @@ import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
 import { ConflictError, ForbiddenError, ValidationError } from '../errors/errors.js';
 import { PLACE_KINDS } from './ScopeService.js';
 
+// A submit or a decision must send the version the person was looking at (D112). Actions
+// with these names or flags need it; another decision asks for it with "versioned: true".
+const DECISIONS = ['submit', 'approve', 'reject', 'cancel'];
+const needsVersion = (name, action) =>
+  Boolean(DECISIONS.includes(name) || action.submits || action.approves || action.rejects || action.versioned);
+
 // Who worked on a record before. "Another person" means none of these (design/03).
 // "editedBy" is a list, for records whose editors may not decide (D108).
 const MADE_BY = ['createdBy', 'submittedBy', 'postedBy', 'editedBy'];
@@ -36,7 +42,7 @@ function checkDefinition({ recordType, scope, actions }, table) {
 //   recordType: 'requisition'
 //   scope:      noPlace('why'), or { places, of: (record) => ({ warehouse: record.warehouseId }) }
 //   actions:    { approve: { permission, from: ['SUBMITTED'], to: 'APPROVED',
-//                            otherPerson, reason, submits, rejects, approves } }
+//                            otherPerson, reason, submits, rejects, approves, versioned } }
 export function statusChange({ audit, scope: scopes }, definition, { table = PERMISSIONS } = {}) {
   checkDefinition(definition, table);
   const { recordType, scope, actions } = definition;
@@ -45,9 +51,11 @@ export function statusChange({ audit, scope: scopes }, definition, { table = PER
     // record: a plain object with _id and status, read in this transaction (use .lean()).
     // save(changes, session): writes the changes to the record, in the same session.
     // content: the full copy to keep when the action submits. Default: the record.
+    // version: what the person was looking at, for the actions that need it.
     // Gives back the changes. Throws ForbiddenError (NOT_ALLOWED, SAME_PERSON),
-    // NotFoundError (another place), ConflictError (WRONG_STATUS), ValidationError (no reason).
-    async apply({ action: name, actor, record, reason, content, requestId, session, save }) {
+    // NotFoundError (another place), ConflictError (WRONG_STATUS, OLD_VERSION),
+    // ValidationError (no reason, no version).
+    async apply({ action: name, actor, record, version, reason, content, requestId, session, save }) {
       if (!session?.inTransaction()) throw new Error('statusChange needs the session of an open transaction.');
       if (!Object.hasOwn(actions, name)) throw new Error(`${recordType} has no action "${name}".`);
       if (!record?._id || typeof record.toObject === 'function') {
@@ -75,6 +83,17 @@ export function statusChange({ audit, scope: scopes }, definition, { table = PER
       // A repeated click ends here. It is not a refused attempt, so it is not logged.
       if (!action.from.includes(record.status)) {
         throw new ConflictError('WRONG_STATUS', 'The status has changed. Load the record again.');
+      }
+      // After the status, so that a repeated click still gets WRONG_STATUS (D55 S8).
+      if (needsVersion(name, action)) {
+        if (!Number.isInteger(record.version)) throw new Error(`${recordType} records need a version.`);
+        if (!Number.isInteger(version)) {
+          const message = 'Send the version of the record you are looking at.';
+          throw new ValidationError(message, [{ field: 'version', message }]);
+        }
+        if (version !== record.version) {
+          throw new ConflictError('OLD_VERSION', 'Somebody changed this after you opened it. Check it again.');
+        }
       }
       const worked = MADE_BY.flatMap((field) => record[field] ?? []).map(String);
       if (action.otherPerson && worked.includes(String(actor.id))) {

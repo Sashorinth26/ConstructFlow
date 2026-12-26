@@ -261,10 +261,10 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | Create draft | `POST /api/v1/budgets` | projectId, categories[category, amount] | - |
 | Edit draft | `PATCH /api/v1/budgets/:id` | changed fields, version | - |
 | Delete a draft that was never submitted | `DELETE /api/v1/budgets/:id` | version | - |
-| Submit (DRAFT to SUBMITTED) | `POST /api/v1/budgets/:id/submit` | - | - |
-| Approve (SUBMITTED to APPROVED) | `POST /api/v1/budgets/:id/approve` | - | - |
-| Reject (SUBMITTED to DRAFT) | `POST /api/v1/budgets/:id/reject` | reason | - |
-| Cancel (DRAFT to CANCELLED) | `POST /api/v1/budgets/:id/cancel` | reason | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/budgets/:id/submit` | version | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/budgets/:id/approve` | version | - |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/budgets/:id/reject` | version, reason | - |
+| Cancel (DRAFT to CANCELLED) | `POST /api/v1/budgets/:id/cancel` | version, reason | - |
 | Budget position, overrides (**not built**) | No address yet | - | - |
 
 **If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
@@ -342,13 +342,22 @@ Every request also needs login and, where it applies, an assigned project, site 
 | The list | `BudgetListPage`, `client/src/modules/finance/pages/BudgetListPage.jsx:24` | Shared `RecordListPage`; a row opens the budget |
 | One budget | `BudgetDetailPage`, `client/src/modules/finance/pages/BudgetDetailPage.jsx:32` | Shows the steps this user may try; asks before each |
 | The amounts | `BudgetForm`, `client/src/modules/finance/components/BudgetForm.jsx:19` | One box for each category |
-| The addresses | `budgetRoutes`, `server/src/modules/finance/routes/budget.routes.js:16` | `crudRoutes` plus submit, approve, reject, cancel |
+| The addresses | `budgetRoutes`, `server/src/modules/finance/routes/budget.routes.js:18` | `crudRoutes` plus submit, approve, reject, cancel |
 | Total | `amounts`, `server/src/modules/finance/actions/BudgetActions.js:17` | The server adds up with `Money` |
 | Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:128` | Project not completed; one per project |
-| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:154` | Draft only, old version refused, editor remembered |
-| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:185` | Only if never submitted |
-| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:210` | Uses the shared `statusChange` |
-| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:20` | Reads only |
+| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:155` | Draft only, old version refused, editor remembered |
+| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:187` | Only if never submitted |
+| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:213` | Uses the shared `statusChange` |
+| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:27` | Reads only |
+
+**Changed after you opened it (D112).** Every step sends the version on the screen. Example: a manager returns a budget, the officer changes it and submits again, and a second manager still looks at the old amounts. Their Approve gets `OLD_VERSION`, the page loads the new amounts and asks them to check again.
+
+**Amounts in the audit log (D113).** The administrator sees who did what, but no amounts. The history on the budget page names the changed fields only.
+
+| Step | Code | What happens |
+|---|---|---|
+| Which entries hold amounts | `budgetAuditRule`, `server/src/modules/finance/reports/budgetAuditRule.js:3` | Permission `finance.budget.read`; place: the project of the budget |
+| Project of an older entry | `projectOf`, `server/src/modules/finance/records/BudgetRecords.js:18` | Reads only |
 
 ### M4.2 Invoices
 
@@ -1153,3 +1162,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.5 about step F15 |
 | 2026-12-26 | Added section 1.6 |
 | 2026-12-26 | M4.1 budgets |
+| 2026-12-26 | Every step sends the version (D112); budget amounts in the audit log only for who may see the budget (D113) |

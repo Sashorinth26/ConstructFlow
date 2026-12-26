@@ -81,6 +81,30 @@ describe('budget details', () => {
     expect(offered()).toEqual(expected);
   });
 
+  it('shows the new amounts when the budget changed, and approves nothing by itself', async () => {
+    let changed = false;
+    const requests = server(['FM'], budget({ status: 'SUBMITTED' }), {
+      [`GET /budgets/${ID}`]: () =>
+        ok(changed ? budget({ status: 'SUBMITTED', version: 4, total: '9999999.00' }) : budget({ status: 'SUBMITTED', version: 2 })),
+      [`POST /budgets/${ID}/approve`]: () => {
+        changed = true;
+        return {
+          status: 409,
+          body: { error: { code: 'OLD_VERSION', message: 'Changed.', fieldErrors: [], requestId: 'r' } },
+        };
+      },
+    });
+    const user = userEvent.setup();
+    openApp(`/budgets/${ID}`);
+    await user.click(await screen.findByRole('button', { name: 'Approve' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText(/This budget changed after you opened it/)).toBeTruthy();
+    expect(await screen.findByText('LKR 9,999,999.00')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const posts = requests.filter((r) => r.method === 'POST');
+    expect(posts.map((r) => r.body)).toEqual([{ version: 2 }]);
+  });
+
   it('asks before approving, and needs a reason to return', async () => {
     const requests = server(['FM'], budget({ status: 'SUBMITTED' }), {
       [`POST /budgets/${ID}/approve`]: () => ok(budget({ status: 'APPROVED' })),
@@ -98,7 +122,7 @@ describe('budget details', () => {
     expect(requests.some((r) => r.method === 'POST')).toBe(false);
     await user.click(within(box).getByRole('button', { name: 'Approve' }));
     expect(await screen.findByText('Approved.')).toBeTruthy();
-    expect(requests.find((r) => r.method === 'POST').body).toEqual({});
+    expect(requests.find((r) => r.method === 'POST').body).toEqual({ version: 1 });
   });
 
   it('shows why it was returned', async () => {

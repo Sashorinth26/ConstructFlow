@@ -1334,3 +1334,12 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-26 | Projects and sites (1, 21) |
 | 2026-12-26 | Suppliers, opening stock, stock value (1, 21) |
 | 2026-12-26 | Project budgets (1, 21) |
+| 2026-12-26 | Two shared security rules (D112, D113), below |
+
+**Two shared security rules.** (1) A submit or a decision sends the version the person was looking at, so nobody approves something that changed meanwhile (D112). (2) The audit log shows amounts only to who may read that record, using the same scope rules as everywhere else (D113).
+
+| Step | Code | What happens |
+|---|---|---|
+| Version check | `apply`, `server/src/common/auth/statusChange.js:58` | After the status, before "another person" |
+| Amounts removed from the answer | `forReader`, `server/src/common/audit/AuditRedactor.js:68` | A module gives a rule: permission, fields to keep, place of the record |
+

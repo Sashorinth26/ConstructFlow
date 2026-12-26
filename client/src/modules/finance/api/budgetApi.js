@@ -8,6 +8,6 @@ export const projectChoices = () => recordApi('/projects').list({ pageSize: 100 
 export const budgetApi = {
   ...recordApi('/budgets'),
   remove: (id, version) => api('DELETE', `/budgets/${id}`, { version }),
-  // action: submit, approve, reject or cancel. The last two need a reason.
-  change: (id, action, reason) => api('POST', `/budgets/${id}/${action}`, reason ? { reason } : {}),
+  // action: submit, approve, reject or cancel. version: what the person is looking at.
+  change: (id, action, version, reason) => api('POST', `/budgets/${id}/${action}`, { version, reason }),
 };

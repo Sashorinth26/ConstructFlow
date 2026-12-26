@@ -137,3 +137,12 @@ Problems that were fixed and tested. Newest first.
 - Files changed:
 - Test that proves it:
 ```
+
+## F068: The administrator could see budget amounts in the audit log
+
+- Module: Audit, finance
+- Cause: `GET /audit-logs` gave every entry whole to anybody with `shared.audit.read`, and budget entries hold amounts.
+- Fix: D113. `AuditRedactor` removes them from the answer unless the reader may read that budget. Saved entries are unchanged.
+- Files changed: `server/src/common/audit/AuditRedactor.js`, `server/src/modules/finance/reports/budgetAuditRule.js`, `server/src/common/auth/user.routes.js`
+- Test that proves it: `server/tests/api/budgets.test.js`, "budget amounts in the audit log and the history"
+

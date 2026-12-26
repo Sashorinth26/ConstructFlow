@@ -308,6 +308,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and browser tests in Chrome and Edge; results are in the pull request. 15 budget rules were switched off one at a time and a test failed for each.
 - **Not done:** over-budget check, budget position, overrides, revisions, export (F067, F068, F069). No site requests or payments. No package added. The user's `.env`, administrator, database and seller system were not touched.
 
+## 2026-12-26: Two fixes from the review of pull request 13
+
+- **Phase:** 2
+- **Member:** M1 (shared status helper, audit log), M4 (budgets). Sashorinth Nimalanathan agreed both changes and set the rules (D112, D113); Claude Code wrote the code, tests and documents.
+- **Done:** every submit and decision sends the version, and an old one is refused; the budget page then shows the new amounts. Budget amounts in the audit log only for who may read that budget.
+- **Checked:** the budget history sends the names of changed fields only, never amounts; this was already so. The user and project histories hold no budget amount.
+- **Note:** no real user can read the audit log and be limited to certain projects (only the administrator, who has no other role, and the auditor, who sees all). That rule is tested directly on the class.
+
 ## Entry format
 
 ```

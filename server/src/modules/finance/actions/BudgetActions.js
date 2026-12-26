@@ -136,6 +136,7 @@ export class BudgetActions {
             userId: actor.id,
             action: 'budget.create',
             recordType: 'budget',
+            projectId,
             recordId: made._id,
             requestId,
             changes: { after: shown(made) },
@@ -171,6 +172,7 @@ export class BudgetActions {
           userId: actor.id,
           action: 'budget.update',
           recordType: 'budget',
+          projectId: after.projectId,
           recordId: after._id,
           requestId,
           changes: { before: shown(before), after: shown(after) },
@@ -196,6 +198,7 @@ export class BudgetActions {
           userId: actor.id,
           action: 'budget.delete',
           recordType: 'budget',
+          projectId: record.projectId,
           recordId: record._id,
           requestId,
           changes: { before: shown(record) },
@@ -207,13 +210,14 @@ export class BudgetActions {
 
   // submit, approve, reject, cancel. No repeat key (D55 S8): a second approval finds the
   // status changed and gets WRONG_STATUS; two at the same moment conflict and one retries.
-  async changeStatus(actor, id, action, reason, requestId) {
+  async changeStatus(actor, id, action, { version, reason }, requestId) {
     return this.#transactions.run(async (session) => {
       const record = await this.#read(id, session);
       const changes = await this.#status.apply({
         action,
         actor,
         record,
+        version,
         reason,
         requestId,
         session,

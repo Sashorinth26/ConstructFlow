@@ -36,10 +36,13 @@ const made = async (more) => {
   if (answer.status !== 201) throw new Error(answer.text);
   return answer.data;
 };
-const act = (budget, action, as, body = {}) => send('POST', `/budgets/${budget.id}/${action}`, as, body);
+const current = async (budget) => (await db('budgets').findOne({ _id: oid(budget.id) }))?.version ?? 1;
+// Sends the version that is saved now, unless the test says which one the person saw.
+const act = async (budget, action, as, body = {}) =>
+  send('POST', `/budgets/${budget.id}/${action}`, as, { version: await current(budget), ...body });
 const submitted = async (more) => {
   const budget = await made(more);
-  return (await must(200, 'POST', `/budgets/${budget.id}/submit`, users.FO, {}));
+  return (await act(budget, 'submit', users.FO)).data;
 };
 const entries = (action) => app.audits().find({ action, result: 'SUCCESS' }).toArray();
 const project = (name) =>
@@ -81,10 +84,10 @@ describe('who may do what, on every address', () => {
     ['POST', '/budgets', 'prepare', { projectId: mine.id, categories: [] }],
     ['PATCH', `/budgets/${id}`, 'prepare', { version: 1, categories: [] }],
     ['DELETE', `/budgets/${id}`, 'prepare', { version: 1 }],
-    ['POST', `/budgets/${id}/submit`, 'prepare', {}],
-    ['POST', `/budgets/${id}/approve`, 'approve', {}],
-    ['POST', `/budgets/${id}/reject`, 'approve', { reason: 'x' }],
-    ['POST', `/budgets/${id}/cancel`, 'prepare', { reason: 'x' }],
+    ['POST', `/budgets/${id}/submit`, 'prepare', { version: 99 }],
+    ['POST', `/budgets/${id}/approve`, 'approve', { version: 99 }],
+    ['POST', `/budgets/${id}/reject`, 'approve', { version: 99, reason: 'x' }],
+    ['POST', `/budgets/${id}/cancel`, 'prepare', { version: 99, reason: 'x' }],
   ];
   const allowed = { read: READERS, prepare: ['FO'], approve: ['FM'] };
 
@@ -228,7 +231,7 @@ describe('submitting and approving', () => {
     const back = (await act(budget, 'reject', users.FM, { reason: 'Steel is too low' })).data;
     expect(back).toMatchObject({ status: 'DRAFT', returned: { reason: 'Steel is too low' } });
     await must(200, 'PATCH', `/budgets/${budget.id}`, users.FO, { version: back.version, categories: lines({ STEEL: '9' }) });
-    await must(200, 'POST', `/budgets/${budget.id}/submit`, users.FO, {});
+    expect((await act(budget, 'submit', users.FO)).status).toBe(200);
     const copies = (await entries('budget.submit')).map((e) => [e.submissionNumber, e.submittedContent.total]);
     expect(copies).toEqual([[1, '1000000.50'], [2, '9.00']]);
     const view = await must(200, 'GET', `/budgets/${budget.id}`, users.FM);
@@ -238,19 +241,19 @@ describe('submitting and approving', () => {
 
   it('refuses whoever created, edited or submitted it, also with both roles', async () => {
     const own = (await send('POST', '/budgets', users.BOTH, { projectId: mine.id, categories: lines() })).data;
-    await must(200, 'POST', `/budgets/${own.id}/submit`, users.FO, {});
+    expect((await act(own, 'submit', users.FO)).status).toBe(200);
     expect((await act(own, 'approve', users.BOTH)).error.code).toBe('SAME_PERSON'); // created
 
     await db('budgets').deleteMany({});
     const edited = await made();
     await must(200, 'PATCH', `/budgets/${edited.id}`, users.BOTH, { version: 1, categories: lines({ STEEL: '5' }) });
     await must(200, 'PATCH', `/budgets/${edited.id}`, users.FO, { version: 2, categories: lines({ STEEL: '6' }) });
-    await must(200, 'POST', `/budgets/${edited.id}/submit`, users.FO, {});
+    expect((await act(edited, 'submit', users.FO)).status).toBe(200);
     expect((await act(edited, 'approve', users.BOTH)).error.code).toBe('SAME_PERSON'); // edited
 
     await db('budgets').deleteMany({});
     const sent = await made();
-    await must(200, 'POST', `/budgets/${sent.id}/submit`, users.BOTH, {});
+    expect((await act(sent, 'submit', users.BOTH)).status).toBe(200);
     expect((await act(sent, 'approve', users.BOTH)).error.code).toBe('SAME_PERSON'); // submitted
     expect((await must(200, 'GET', `/budgets/${sent.id}`, users.BOTH)).youWorkedOnIt).toBe(true);
     expect((await stored())[0].status).toBe('SUBMITTED');
@@ -275,7 +278,7 @@ describe('submitting and approving', () => {
 
   it('cannot change an approved budget in any way', async () => {
     const budget = await submitted();
-    await must(200, 'POST', `/budgets/${budget.id}/approve`, users.FM, {});
+    expect((await act(budget, 'approve', users.FM)).status).toBe(200);
     const before = await stored();
     const tries = [
       await send('PATCH', `/budgets/${budget.id}`, users.FO, { version: 3, categories: [] }),
@@ -308,7 +311,7 @@ describe('submitting and approving', () => {
     await setStatus(mine.id, 'COMPLETED');
     expect((await act(draft, 'submit', users.FO)).error.code).toBe('WRONG_STATUS');
     await setStatus(mine.id, 'ACTIVE');
-    await must(200, 'POST', `/budgets/${draft.id}/submit`, users.FO, {});
+    expect((await act(draft, 'submit', users.FO)).status).toBe(200);
     await setStatus(mine.id, 'COMPLETED');
     expect((await act(draft, 'approve', users.FM)).error.code).toBe('WRONG_STATUS');
     expect((await stored())[0].status).toBe('SUBMITTED');
@@ -339,3 +342,156 @@ describe('submitting and approving', () => {
     }
   });
 });
+
+describe('nobody decides on a budget that changed after they opened it (D112)', () => {
+  const open = async (budget, as) => must(200, 'GET', `/budgets/${budget.id}`, as);
+
+  it('refuses the old page of manager A after a return and a new submission', async () => {
+    const budget = await submitted();
+    const seenByA = await open(budget, users.FM);
+    const back = (await act(budget, 'reject', users.FM2, { reason: 'Check steel' })).data;
+    await must(200, 'PATCH', `/budgets/${budget.id}`, users.FO, { version: back.version, categories: lines({ STEEL: '9999999' }) });
+    expect((await act(budget, 'submit', users.FO)).status).toBe(200);
+    const before = await stored();
+
+    const answer = await act(budget, 'approve', users.FM, { version: seenByA.version });
+    expect([answer.status, answer.error.code]).toEqual([409, 'OLD_VERSION']);
+    expect(await stored()).toEqual(before);
+    expect(before[0].status).toBe('SUBMITTED');
+    expect(await entries('budget.approve')).toEqual([]);
+
+    const seenNow = await open(budget, users.FM);
+    expect(seenNow.total).toBe('9999999.00');
+    expect((await act(budget, 'approve', users.FM, { version: seenNow.version })).data.status).toBe('APPROVED');
+    // A repeated click sends the version it saw before: still WRONG_STATUS (D55 S8).
+    expect((await act(budget, 'approve', users.FM, { version: seenNow.version })).error.code).toBe('WRONG_STATUS');
+  });
+
+  it.each([
+    ['submit', 'FO', 'DRAFT', {}],
+    ['reject', 'FM', 'SUBMITTED', { reason: 'x' }],
+    ['cancel', 'FO', 'DRAFT', { reason: 'x' }],
+    ['approve', 'FM', 'SUBMITTED', {}],
+  ])('%s: refuses an old version, and a request without one', async (action, who, status, body) => {
+    const budget = status === 'SUBMITTED' ? await submitted() : await made();
+    const before = await stored();
+    const old = await act(budget, action, users[who], { ...body, version: before[0].version + 1 });
+    expect(old.error.code).toBe('OLD_VERSION');
+    const none = await send('POST', `/budgets/${budget.id}/${action}`, users[who], body);
+    expect([none.status, none.error.fieldErrors[0].field]).toEqual([422, 'version']);
+    expect(await stored()).toEqual(before);
+    // Submitted budgets already hold one entry of "submit" from getting there.
+    expect(await entries(`budget.${action}`)).toEqual([]);
+  });
+});
+
+// Amounts that cannot appear by chance (D113).
+describe('budget amounts in the audit log and the history', () => {
+  const FIRST = '7316429.58';
+  const SECOND = '5184273.96';
+  const SECRETS = ['7316429', '731642958', '5184273', '518427396'];
+  const clean = (text, where) => {
+    for (const secret of SECRETS) expect(text, `${where} shows ${secret}`).not.toContain(secret);
+  };
+  const log = (as, query = 'recordType=budget&pageSize=100') => send('GET', `/audit-logs?${query}`, as);
+  let kept; // mine: created, updated, submitted
+  let gone; // the other project: created, deleted
+
+  beforeEach(async () => {
+    kept = await made({ categories: lines({ STEEL: FIRST }) });
+    await must(200, 'PATCH', `/budgets/${kept.id}`, users.FO, { version: 1, categories: lines({ STEEL: SECOND }) });
+    expect((await act(kept, 'submit', users.FO)).status).toBe(200);
+    gone = await made({ projectId: other.id, categories: lines({ STEEL: FIRST }) });
+    await must(200, 'DELETE', `/budgets/${gone.id}`, users.FO, { version: 1 });
+  });
+
+  it('gives the administrator no amount, but everything else', async () => {
+    for (const query of ['recordType=budget&pageSize=100', 'pageSize=100', `recordId=${kept.id}`]) {
+      clean((await log(users.AD, query)).text, query);
+    }
+    const found = (await log(users.AD)).data;
+    expect(found.map((e) => e.action).sort()).toEqual(
+      ['budget.create', 'budget.create', 'budget.delete', 'budget.submit', 'budget.update'],
+    );
+    for (const entry of found) {
+      expect(entry).toMatchObject({ amountsHidden: true, result: 'SUCCESS', recordType: 'budget' });
+      expect([entry.time, entry.userId, entry.recordId].every(Boolean), entry.action).toBe(true);
+    }
+    const submit = found.find((e) => e.action === 'budget.submit');
+    expect(submit.changes).toEqual({ before: { status: 'DRAFT' }, after: { status: 'SUBMITTED' } });
+    expect(submit.submittedContent).toEqual({ projectId: mine.id });
+  });
+
+  it('gives the auditor all of them, and leaves the saved entries whole', async () => {
+    const answer = await log(users.AU);
+    expect(answer.text).toContain(FIRST);
+    expect(answer.text).toContain(SECOND);
+    expect(answer.text).not.toContain('amountsHidden');
+    await log(users.AD);
+    const saved = JSON.stringify(await db('auditLogs').find({ recordType: 'budget' }).toArray());
+    expect(saved).toContain(FIRST);
+    expect(saved).toContain(SECOND);
+  });
+
+  it.each(ROLES.filter((r) => !['AD', 'AU'].includes(r)))('%s may still not read the audit log', async (role) => {
+    const answer = await log(users[role]);
+    expect(answer.status).toBe(403);
+    clean(answer.text, role);
+  });
+
+  // No real user can have this: only AD and AU read the audit log, AD has no other role
+  // and AU sees every project. So the rule is tested directly.
+  it('shows a reader limited to one project only that project', async () => {
+    const entries = await db('auditLogs').find({ recordType: 'budget' }).sort({ _id: 1 }).toArray();
+    // As if written before entries had a project: a deleted draft that cannot be told,
+    // and an existing budget that can.
+    const old = entries
+      .filter((e) => e.action === 'budget.create')
+      .map((entry) => ({ ...entry, projectId: undefined }));
+    const read = (roles, list) =>
+      app.services.auditRedactor.forReader({ id: NO_ID, roles, projectIds: [mine.id], siteIds: [], warehouseIds: [] }, list);
+    const shown = async (roles, list) => (await read(roles, list)).map((e) => [String(e.recordId), !e.amountsHidden]);
+    const expected = (list) => list.map((e) => [String(e.recordId), String(e.recordId) === kept.id]);
+
+    for (const roles of [['PJ'], ['AD', 'PJ']]) {
+      expect(await shown(roles, entries)).toEqual(expected(entries));
+      expect(await shown(roles, old)).toEqual(expected(old));
+      clean(JSON.stringify((await read(roles, entries)).filter((e) => String(e.recordId) === gone.id)), 'other');
+    }
+    expect((await shown(['FO'], old)).every(([, open]) => open)).toBe(true);
+    expect((await shown(['AD'], old)).every(([, open]) => !open)).toBe(true);
+  });
+
+  it('knows the project of a new deleted draft from the entry itself (D113)', async () => {
+    const entries = await db('auditLogs').find({ action: 'budget.delete' }).toArray();
+    const reader = { id: NO_ID, roles: ['PJ'], projectIds: [other.id], siteIds: [], warehouseIds: [] };
+    const [entry] = await app.services.auditRedactor.forReader(reader, entries);
+    expect(entry.amountsHidden).toBeUndefined();
+    expect(entry.changes.before.total).toBe(FIRST);
+  });
+
+  it('sends no old amount in the history, and nothing at all for another project', async () => {
+    for (const role of READERS) {
+      const answer = await send('GET', `/budgets/${kept.id}`, users[role]);
+      expect(answer.status, role).toBe(200);
+      expect(answer.data.history.map((h) => h.action)).toEqual(['submit', 'update', 'create']);
+      expect(answer.text, role).toContain(SECOND);
+      expect(answer.text, `${role} old amount`).not.toContain('7316429');
+    }
+    const foreign = await made({ projectId: other.id, categories: lines({ STEEL: FIRST }) });
+    const answer = await send('GET', `/budgets/${foreign.id}`, users.PJ);
+    expect(answer.status).toBe(404);
+    expect(answer.data).toBeUndefined();
+    clean(answer.text, 'another project');
+  });
+
+  it('puts no amount in any other history', async () => {
+    for (const path of [`/projects/${mine.id}`, `/users/${users.FO.id}`]) {
+      const as = path.startsWith('/users') ? users.AD : users.PJ;
+      const answer = await send('GET', path, as);
+      expect(answer.status, path).toBe(200);
+      clean(answer.text, path);
+    }
+  });
+});
+

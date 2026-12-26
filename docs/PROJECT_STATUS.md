@@ -1,7 +1,7 @@
 # Project status
 
 **Updated:** 2026-12-26
-**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels and the stock value report are Implemented (pull requests 1 to 12). Project budgets (M4.1, without overrides) are written and tested, and wait for the user's review and merge. **Closing a site is only partly checked** (F058 to F062, D97)
+**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels and the stock value report are Implemented (pull requests 1 to 12). Project budgets (M4.1, without overrides), with the version check (D112) and hidden audit amounts (D113), are written and tested, and wait for the user's review and merge. **Closing a site is only partly checked** (F058 to F062, D97)
 **Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock. On `m4/budgets`: project budgets. No purchasing, receiving, site use or payment feature
 **Coding allowed: YES.** Only the user changes this to YES
 **Next step:** the user reviews the budget screens in the browser. The next feature is the user's choice

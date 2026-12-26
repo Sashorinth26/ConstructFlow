@@ -13,6 +13,7 @@ Two kinds of contract: the **web API** (screens to server, sections 1 to 4) and 
 - Money and quantities travel as text, for example `"1920.00"` and `"1.500"`. The server converts them with the shared helpers. This avoids decimal errors in the browser.
 - Dates: `2026-12-25`. Times: UTC. Screens show Asia/Colombo.
 - Editing sends the `version` that was read. An old version returns 409.
+- **Every submit and every decision** (approve, reject, cancel and the like) also sends the `version` the person was looking at, also where a table below does not list it (D112). Missing: 422. Old: 409 `OLD_VERSION`, and nothing changes. The status is checked first, so a repeated approval gets `WRONG_STATUS`.
 - Every request that changes data needs the CSRF token.
 - **Key** in the tables means the request must include an `Idempotency-Key`. Sending the same key again returns the first answer. A key is kept for 24 hours. After that, the status check and the unique indexes still stop a second effect. Everything that changes stock, reservations, quantities of another record, plans, budget amounts, cost, debt or payments has it.
 - **Five approvals have no key** (D55 S8), because they change only a status: requisition, purchase order, material plan, budget and budget override. The status is checked inside the transaction. A repeated approval gets 409 `WRONG_STATUS`: no second approval, **no second audit entry** and no other effect. It is only noted in the technical log. Other simple status changes, such as submit or send, are protected in the same way.
@@ -172,7 +173,7 @@ The server adds the material, unit, warehouse, number and status by itself.
 
 | Endpoint | Permission | Sends | Notes |
 |---|---|---|---|
-| `GET /audit-logs` | `shared.audit.read` |  |  |
+| `GET /audit-logs` | `shared.audit.read` |  | Amounts of a budget only for who may read that budget; otherwise removed, with `amountsHidden` (D113) |
 | `GET /approvals/mine` | logged in |  | Waiting for my approval |
 | `POST /attachments` | logged in | recordType, recordId, file | Stage C. Uses the permission of the record |
 | `GET /attachments/:id` | logged in |  | Stage C |
@@ -400,10 +401,10 @@ The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-
 | `POST /budgets` | `finance.budget.prepare` | projectId, categories[category, amount] | Create draft |
 | `PATCH /budgets/:id` | `finance.budget.prepare` | changed fields, version | Edit draft |
 | `DELETE /budgets/:id` | `finance.budget.prepare` | version | Delete a draft that was never submitted |
-| `POST /budgets/:id/submit` | `finance.budget.prepare` |  | DRAFT to SUBMITTED |
-| `POST /budgets/:id/approve` | `finance.budget.approve` |  | SUBMITTED to APPROVED |
-| `POST /budgets/:id/reject` | `finance.budget.approve` | reason | SUBMITTED to DRAFT |
-| `POST /budgets/:id/cancel` | `finance.budget.prepare` | reason | DRAFT to CANCELLED |
+| `POST /budgets/:id/submit` | `finance.budget.prepare` | version | DRAFT to SUBMITTED |
+| `POST /budgets/:id/approve` | `finance.budget.approve` | version | SUBMITTED to APPROVED |
+| `POST /budgets/:id/reject` | `finance.budget.approve` | version, reason | SUBMITTED to DRAFT |
+| `POST /budgets/:id/cancel` | `finance.budget.prepare` | version, reason | DRAFT to CANCELLED |
 | `GET /projects/:id/budget-position` | `finance.budget.read` |  | Budget, cost, commitments, available. **Not built** until costs and commitments exist (D111) |
 | `GET /budget-overrides` | `finance.budget.read` |  |  |
 | `POST /budget-overrides` | `finance.override.request` | sourceType, sourceId, reason | The server calculates the shortfall |
