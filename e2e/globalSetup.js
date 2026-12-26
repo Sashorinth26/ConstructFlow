@@ -37,6 +37,7 @@ async function createUsers(uri) {
       password,
     });
     const users = { admin: { email: admin.email, password } };
+    await addInventory(services, { id: admin.id }, users);
     for (const { key, roles } of USERS) {
       const email = `${key}@example.test`;
       const made = await services.userActions.create(
@@ -48,6 +49,35 @@ async function createUsers(uri) {
     return users;
   } finally {
     await connection.close();
+  }
+}
+
+// Invented warehouses, materials and staff for the inventory and user pages.
+async function addInventory(services, actor, users) {
+  const warehouse = (name, address) => services.warehouseActions.create(actor, { name, address });
+  const central = await warehouse('Central store', '12 Harbour Road, Colombo');
+  await warehouse('North yard', '4 Station Lane, Kurunegala');
+  for (const material of [
+    { name: 'Cement OPC 43', category: 'CEMENT_CONCRETE', unit: 'BAG', decimals: 0 },
+    { name: 'Steel bar 12 mm', category: 'STEEL', unit: 'KG', decimals: 3 },
+    { name: 'River sand', category: 'AGGREGATES', unit: 'M3', decimals: 2 },
+  ]) {
+    await services.materialActions.create(actor, material);
+  }
+  // Staff whose temporary password is already replaced.
+  for (const [key, name, roles] of [
+    ['manager', 'Wasana Manager', ['WM']],
+    ['engineer', 'Sunil Engineer', ['SE']],
+  ]) {
+    const email = `${key}@example.test`;
+    const made = await services.userActions.create(actor, { name, email, roles, warehouseIds: [central.id] });
+    const password = `Test-${randomBytes(12).toString('base64url')}`;
+    await services.authActions.changePassword(
+      { id: made.user.id },
+      { currentPassword: made.temporaryPassword, newPassword: password },
+      { device: 'setup' },
+    );
+    users[key] = { email, password };
   }
 }
 

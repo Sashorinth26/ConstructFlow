@@ -35,6 +35,16 @@ const unreachable = (status) =>
 
 // Gives back the "data" of the answer, or throws ApiError.
 export async function api(method, path, body) {
+  return (await request(method, path, body)).data;
+}
+
+// A list: { items, total, page, pageSize }.
+export async function apiList(path) {
+  const { data, meta } = await request('GET', path);
+  return { items: data, total: meta.total, page: meta.page, pageSize: meta.pageSize };
+}
+
+async function request(method, path, body) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers['x-csrf-token'] = csrfToken;
@@ -66,5 +76,5 @@ export async function api(method, path, body) {
   }
   // Login, "who am I" and a password change give the token for the next changes.
   if (json.data?.csrfToken) csrfToken = json.data.csrfToken;
-  return json.data;
+  return json;
 }

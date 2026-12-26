@@ -59,7 +59,9 @@ describe('docs:check', () => {
   });
 
   it('knows every page of the website', () => {
-    const router = readFileSync(new URL('../client/src/app/router.jsx', import.meta.url), 'utf8');
+    const router = ['app/router.jsx', 'modules/inventory/routes.jsx']
+      .map((file) => readFileSync(new URL(`../client/src/${file}`, import.meta.url), 'utf8'))
+      .join('\n');
     const written = [...router.matchAll(/path: '([^'*]+)'/g)].map((match) => match[1]).sort();
     expect(pages.map((page) => page.path).sort()).toEqual(written);
   });
