@@ -1,6 +1,9 @@
-// T-S05: the database border (D66).
+// T-S05: the database border (D66), and the owner of each collection (F037).
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
+import { COLLECTIONS } from '../collections.js';
 import { findings } from './lint.js';
 
 const lint = (file, code) => findings('borders/data', file, code);
@@ -98,7 +101,7 @@ export default mongoose.model('StockBalance', schema);`;
 
   it('defining with an imported model function', async () => {
     const code = `import { model, Schema } from 'mongoose';
-export default model('StockBalance', new Schema({}));`;
+export default model('StockBalance', new Schema({}, { collection: 'stockBalances' }));`;
     expect(await lint(MODEL, code)).toEqual([]);
   });
 
@@ -139,6 +142,62 @@ describe('comments cannot switch the rule off', () => {
     ['eslint rule comment', `/* eslint borders/data: "off" */\n${bad}`],
   ])('%s', async (_name, code) => {
     expect(await lint(RECORDS, code)).toEqual(['populate']);
+  });
+});
+
+describe("a model's collection (F037)", () => {
+  const define = (options) => `${mongoose}const schema = new mongoose.Schema({ name: String }${options});
+export default mongoose.model('Thing', schema);`;
+
+  it.each(Object.entries(COLLECTIONS).filter(([name]) => name !== 'shared'))(
+    'allows every collection of %s in its own models/, and no other',
+    async (moduleName, names) => {
+      const file = `server/src/modules/${moduleName}/models/thing.model.js`;
+      for (const name of Object.values(COLLECTIONS).flat()) {
+        const expected = names.includes(name) ? [] : ['otherCollection'];
+        expect(await lint(file, define(`, { collection: '${name}' }`)), name).toEqual(expected);
+      }
+    },
+    30_000,
+  );
+
+  it.each([
+    ['a name that is not in the design', ", { collection: 'stockBalance' }", ['otherCollection']],
+    ['a variable', ', { collection: process.env.NAME }', ['otherCollection']],
+    ['no name: Mongoose would make one up', '', ['noCollection']],
+    ['options without a name', ', { versionKey: false }', ['noCollection']],
+    ['options built elsewhere', ', makeOptions()', ['noCollection']],
+    ['a spread that could replace the name', ", { collection: 'stockBalances', ...extra }", ['noCollection']],
+  ])('refuses %s', async (_name, options, expected) => {
+    expect(await lint(MODEL, define(options))).toEqual(expected);
+  });
+
+  it.each([
+    ['a shorthand', "const collection = 'sites';\nexport const options = { collection };"],
+    ['schema.set', "export const f = (schema) => schema.set('collection', 'sites');"],
+    ['options in another file of the module', "export const options = { collection: 'sites' };"],
+  ])("refuses another module's name given by %s", async (_name, code) => {
+    expect(await lint(RECORDS, code)).toContain('otherCollection');
+  });
+
+  it.each([
+    ['imported', "import schema from './other.js';\nexport default mongoose.model('X', schema);"],
+    ['changeable', "let schema = new mongoose.Schema({}, { collection: 'stockBalances' });\nexport default mongoose.model('X', schema);"],
+  ])('refuses a schema that is %s, so the name cannot be read', async (_name, code) => {
+    expect(await lint(MODEL, mongoose + code)).toEqual(['noCollection']);
+  });
+
+  it('is the same list as docs/design/04_DATA_MODEL.md', () => {
+    const text = readFileSync(new URL('../../../docs/design/04_DATA_MODEL.md', import.meta.url), 'utf8');
+    const section = text.slice(text.indexOf('## 3. Collections'), text.indexOf('## 4. Rules'));
+    const heading = { 'M1 Procurement': 'procurement', 'M2 Inventory': 'inventory', 'M3 Site': 'site', 'M4 Finance': 'finance', Shared: 'shared' };
+    const documented = {};
+    for (const block of section.split(/^### /m).slice(1)) {
+      const name = heading[block.split(/\r?\n/)[0].trim()];
+      documented[name] = [...block.matchAll(/^\*\*(\w+)\*\*\s*$/gm)].map((match) => match[1]);
+    }
+    expect(documented).toEqual(COLLECTIONS);
+    expect(Object.values(documented).flat()).toHaveLength(40);
   });
 });
 
