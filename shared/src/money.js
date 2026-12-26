@@ -97,6 +97,14 @@ export class Money {
     return new Money(Number(cents));
   }
 
+  // The price of one unit, when this amount is what `quantity` is worth. For showing an
+  // average only: values are never calculated from a rounded average.
+  perUnit(quantity) {
+    Money.#check(quantity, Quantity);
+    if (quantity.isZero()) throw new Error('An average needs a quantity that is more than zero.');
+    return new Money(Number(roundHalfUp(BigInt(this.#cents) * 1000n, BigInt(quantity.thousandths))));
+  }
+
   // The share of this amount that belongs to `part` of `whole`, rounded half up.
   // Used for the average cost and to split a delivery into accepted and lost.
   // Taking everything gives the whole amount, so no cent is left behind.

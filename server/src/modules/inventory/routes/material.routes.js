@@ -4,9 +4,8 @@ import { materialSchema } from '@constructflow/shared/src/inventory/schemas.js';
 import { z } from 'zod';
 
 import { noPlace } from '../../../common/auth/access.js';
+import { activationRoutes } from '../../../common/http/activation.js';
 import { crudRoutes } from '../../../common/http/crudRoutes.js';
-import { activationController } from '../controllers/activation.controller.js';
-import { activationRoutes } from './activation.routes.js';
 
 const yesNo = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -38,7 +37,7 @@ export function materialRoutes({ materialActions: actions }) {
       path: '/materials',
       manage: permissions.write,
       places: scope,
-      controller: activationController(actions),
+      actions,
     }),
   ];
 }

@@ -2,9 +2,8 @@
 import { warehouseSchema } from '@constructflow/shared/src/inventory/schemas.js';
 import { z } from 'zod';
 
+import { activationRoutes } from '../../../common/http/activation.js';
 import { crudRoutes } from '../../../common/http/crudRoutes.js';
-import { activationController } from '../controllers/activation.controller.js';
-import { activationRoutes } from './activation.routes.js';
 
 const yesNo = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -38,7 +37,8 @@ export function warehouseRoutes({ warehouseActions: actions }) {
       path: '/warehouses',
       manage: permissions.write,
       places: ['warehouse'],
-      controller: activationController(actions, (req) => req.scope.require({ warehouse: req.valid.params.id })),
+      actions,
+      check: (req) => req.scope.require({ warehouse: req.valid.params.id }),
     }),
   ];
 }

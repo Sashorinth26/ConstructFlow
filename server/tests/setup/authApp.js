@@ -75,7 +75,7 @@ export async function startAuthApp({ extraRoutes = () => [], permissions, sitesO
     audits: () => connection.db.collection('auditLogs'),
     // A fresh start for the next test: empty collections and a new limiter.
     async reset() {
-      for (const name of ['users', 'sessions', 'auditLogs', 'warehouses', 'materials', 'projects', 'sites', 'counters']) await connection.db.collection(name).deleteMany({});
+      for (const name of ['users', 'sessions', 'auditLogs', 'warehouses', 'materials', 'projects', 'sites', 'suppliers', 'stockBalances', 'stockMovements', 'costEntries', 'materialCostBalances', 'idempotencyKeys', 'counters']) await connection.db.collection(name).deleteMany({});
       clock.advance(60 * 60 * 1000);
     },
     // A user ready to work: created by the administrator, temporary password replaced.
