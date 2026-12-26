@@ -388,6 +388,12 @@ The user requires learning guides that are maintained together with the code (20
 | D112 | Can somebody decide on a record that changed after they opened it? (found in the review of pull request 13) | The server checked only the status | No. Submit, approve, reject, cancel and every later decision send the version the person was looking at. It is required, and checked inside the transaction after the status, so a repeated approval still gets `WRONG_STATUS` (D55 S8). An old version gets 409 `OLD_VERSION` and changes nothing. The page then loads the record again and never decides by itself. In the shared `statusChange` | **ACCEPTED** |
 | D113 | Who sees amounts in the audit log? (F068) | Anybody with `shared.audit.read` | Only who has the permission to read that record **and** has it in their scope, by the same scope rules. Otherwise the server removes the amounts from the answer; the saved entry is never changed. An unknown project counts as outside for anybody limited to projects. No new audit permission. Later records with prices get a rule of their own | **ACCEPTED** |
 
+## Accepted: way of working (user, 2026-12-26)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D114 | When does the user review the screens by hand? | A review after every task slows the build | When the complete system is built, with `docs/MANUAL_ACCEPTANCE_TEST_PLAN.md`. Automated, integration, security and browser tests and the GitHub checks still run after every task, none weakened or skipped. Every pull request still needs the user's approval before merging. A critical issue that needs a manual review now is reported at once | **ACCEPTED** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

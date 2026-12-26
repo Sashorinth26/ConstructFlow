@@ -1,10 +1,11 @@
 # Project status
 
 **Updated:** 2026-12-26
-**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels and the stock value report are Implemented (pull requests 1 to 12). Project budgets (M4.1, without overrides), with the version check (D112) and hidden audit amounts (D113), are written and tested, and wait for the user's review and merge. **Closing a site is only partly checked** (F058 to F062, D97)
-**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock. On `m4/budgets`: project budgets. No purchasing, receiving, site use or payment feature
+**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels, the stock value report and project budgets (without overrides) are Implemented (pull requests 1 to 13). **Closing a site is only partly checked** (F058 to F062, D97)
+**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock, budgets. No purchasing, receiving, site use or payment feature
 **Coding allowed: YES.** Only the user changes this to YES
-**Next step:** the user reviews the budget screens in the browser. The next feature is the user's choice
+**Manual review:** waits until the complete system is built (D114). Automated tests and GitHub checks continue
+**Next step:** material plans and site requests (M3.2, M3.3) with F046, on `m3/plans-requests`
 
 ## Readiness
 
@@ -45,7 +46,7 @@
 |---|---|
 | 0 Finish the design | Done |
 | 1 Foundation | Done: F1 to F16 and IC1 |
-| 2 Master data and one thin flow | In progress: users, materials, warehouses, projects, sites, suppliers and opening stock done; budgets waiting for merge |
+| 2 Master data and one thin flow | In progress: users, materials, warehouses, projects, sites, suppliers and opening stock done; budgets done |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |
 | 5 Invoice, payment and corrections | Not started |

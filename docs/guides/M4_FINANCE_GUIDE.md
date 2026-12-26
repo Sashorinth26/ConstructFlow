@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-26:** the value of opening stock and the stock value report are Implemented (pull request 12, section 1.6). Project budgets (M4.1, without overrides) are written and tested. The other five finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
+**State on 2026-12-26:** the value of opening stock and the stock value report are Implemented (pull request 12, section 1.6). Project budgets (M4.1, without overrides) are Implemented (pull request 13). The other five finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -233,7 +233,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | Budgets: when the pull request is merged. Overrides: no | Budgets: yes | - |
+| Yes | Budgets: yes (pull request 13). Overrides: no | Budgets: yes | - |
 
 - **Problem:** Managers discover overspending after the money is gone.
 - **Why we need it:** The budget must be checked before buying.
@@ -335,7 +335,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** written on `m4/budgets` and Tested. Implemented when its pull request is merged. Tests: `server/tests/api/budgets.test.js`, `server/tests/contracts/budget.contract.test.js`, `client/src/tests/budgets.test.jsx`, `e2e/budgets.spec.js`.
+**State:** Implemented (pull request 13) and Tested. Tests: `server/tests/api/budgets.test.js`, `server/tests/contracts/budget.contract.test.js`, `client/src/tests/budgets.test.jsx`, `e2e/budgets.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
