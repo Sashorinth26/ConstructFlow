@@ -1,7 +1,7 @@
 # Project status
 
 **Updated:** 2026-12-26
-**Current phase:** Phase 1, foundation. F1 to F12 and F036 are Implemented (pull requests 1 to 7). F13 is written and tested, and waits for pull request 8 to be merged
+**Current phase:** Phase 1, foundation. F1 to F12 and F036 are Implemented (pull requests 1 to 7). F13 is written and tested, with the changes from the first review, and waits for the user's review and the merge of pull request 8
 **Application code:** no business features yet. Server start, error handling, helpers, audit log, login, users, permissions and scope, document numbers and repeat protection. On `m3/website-shell`: the website shell, login, password change, overview and my profile
 **Coding allowed: YES.** Only the user changes this to YES
 **Next step:** review and merge pull request 8. Then F14 (`crudRoutes`, `statusChange`). Before the first model in a module: F037

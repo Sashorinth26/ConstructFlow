@@ -1015,7 +1015,7 @@ Not everything is a class. Pure calculations and React components are functions,
 | `ForbiddenError` | 403 | You created this order, so you cannot approve it |
 | `NotFoundError` | 404 | Not found, or not yours |
 | `ConflictError` | 409 | Only 20 bags are left on this order |
-| Anything else | 500 | "Something went wrong. Request ID: ..." No technical details are shown |
+| Anything else | 500 | "Something went wrong..." with "Error reference: ..." (the request ID). No technical details are shown. Only this error shows the ID on screen (D80) |
 
 **What exists now (step F4):** Implemented and Tested (pull request 4). The handler also uses 400 (broken JSON), 413 (body over 100 kB), 401 and 429. Every answer has `code`, `message`, `fieldErrors` and `requestId`. Details: M3 guide, section 1.1.
 
@@ -1270,3 +1270,4 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-25 | Steps F2 to F4: database, server start, errors (13, 16, 17) |
 | 2026-12-25 | Step F1: module borders (4.1), automatic checks (15), commands (16), first test results (17) |
 | 2026-12-26 | Step F13: website, one development address, install and run, browser tests (6, 16, 17) |
+| 2026-12-26 | The request ID is shown only for an unexpected error (13, D80) |

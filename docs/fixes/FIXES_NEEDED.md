@@ -51,6 +51,7 @@ Severity: **High** = wrong stock, money or access. **Medium** = feature works ba
 | F047 | 2026-12-25 | Repeats | Low | Secrets in a saved answer are found by field name only | Keep passwords and tokens out of routes with a key; review each new one |
 | F048 | 2026-12-26 | Website, deployment | Medium | The server does not serve the built website. In development Vite serves it, so the pages have no security headers there | With deployment (D50): Express serves `client/dist` with helmet's policy, tested in a browser |
 | F049 | 2026-12-26 | Website | Low | F13 has no icons, no project and site selector, and none of the list components of `design/06` section 4 | Selector with M3.1; components with the first list page. Ask before adding an icon package |
+| F051 | 2026-12-26 | Login, scripts | Low | In `create-admin`, a letter typed in the middle of an answer covers the next letter on screen until the line is redrawn. The saved value is correct. It is how Node's `readline` behaves without tab completion | Accept, or look again if it confuses somebody |
 
 ## Entry format
 

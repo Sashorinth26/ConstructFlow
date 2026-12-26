@@ -248,6 +248,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** on one Windows laptop: 461 tests pass, 2 signal tests skipped; 6 browser tests pass; lint passes; build passes; audit 0. Twelve important checks were switched off one at a time and tests failed each time. The result on GitHub is in pull request 8.
 - **Not done:** no business page, no F14. F048 and F049. The user's own `.env` and administrator were not created.
 
+## 2026-12-26: F13 changes after the user's review
+
+- **Phase:** 1
+- **Member:** M1 (login page, `create-admin`), M3 (layout, error display). Sashorinth Nimalanathan reviewed, decided and **provided the logo file**; Claude Code wrote the code, tests and documents.
+- **Done:** the logo on the login page, sidebar, phone header and browser tab (cropped and resized only, with Pillow, already installed; the original is in `docs/assets/logo/`). The request ID is shown only for an unexpected error (D80). `create-admin` keeps its questions visible (F050). The browser tests use their own Vite cache.
+- **Checked:** on one Windows laptop: all automatic tests, lint, build, audit and the 6 browser tests; the results of this laptop and of GitHub are in pull request 8. The new `create-admin` test failed on the old code.
+- **Not done:** `create-admin` not tried by hand in a real terminal. F051. The user's `.env`, administrator and database were not touched.
+
 ## Entry format
 
 ```

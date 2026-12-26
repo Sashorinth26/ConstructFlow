@@ -2,6 +2,14 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F050: `create-admin` wrote `>` over a question
+- Fixed on: 2026-12-26
+- Module: Login, scripts
+- Cause: `readline` draws the line again after Backspace or an arrow key, using its own prompt `> `. The question had been written beside it, so it was wiped out.
+- Fix: each question is set as the prompt of `readline`.
+- Files changed: `scripts/create-admin.js`
+- Test that proves it: `server/tests/auth/createAdmin.test.js`, "keeps all four questions visible when answers are corrected". It failed on the old code. It imitates a terminal; a real Windows terminal was not tried by a test.
+
 ### F045: a Zod schema could not live in `shared/`
 - Fixed on: 2026-12-26
 - Module: Shared
