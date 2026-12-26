@@ -22,7 +22,7 @@ describe('login page', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('shows the answer to a wrong password, with the request ID', async () => {
+  it('shows the answer to a wrong password without a request ID (D80)', async () => {
     fakeServer({
       'GET /auth/me': loggedOut,
       'POST /auth/login': () => fail(401, 'WRONG_LOGIN', 'Wrong email or password.'),
@@ -35,7 +35,23 @@ describe('login page', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Wrong email or password.');
-    expect(alert.textContent).toContain('req-123');
+    expect(document.body.textContent).not.toMatch(/req-123|Error reference|Request ID/);
+  });
+
+  it('shows the error reference for an unexpected error (D80)', async () => {
+    fakeServer({
+      'GET /auth/me': loggedOut,
+      'POST /auth/login': () => fail(500, 'UNEXPECTED', 'Something went wrong.'),
+    });
+    const user = userEvent.setup();
+    openApp('/login');
+
+    await type(user, 'Email', 'nimal@example.test');
+    await type(user, 'Password', 'any password{Enter}');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Give the error reference to your administrator.');
+    expect(alert.textContent).toContain('Error reference: req-123');
   });
 
   it('keeps a user with a temporary password on the change page until it is changed', async () => {

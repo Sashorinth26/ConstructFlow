@@ -99,7 +99,7 @@ describe('phone menu', () => {
 });
 
 describe('page states', () => {
-  it('shows loading, then an error with the request ID, and tries again', async () => {
+  it('shows loading, then an unexpected error with its reference, and tries again', async () => {
     let answers = 0;
     fakeServer({
       'GET /auth/me': me,
@@ -110,7 +110,7 @@ describe('page states', () => {
     openApp('/profile');
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Request ID: req-123');
+    expect(alert.textContent).toContain('Error reference: req-123');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No active logins.')).toBeTruthy();
   });
@@ -126,6 +126,14 @@ describe('page states', () => {
     openApp('/');
     expect((await screen.findByRole('alert')).textContent).toContain('cannot be reached');
   });
+
+  it.each(['WRONG_LOGIN', 'TOO_MANY_ATTEMPTS', 'INVALID_INPUT', 'NOT_ALLOWED', 'CSRF_FAILED', 'NO_CONNECTION'])(
+    'shows no request ID for %s',
+    (code) => {
+      render(<ErrorState error={{ code, message: 'Refused.', requestId: 'req-123' }} />);
+      expect(screen.getByRole('alert').textContent).not.toContain('req-123');
+    },
+  );
 
   it('shows "not allowed" for a 403', () => {
     render(<ErrorState error={{ code: 'NOT_ALLOWED', message: 'Your role does not allow this.' }} />);

@@ -17,7 +17,7 @@ When a decision is accepted, change its status and add the date.
 | **Accepted: last rules before development** (6) | D60 to D65 |
 | **Accepted: module borders and ownership, step F1** (3) | D66 to D68 |
 | **Accepted: working alone for now** (1) | D69 |
-| **Accepted: during the foundation steps** (10) | D70 to D79 |
+| **Accepted: during the foundation steps** (11) | D70 to D80 |
 | **Open** | None. Questions for people outside the project are in section D |
 
 **The requirements stage is closed.**
@@ -304,6 +304,12 @@ Found in the last check, 2026-12-25. Examples: `FINAL_DESIGN_REVIEW.md`, section
 | ID | Question | Why it matters | Decision | Status |
 |---|---|---|---|---|
 | D79 | May `shared/` use a downloaded package? (F045) | `CLAUDE.md` puts input schemas in `shared/`, but a browser-safety test allowed only its own files | `shared/` may import `zod`, and nothing else from outside. Only the safety test `shared/tests/money.test.js` changed for this | ACCEPTED (user, 2026-12-26) |
+
+### Errors on screen, decided at the review of F13
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D80 | When does the website show the request ID? | It was shown under every error, also a wrong password, where it only confuses | Only for the error code `UNEXPECTED`, in small text as "Error reference: ...". Not for a wrong password, a locked login, wrong input, not allowed or no connection. Only what the website shows changes: the server still sends the request ID in every answer and writes it in its log | ACCEPTED (user, 2026-12-26) |
 
 **Repository visibility:** the user chose a **public** GitHub repository on 2026-12-25: `github.com/Sashorinth26/ConstructFlow`. Earlier documents planned a private one. Everything committed and pushed can be read by anyone.
 
