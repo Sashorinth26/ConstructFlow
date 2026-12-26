@@ -66,7 +66,11 @@ describe('stock page', () => {
     await user.selectOptions(panel.getByLabelText('Material'), M);
     await user.type(panel.getByLabelText('Quantity'), '80');
     await user.type(panel.getByLabelText('Cost of one unit (LKR)'), '1900.00');
-    await user.dblClick(panel.getByRole('button', { name: 'Post opening stock' }));
+    await user.click(panel.getByRole('button', { name: 'Post opening stock' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Post 80 BAG of Cement at LKR 1,900.00 each to Central?')).toBeTruthy();
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Post' }));
 
     expect(await screen.findByText('Opening stock posted.')).toBeTruthy();
     const posts = requests.filter((r) => r.method === 'POST');
@@ -76,6 +80,53 @@ describe('stock page', () => {
     // Whoever posted it cannot reverse it, and the cost is not shown again.
     expect(await screen.findByText(/Another warehouse manager can reverse it/)).toBeTruthy();
     expect(document.body.textContent).not.toContain('1900');
+  });
+
+  const fill = async (quantity, cost) => {
+    const user = userEvent.setup();
+    openApp('/stock?panel=opening');
+    const panel = within(await screen.findByRole('region', { name: 'Opening stock' }));
+    await user.selectOptions(await panel.findByLabelText('Warehouse'), W);
+    await user.selectOptions(panel.getByLabelText('Material'), M);
+    await user.type(panel.getByLabelText('Quantity'), quantity);
+    await user.type(panel.getByLabelText('Cost of one unit (LKR)'), cost);
+    await user.click(panel.getByRole('button', { name: 'Post opening stock' }));
+    return { user, panel };
+  };
+
+  it('keeps what was typed when the question is cancelled, and sends nothing', async () => {
+    const requests = stockServer(['WM']);
+    const { user, panel } = await fill('1000', '1900');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Post 1000 BAG of Cement at LKR 1,900.00 each to Central?')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(panel.getByLabelText('Quantity').value).toBe('1000');
+    expect(panel.getByLabelText('Cost of one unit (LKR)').value).toBe('1900');
+    expect(requests.every((r) => r.method === 'GET')).toBe(true);
+  });
+
+  it.each([
+    ['1.5', '1900', 'Quantity'],
+    ['10', '19.005', 'Cost of one unit (LKR)'],
+  ])('asks nothing about %s at %s: the field is marked', async (quantity, cost, label) => {
+    const requests = stockServer(['WM']);
+    const { panel } = await fill(quantity, cost);
+    await waitFor(() => expect(panel.getByLabelText(label).getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requests.every((r) => r.method === 'GET')).toBe(true);
+  });
+
+  it.each(['opening', 'levels'])('says what is missing in the %s form', async (which) => {
+    stockServer(['WM'], {
+      'GET /materials?active=true&pageSize=100': () => list([]),
+      'GET /warehouses?active=true&pageSize=100': () => list([]),
+    });
+    openApp(`/stock?panel=${which}`);
+    expect(await screen.findByText(/There are no active materials. Activate or add one under Materials first./)).toBeTruthy();
+    expect(screen.getByText(/Ask the administrator to activate or assign one./)).toBeTruthy();
+    expect(screen.queryByLabelText('Quantity')).toBeNull();
+    expect(screen.queryByLabelText('Reorder level')).toBeNull();
   });
 
   it('offers the reversal to another manager, and asks for a reason', async () => {
@@ -106,6 +157,8 @@ describe('stock value page', () => {
     });
     openApp('/stock-value');
     expect(await screen.findByText('LKR 1,520,000.00')).toBeTruthy();
+    const headings = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+    expect(headings).toEqual(['Material', 'Warehouse', 'Quantity', 'Average cost', 'Value']);
     expect(screen.getByText('Total LKR 1,520,000.00')).toBeTruthy();
   });
 

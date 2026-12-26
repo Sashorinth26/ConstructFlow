@@ -158,7 +158,7 @@ Opening stock is the only costing event that carries a price, `unitCostCents` (D
 | For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:131` | Quantity and value of warehouse stock |
 | The report | `run`, `server/src/modules/finance/reports/StockValueReport.js:20` | Average price and total, only the places the user may see |
 | The address | `financeReportRoutes`, `server/src/modules/finance/routes/report.routes.js:8` | Needs `finance.cost.read` |
-| The page | `StockValuePage`, `client/src/modules/finance/pages/StockValuePage.jsx:12` | Only shows what the server calculated |
+| The page | `StockValuePage`, `client/src/modules/finance/pages/StockValuePage.jsx:20` | Only shows what the server calculated |
 
 **Not built:** costing of receipts, issues, site receipts, use, waste, transfers, returns and counts; project figures; expected price (F064).
 

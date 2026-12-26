@@ -474,6 +474,8 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 #### M2.2 code walkthrough
 
+**Before posting,** the form asks once, for example "Post 1000 BAG of Test Cement at LKR 1,900.00 each to Central store?". The words come from the form only; the server is not asked for a cost. Cancel keeps what was typed. With no active material or warehouse, the form says what is missing and who can fix it.
+
 **Posting an opening stock, in order.** A **transaction** saves all of these, or none:
 
 1. The warehouse and the material are written to, so that a deactivation or an edit at the same moment conflicts.
@@ -488,7 +490,7 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 | Step | Code | What happens |
 |---|---|---|
 | The stock page | `StockPage`, `client/src/modules/inventory/pages/StockPage.jsx:35` | List, filters, panel; one key for each posting |
-| The forms | `OpeningForm`, `client/src/modules/inventory/components/StockForms.jsx:41` | Warehouse, material, quantity, unit cost |
+| The forms | `OpeningForm`, `client/src/modules/inventory/components/StockForms.jsx:71` | Warehouse, material, quantity, unit cost |
 | Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:30` | Every change, newest first |
 | The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
 | Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |

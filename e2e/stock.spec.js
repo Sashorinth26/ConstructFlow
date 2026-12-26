@@ -89,7 +89,11 @@ test('stock: post, set levels, reverse by another, and no cost on the way', asyn
   await panel(page).getByLabel('Quantity').fill('7');
   await panel(page).getByLabel('Cost of one unit (LKR)').fill(COST);
   await picture(page, testInfo, 'opening-computer');
-  await button(panel(page), 'Post opening stock').dblclick();
+  await button(panel(page), 'Post opening stock').click();
+  await expect(page.getByRole('dialog')).toContainText(`Post 7 `);
+  await expect(page.getByRole('dialog')).toContainText('LKR 9,137,264.53 each to Central store?');
+  await picture(page, testInfo, 'opening-question');
+  await button(page.getByRole('dialog'), 'Post').dblclick();
   await expect(page.getByText('Opening stock posted.')).toBeVisible();
   await expect(panel(page).getByText('Another warehouse manager can reverse it')).toBeVisible();
 
