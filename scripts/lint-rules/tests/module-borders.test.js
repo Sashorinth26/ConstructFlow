@@ -194,6 +194,26 @@ describe("a server module's index.js", () => {
   });
 });
 
+describe('T-A04: server/src never imports a fake or other test code', () => {
+  it.each([
+    ['server/src/container.js', '../tests/fakes/site/FakeProjectRecords.js'],
+    ['server/src/app.js', '../tests/fakes/site/FakeProjectRecords.js'],
+    ['server/src/common/auth/UserActions.js', '../../../tests/setup/authApp.js'],
+    ['server/src/modules/site/records/ProjectRecords.js', '../../../../tests/fakes/site/FakeProjectRecords.js'],
+    ['server/src/server.js', '@constructflow/server/tests/fakes/x.js'],
+  ])('%s may not import %s', async (file, specifier) => {
+    expect(await lint(file, `import '${specifier}';`)).toEqual(['testCode']);
+  });
+
+  it.each([
+    ['server/dev/container.dev.js', '../tests/fakes/site/FakeProjectRecords.js'],
+    ['server/src/modules/site/tests/unit/x.test.js', '../../../../../tests/fakes/site/FakeProjectRecords.js'],
+    ['server/tests/contracts/x.test.js', '../fakes/site/FakeProjectRecords.js'],
+  ])('%s may import %s', async (file, specifier) => {
+    expect(await lint(file, `import '${specifier}';`)).toEqual([]);
+  });
+});
+
 describe('server/ and client/', () => {
   const page = 'client/src/modules/site/pages/ProjectListPage.jsx';
 
