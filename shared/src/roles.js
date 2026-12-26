@@ -1,5 +1,6 @@
 // The roles and which role has which permission (design/03_PERMISSIONS.md). Owner: M1.
-// Used by the server, which decides, and later by the website, which only hides buttons.
+// Used by the server, which decides, and by the website, which only hides things.
+import { INVENTORY_PERMISSIONS } from './inventory/permissions.js';
 
 export const ROLES = Object.freeze([
   'PO', // procurement officer
@@ -30,8 +31,9 @@ export const ROLE_NAMES = Object.freeze({
   AU: 'Owner / auditor',
 });
 
-// The shared permissions. Each module adds its own when its routes are built.
+// The shared permissions, and those of each module that has routes.
 export const PERMISSIONS = Object.freeze({
+  ...INVENTORY_PERMISSIONS,
   'shared.user.manage': Object.freeze(['AD']),
   'shared.audit.read': Object.freeze(['AD', 'AU']),
 });

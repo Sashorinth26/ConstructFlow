@@ -7,6 +7,7 @@ import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
 import { z } from 'zod';
 
 import { noPlace, permission } from '../auth/access.js';
+import { isLimited } from '../auth/ScopeService.js';
 import { answer, answerList } from './answer.js';
 import { onlySent } from './onlySent.js';
 import { validate } from './validate.js';
@@ -19,6 +20,8 @@ const version = z.int().positive();
 //   { places: ['warehouse'],                        the kinds of place a record belongs to
 //     of: (record) => ({ warehouse: record.warehouseId }),
 //     fields: { warehouse: 'warehouseId' } }        the same, for filtering a list
+// isPlace: true when the record IS the place (a warehouse). A new one is in no place
+// yet, so only roles that are not limited to that kind of place may have "write".
 function checkScope(path, scope) {
   if (typeof scope?.none === 'string' && scope.none.trim()) return noPlace(scope.none);
   const kinds = scope?.places;
@@ -56,6 +59,12 @@ export function crudRoutes({ path, permissions, scope, actions, schemas = {}, ta
   for (const operation of ['create', 'update']) {
     if (actions[operation] && !schemas[operation]) {
       throw new Error(`crudRoutes ${path}: ${operation} needs an input schema.`);
+    }
+  }
+  if (scoped && scope.isPlace && actions.create) {
+    const limited = (table[permissions.write] ?? []).filter((role) => places.some((kind) => isLimited(role, kind)));
+    if (limited.length > 0) {
+      throw new Error(`crudRoutes ${path}: ${limited.join()} see only their own places and cannot add one.`);
     }
   }
   // The place of a record is read before it is shown or changed.
@@ -111,7 +120,7 @@ export function crudRoutes({ path, permissions, scope, actions, schemas = {}, ta
   if (actions.create) {
     routes.push(
       route('post', path, 'write', { body: schemas.create }, async (req, res) => {
-        await check(req, req.valid.body);
+        if (!(scoped && scope.isPlace)) await check(req, req.valid.body);
         answer(req, res, await actions.create(req.actor, req.valid.body, req.id), 201);
       }),
     );

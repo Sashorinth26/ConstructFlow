@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-25: the features are PLANNED. There is no business screen or database record yet.** The tooling (F1), development database (F2), empty server with error handling (F3, F4) and the transaction, quantity and money helpers (F5 to F7) are Implemented. The audit log, login, users, permissions and scope (F10, F8, F9), document numbers and repeat protection (F11, F12) are Implemented. The website shell with login (F13) is written and tested, and waits for pull request 8. Document numbers and repeat protection (F11, F12) are written on `m2/numbers-and-repeats`. They are described in sections 13 to 17. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-26:** the foundation (F1 to F16, checkpoint IC1) is Implemented. Materials, warehouse records and the users page are written and tested, and wait for pull request 10. There is no stock and no purchasing, site or finance feature yet. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -137,7 +137,7 @@ if (sides.includes('server') && sides.includes('client')) return 'otherSide';
 
 ### 4.2 Collection owners, shared helpers, contracts and IC1
 
-**State:** written on `shared/finish-foundation` and Tested. Implemented when pull request 9 is merged.
+**State:** Implemented (pull request 9) and Tested.
 
 | Part | Where | What it gives |
 |---|---|---|
@@ -998,7 +998,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 22): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 32): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1157,6 +1157,7 @@ The tests make their own throw-away databases and never touch yours.
 
 | What you see | What to do |
 |---|---|
+| "Some records have the same name" | Two materials or two warehouses have one name (D89). The message gives their codes. Rename one with the command below, then `npm run dev` again |
 | `npm.ps1 cannot be loaded because running scripts is disabled` | Type `npm.cmd` instead of `npm` |
 | `failed to connect to the docker API` or `Cannot connect to the Docker daemon` | Start Docker Desktop and wait until it says it is running |
 | `ports are not available` for 27017 | Another MongoDB uses the port. Stop it (Windows "Services", MongoDB) |
@@ -1167,6 +1168,14 @@ The tests make their own throw-away databases and never touch yours.
 | `create-admin` says an administrator already exists | Log in with it. There is only one first administrator |
 | `EPERM` or `EBUSY` during `npm ci` | Close `npm run dev` and VS Code, then try again. Do not keep the folder inside OneDrive |
 | The browser tests say a browser is not found | Install Google Chrome. Edge comes with Windows |
+
+To rename a record when the server does not start because of equal names, change the code and the new name in this command. It changes the database directly, so no history entry is made: use it only for this.
+
+```powershell
+docker exec constructflow-mongo-1 mongosh constructflow --quiet --eval "db.warehouses.updateOne({ code: 'WH-0002' }, { `$set: { name: 'North yard 2' } })"
+```
+
+For a material, write `db.materials` instead of `db.warehouses`.
 
 ## 17. Testing
 
@@ -1181,7 +1190,7 @@ The tests make their own throw-away databases and never touch yours.
 
 **Browser tests** (step F13): `npm run test:e2e` starts a throw-away database, the server and the website, and uses the Google Chrome and Microsoft Edge already installed. It downloads no browser. They also run on GitHub.
 
-**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** 610 automatic tests (module and collection borders, helpers, contracts, IC1, server and website) and 6 browser tests. On Windows 2 signal tests are skipped. **No business test has been run, because there is no business code yet.**
+**`npm test` needs Docker Desktop running**, because the server start tests use real throw-away databases. A good test prepares data, does one thing and checks the result. The plan is in `design/07_TEST_PLAN.md`. **Run so far:** more than 700 automatic tests (borders, helpers, contracts, IC1, server and website) and 14 browser tests in Chrome and Edge. On Windows 2 signal tests are skipped. **The business tests so far cover materials, warehouses and users only.**
 
 ## 18. Demonstration of the whole system, about 12 minutes
 
@@ -1286,8 +1295,8 @@ Update this table when a feature changes state. Details are in the member guides
 | M1.4 Quotations | Yes | No | No |
 | M1.5 Purchase orders | Yes | No | No |
 | M1.6 Supplier evaluations | Yes | No | No |
-| M2.1 Materials | Yes | No | No |
-| M2.2 Warehouses and stock levels | Yes | No | No |
+| M2.1 Materials | Yes | When pull request 10 is merged | Yes |
+| M2.2 Warehouses and stock levels | Yes | No (warehouse records wait for pull request 10) | Warehouse records only |
 | M2.3 Goods receipts | Yes | No | No |
 | M2.4 Material issues | Yes | No | No |
 | M2.5 Warehouse transfers | Yes | No | No |
@@ -1320,3 +1329,5 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-26 | Step F13: website, one development address, install and run, browser tests (6, 16, 17) |
 | 2026-12-26 | The request ID is shown only for an unexpected error (13, D80) |
 | 2026-12-26 | Steps F037, F14 to F16 and checkpoint IC1 (4.2, 16, 17) |
+| 2026-12-26 | Materials, warehouses, users page (1, 17, 21) |
+| 2026-12-26 | Unique names, and what to do if the start names two equal ones (16) |

@@ -139,8 +139,10 @@ export function checkDocs(root, addresses) {
 export async function realAddresses() {
   const { default: mongoose } = await import('mongoose');
   const { createContainer } = await import('../server/src/container.js');
+  const { moduleRoutes } = await import('../server/src/app.js');
   const { routes: pages } = await import('./website-addresses.js');
-  return [...createContainer(mongoose.createConnection()).routes, ...pages];
+  const services = createContainer(mongoose.createConnection());
+  return [...services.routes, ...moduleRoutes(services), ...pages];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

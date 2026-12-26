@@ -1,5 +1,7 @@
 // Creates the real services and connects them. Owner: M4.
 import { AuditService } from './common/audit/AuditService.js';
+import { HistoryService } from './common/audit/HistoryService.js';
+import { StartError } from './common/errors/StartError.js';
 import { AuthActions } from './common/auth/AuthActions.js';
 import { authRoutes } from './common/auth/auth.routes.js';
 import { ScopeService } from './common/auth/ScopeService.js';
@@ -10,6 +12,9 @@ import { NumberService } from './common/numbering/NumberService.js';
 import { AddressLimiter } from './common/security/AddressLimiter.js';
 import { IdempotencyService } from './common/transactions/IdempotencyService.js';
 import { TransactionRunner } from './common/transactions/TransactionRunner.js';
+import { MaterialActions } from './modules/inventory/actions/MaterialActions.js';
+import { WarehouseActions } from './modules/inventory/actions/WarehouseActions.js';
+import { MaterialRecords, StockRecords } from './modules/inventory/index.js';
 
 // now: the clock. Tests move it to check the time limits.
 export function createContainer(connection, { now = () => new Date(), sitesOfProjects } = {}) {
@@ -17,20 +22,41 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
   const audit = new AuditService(connection);
   const sessions = new SessionService(connection, { now });
   const limiter = new AddressLimiter({ now });
-  const userActions = new UserActions({ connection, sessions, audit, transactions });
+  const materialRecords = new MaterialRecords({ connection });
+  const stockRecords = new StockRecords({ connection });
+  const userActions = new UserActions({ connection, sessions, audit, transactions, warehouses: stockRecords });
   const authActions = new AuthActions({ connection, sessions, audit, transactions, limiter, now });
   // M3 will give it the sites of a project (see ScopeService).
   const scope = new ScopeService({ sitesOfProjects });
   const numbers = new NumberService(connection, { now });
   const repeats = new IdempotencyService({ connection, transactions, now });
-  const services = { transactions, repeats, numbers, audit, sessions, scope, userActions, authActions };
+  const history = new HistoryService(connection);
+  const master = { connection, transactions, audit, numbers, history };
+  const materialActions = new MaterialActions(master);
+  const warehouseActions = new WarehouseActions(master);
+  const services = {
+    transactions, repeats, numbers, audit, history, sessions, scope, userActions, authActions,
+    materialRecords, stockRecords, materialActions, warehouseActions,
+  };
 
   return {
     ...services,
+    // app.js adds the routes of the modules.
     routes: [...authRoutes(services), ...userRoutes(services)],
     // Collections and indexes exist before the first request.
     async prepare() {
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare()]);
+      // Before any index is built: data that breaks a unique name is named, never repaired.
+      const doubles = [
+        ...(await materialActions.duplicateNames()),
+        ...(await warehouseActions.duplicateNames()),
+      ];
+      if (doubles.length > 0) {
+        throw new StartError(
+          `Some records have the same name. There are ${doubles.join('; ')}. ` +
+            'Give each its own name in the database, then start again. Nothing was changed.',
+        );
+      }
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare()]);
     },
   };
 }

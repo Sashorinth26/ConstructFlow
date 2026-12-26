@@ -1,7 +1,7 @@
 // Document numbers such as PO-2026-0001 (design/04). Owner: M2.
 // One counter per kind of record and year. A number is taken BEFORE the transaction, so
 // that users do not wait for each other. A cancelled action leaves a gap; that is allowed.
-import { DOCUMENT_PREFIXES } from '@constructflow/shared/src/documentNumbers.js';
+import { CODE_PREFIXES, DOCUMENT_PREFIXES } from '@constructflow/shared/src/documentNumbers.js';
 import mongoose from 'mongoose';
 
 import { inTransaction } from '../transactions/TransactionRunner.js';
@@ -35,11 +35,20 @@ export class NumberService {
   // type: a name in DOCUMENT_PREFIXES, such as 'purchaseOrders'.
   async next(type) {
     if (!Object.hasOwn(DOCUMENT_PREFIXES, type)) throw new Error(`No document number for "${type}".`);
+    return this.#take(`${DOCUMENT_PREFIXES[type]}-${yearFormat.format(this.#now())}`);
+  }
+
+  // The code of a new material or warehouse (D86). kind: a name in CODE_PREFIXES.
+  async nextCode(kind) {
+    if (!Object.hasOwn(CODE_PREFIXES, kind)) throw new Error(`No code for "${kind}".`);
+    return this.#take(CODE_PREFIXES[kind]);
+  }
+
+  async #take(name) {
     if (inTransaction()) {
       // Inside, everyone would wait for one counter, and a repeat would take another number.
       throw new Error('Take the document number before the transaction starts.');
     }
-    const name = `${DOCUMENT_PREFIXES[type]}-${yearFormat.format(this.#now())}`;
     // Reading and raising the counter is ONE database step, so two never get the same.
     const counter = await this.#counters.findOneAndUpdate(
       { name },

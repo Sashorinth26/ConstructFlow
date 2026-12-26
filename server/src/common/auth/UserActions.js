@@ -32,12 +32,28 @@ export class UserActions {
   #sessions;
   #audit;
   #transactions;
+  #warehouses;
 
-  constructor({ connection, sessions, audit, transactions }) {
+  // warehouses: M2's StockRecords (F038).
+  constructor({ connection, sessions, audit, transactions, warehouses }) {
+    this.#warehouses = warehouses;
     this.#users = userModel(connection);
     this.#sessions = sessions;
     this.#audit = audit;
     this.#transactions = transactions;
+  }
+
+  // Only a warehouse that exists and is active may be newly assigned (F038, D88).
+  async #requireWarehouses(ids) {
+    for (const warehouseId of ids) {
+      try {
+        await this.#warehouses.requireActiveWarehouse(warehouseId);
+      } catch (error) {
+        if (!['NOT_FOUND', 'WRONG_STATUS'].includes(error.code)) throw error;
+        const message = 'One of the warehouses is unknown or inactive.';
+        throw new ValidationError(message, [{ field: 'warehouseIds', message }]);
+      }
+    }
   }
 
   async prepare() {
@@ -165,6 +181,7 @@ export class UserActions {
       checkRoles(roles);
       const email = checkEmail(input.email);
       if (roles.includes(ADMIN_ROLE)) await this.#lockAdmins(actor, dbSession);
+      await this.#requireWarehouses(unique(input.warehouseIds ?? []));
       const [created] = await this.#users.create(
         [
           {
@@ -192,6 +209,9 @@ export class UserActions {
     return this.#change(action, actor, id, requestId, async (dbSession) => {
       const before = await this.#read(id, dbSession);
       const { set, removesAdmin, givesAdmin } = decide(before);
+      // What the user already has stays; only additions are checked.
+      const had = new Set((before.warehouseIds ?? []).map(String));
+      await this.#requireWarehouses((set.warehouseIds ?? []).filter((warehouseId) => !had.has(warehouseId)));
       if (before.roles.includes(ADMIN_ROLE) || givesAdmin) await this.#lockAdmins(actor, dbSession);
       const after = await this.#users
         .findByIdAndUpdate(

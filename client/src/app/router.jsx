@@ -1,6 +1,10 @@
 // Every page and its address. Owner: M3.
 import { Link } from 'react-router';
 
+import { UsersPage } from '../admin/UsersPage.jsx';
+import { PermissionGuard } from '../auth/PermissionGuard.jsx';
+import { inventoryRoutes } from '../modules/inventory/routes.jsx';
+
 import { ChangePasswordPage } from '../auth/ChangePasswordPage.jsx';
 import { LoginPage } from '../auth/LoginPage.jsx';
 import { RequireLogin } from '../auth/RequireLogin.jsx';
@@ -28,6 +32,15 @@ export const routes = [
         children: [
           { path: '/', element: <OverviewPage /> },
           { path: '/profile', element: <ProfilePage /> },
+          {
+            path: '/users',
+            element: (
+              <PermissionGuard permission="shared.user.manage">
+                <UsersPage />
+              </PermissionGuard>
+            ),
+          },
+          ...inventoryRoutes,
           { path: '*', element: notFound },
         ],
       },

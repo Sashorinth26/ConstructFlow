@@ -13,6 +13,9 @@ const LIMITED = Object.freeze({
   PJ: ['project', 'site'], // their projects, and every site of those projects
 });
 
+// May this role see only some places of this kind?
+export const isLimited = (role, kind) => LIMITED[role]?.includes(kind) ?? false;
+
 const toIds = (value) => (Array.isArray(value) ? value : [value]).filter(Boolean).map(String);
 
 export class ScopeService {

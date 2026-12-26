@@ -13,6 +13,7 @@ import { EMAIL_MESSAGE, isEmail } from '../shared/src/email.js';
 import { readEnv, SettingsError } from '../server/src/config/env.js';
 import { createContainer } from '../server/src/container.js';
 import { AppError } from '../server/src/common/errors/errors.js';
+import { StartError } from '../server/src/common/errors/StartError.js';
 
 // Asks questions. While a secret is typed, nothing is written back to the screen.
 export function createPrompter(input, output) {
@@ -77,7 +78,7 @@ export async function run({ args, input, output, env }) {
     return 0;
   } catch (error) {
     // Only our own messages are safe to show: others can contain the database address.
-    const safe = error instanceof AppError || error instanceof SettingsError;
+    const safe = [AppError, SettingsError, StartError].some((type) => error instanceof type);
     say(`Nothing was created. ${safe ? error.message : `Unexpected ${error.name}.`}`);
     return 1;
   } finally {

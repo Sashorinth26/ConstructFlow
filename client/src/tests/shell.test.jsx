@@ -17,15 +17,20 @@ import { fail, fakeServer, loggedOut, ok, openApp, USER } from './fakeServer.jsx
 
 const me = () => ok({ user: USER, csrfToken: 't1' });
 
-// The real menu has no item that needs a permission yet, so the filter is tried with these.
-const ITEMS = [...MENU, { to: '/users', label: 'Users', permission: 'shared.user.manage' }];
-const labels = (roles) => visibleItems(roles, ITEMS).map((item) => item.label);
+const labels = (roles) => visibleItems(roles).map((item) => item.label);
 
 describe('menu and permissions', () => {
-  it('shows an item only to a role that has its permission', () => {
-    expect(labels(['SE'])).toEqual(['Overview', 'My profile']);
-    expect(labels(['AD'])).toEqual(['Overview', 'My profile', 'Users']);
-    expect(labels(['SE', 'AD'])).toContain('Users');
+  it.each([
+    ['SE', ['Materials', 'Warehouses']],
+    ['WM', ['Materials', 'Warehouses']],
+    ['FO', ['Materials']],
+    ['AD', ['Warehouses', 'Users']],
+  ])('shows %s only the pages it may open', (role, pages) => {
+    expect(labels([role])).toEqual(['Overview', 'My profile', ...pages]);
+  });
+
+  it('adds up the roles of a user, and lists every page once', () => {
+    expect(labels(['SE', 'AD'])).toEqual(MENU.map((item) => item.label));
   });
 
   it('hides an item whose permission name is unknown', () => {
@@ -48,13 +53,15 @@ describe('menu and permissions', () => {
     if (expected !== 'Secret') expect(screen.queryByText('Secret')).toBeNull();
   });
 
-  it('has only the two pages that exist in the menu', async () => {
+  it('has only pages that exist in the menu', async () => {
     fakeServer({ 'GET /auth/me': me });
     openApp('/');
     const menu = await screen.findByRole('navigation', { name: 'Main menu' });
     expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Overview',
       'My profile',
+      'Materials',
+      'Warehouses',
     ]);
   });
 });

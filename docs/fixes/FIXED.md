@@ -2,6 +2,15 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F057: two materials or two warehouses could have the same name
+- Fixed on: 2026-12-26
+- Module: M2
+- Cause: the design made only the code unique, so one material could be entered twice under two codes.
+- Fix: a unique index on the name that ignores capital letters; names are saved without spaces at the ends; the server does not start while existing data has equal names (D89).
+- Files changed: `server/src/modules/inventory/models/`, `server/src/modules/inventory/actions/MasterDataActions.js`, `server/src/container.js`, `server/src/common/errors/StartError.js`
+- Test that proves it: `server/tests/api/uniqueNames.test.js` and `server/tests/start/duplicateNames.test.js`. With the index switched off, the tests with two saves at the same moment failed.
+- Limit: a name written straight into the database with spaces at its ends is not refused by the index. The start check finds it.
+
 ### F053: an edit through `crudRoutes` could change fields the user never sent
 - Fixed on: 2026-12-26
 - Module: Shared, `crudRoutes`

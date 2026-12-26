@@ -10,11 +10,21 @@ import { requestId } from './common/http/requestId.js';
 import { securityHeaders } from './common/security/headers.js';
 import { originCheck } from './common/security/origin.js';
 import { idempotencyKey } from './common/transactions/idempotencyKey.js';
+import { materialRoutes } from './modules/inventory/routes/material.routes.js';
+import { warehouseRoutes } from './modules/inventory/routes/warehouse.routes.js';
 
 // A document has at most 20 lines (D19), so 100 kB is plenty.
 export const BODY_LIMIT = '100kb';
 
 const consoleLogger = { error: (entry) => console.error(JSON.stringify(entry)) };
+
+// The addresses of the modules, for the action services that were given.
+export function moduleRoutes(services) {
+  return [
+    ...(services.materialActions ? materialRoutes(services) : []),
+    ...(services.warehouseActions ? warehouseRoutes(services) : []),
+  ];
+}
 
 // routes: a list of { method, path, access, places, middleware, handler }, served under
 // /api/v1. See common/auth/access.js for access and places.
@@ -31,7 +41,7 @@ export function createApp(options = {}) {
   if (sessions) app.use(sessionMiddleware(sessions));
   app.use(originCheck({ appOrigin, audit }));
 
-  for (const route of routes) {
+  for (const route of [...routes, ...moduleRoutes(options)]) {
     checkRoute(route, permissions);
     app[route.method](
       `/api/v1${route.path}`,

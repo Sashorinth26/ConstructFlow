@@ -67,7 +67,7 @@ export function AppShell() {
             </button>
           }
         />
-        <main className="mx-auto w-full max-w-5xl p-4 lg:p-8">
+        <main className="mx-auto w-full max-w-7xl p-4 lg:p-8">
           {logout.error && (
             <div className="mb-4">
               <ErrorState error={logout.error} />

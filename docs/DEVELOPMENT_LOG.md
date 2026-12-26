@@ -265,6 +265,22 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **After the review:** an edit through `crudRoutes` keeps only the fields that were sent (F053, test written first). D82 accepted by the user.
 - **Not done:** no business feature. `server/dev/container.dev.js` was not created: there is nothing to run with fakes yet. D82 is open. F052. The install guide was not tried on a second laptop. The user's `.env`, administrator and database were not touched.
 
+## 2026-12-26: Users page, materials and warehouses (first features of Phase 2)
+
+- **Phase:** 2
+- **Member:** users page M1, materials and warehouses M2, shared list components M3. Sashorinth Nimalanathan directed and decided (D84 to D88); Claude Code wrote the code, tests and documents.
+- **Done:** merged pull request 9. Materials and warehouses on server and website. Users page. Record history. Only existing, active warehouses for users (F038, warehouses). Real `MaterialRecords`, and `StockRecords` with `requireActiveWarehouse` only, both on the contract tests of their fakes.
+- **Checked:** on one Windows laptop: all automatic tests, lint, `docs:check`, build, audit and 14 browser tests; results are in pull request 10. New checks were switched off one at a time; one had no test (history of refused attempts), which was added.
+- **Not done:** no stock, opening stock or export. "Refused while it holds stock" is not built (F054). F055, F056. No package added. The user's `.env`, administrator and database were not touched.
+
+## 2026-12-26: Unique names of materials and warehouses (D89, F057)
+
+- **Phase:** 2
+- **Member:** M2. Sashorinth Nimalanathan decided the rule; Claude Code wrote the code, tests and documents.
+- **Done:** a case-insensitive unique index on the name, the message at the Name field, and a start check that names equal names and repairs nothing.
+- **Checked:** tests written first and failing; then all tests, lint, `docs:check` and browser tests pass on one Windows laptop; results are in pull request 10. The index, the start check and the code/name distinction were each switched off once and tests failed. The repair command in the guide was tried on a throw-away database.
+- **Not done:** the user's development database was not opened; whether it already has equal names is unknown until the next start.
+
 ## Entry format
 
 ```

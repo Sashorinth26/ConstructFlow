@@ -2,10 +2,14 @@
 // Each module adds its own menu.js when it has pages (design/10, section 3).
 import { can } from '@constructflow/shared/src/roles.js';
 
+import { inventoryMenu } from '../modules/inventory/menu.js';
+
 // permission: missing means every logged-in user. A name from shared/src/roles.js otherwise.
 export const MENU = [
   { to: '/', label: 'Overview' },
   { to: '/profile', label: 'My profile' },
+  ...inventoryMenu,
+  { to: '/users', label: 'Users', section: 'Administration', permission: 'shared.user.manage' },
 ];
 
 export const visibleItems = (roles, items = MENU, permissions = undefined) =>
