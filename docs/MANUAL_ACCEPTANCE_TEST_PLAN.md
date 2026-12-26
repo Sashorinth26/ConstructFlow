@@ -16,10 +16,10 @@ Tests a person performs on the running system. Since D114 the user does them whe
 |---|---|---|---|---|---|
 | M1 | 13 | 0 | 0 | 4 | 17 |
 | M2 | 15 | 0 | 0 | 2 | 17 |
-| M3 | 15 | 0 | 0 | 2 | 17 |
-| M4 | 15 | 0 | 0 | 2 | 17 |
+| M3 | 29 | 0 | 0 | 2 | 31 |
+| M4 | 16 | 0 | 0 | 2 | 18 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 67 | 0 | 0 | 10 | 77 |
+| All | 82 | 0 | 0 | 10 | 92 |
 
 ## Test users and sample data
 
@@ -901,7 +901,7 @@ Tests a person performs on the running system. Since D114 the user does them whe
   2. Choose the project
   3. Enter Cement and concrete 600000, Steel 400000.50, Timber 0, others empty
   4. Save
-- Expected: Total LKR 1,000,000.50. Timber shows 0.00. Empty categories are not listed. Status Draft. Used and Available say Not tracked yet.
+- Expected: Total LKR 1,000,000.50. Timber shows 0.00. Empty categories are not listed. Status Draft. Committed, Used and Available say Not shown until it is approved.
 - Actual result:
 - Status: Not Tested
 - Problems found:
@@ -1119,6 +1119,247 @@ Tests a person performs on the running system. Since D114 the user does them whe
 - Steps:
   1. Open the opening stock form
 - Expected: Neither is offered. If none is active, the form says what to do.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+## Material plans and site requests (M3, with M2 and M4)
+
+### MT-PLN-01: Prepare and approve a material plan
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: design/02; D116
+- Role: Site engineer, then Project manager
+- Preconditions and data: Lotus Residence is active with one site and a phase Foundation. Material Portland cement 50 kg exists.
+- Steps:
+  1. As engineer add a plan for the site: phase Foundation, cement 500 bags, waste limit 5
+  2. Submit it
+  3. As manager approve it
+- Expected: The plan gets a number like MP-2026-0001, then shows Approved with 500 planned, 0 requested, 500 left.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PLN-02: Invalid plan input
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D19, D14
+- Role: Site engineer
+- Preconditions and data: Lotus Residence is active with one site and a phase Foundation. Material Portland cement 50 kg exists.
+- Steps:
+  1. Save a plan with no quantity
+  2. With 1.5 bags
+  3. With a waste limit of 101
+  4. With the same material on two lines
+  5. Try to add a 21st line
+- Expected: Each is refused with a message at its line. There is no 21st line. Nothing is saved.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PLN-03: Return, correct and cancel a plan
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D55 S1
+- Role: Site engineer and Project manager
+- Preconditions and data: Lotus Residence is active with one site and a phase Foundation. Material Portland cement 50 kg exists.
+- Steps:
+  1. Submit a plan
+  2. Return it without a reason, then with one
+  3. Edit and submit again
+  4. Return it and look for Delete
+  5. Cancel it
+- Expected: A reason is needed. A plan that was submitted has no Delete. The history shows both submissions.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PLN-04: Plans stay inside assigned sites
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: design/03
+- Role: Site engineer and Project manager of another site
+- Preconditions and data: A plan of Lotus Residence; users assigned to Garden Court only.
+- Steps:
+  1. Open Material plans as each
+  2. Type the address of the Lotus plan
+- Expected: The plan is not listed and the address says not found.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-01: Request 200 bags with 80 in stock
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D65; design/09 section 4
+- Role: Site engineer, then Project manager
+- Preconditions and data: An approved plan of 500 bags, an approved budget of LKR 1,000,000.00, and 80 bags of opening stock at LKR 1,900.00 in North Yard Store.
+- Steps:
+  1. As engineer add a request for 200 bags and submit it
+  2. As manager open it
+  3. Approve it
+  4. Open the budget as finance manager
+- Expected: The request shows 80 reserved and 120 short. The plan shows 200 requested. The budget shows Committed 380,000.00 and Available 620,000.00. On the stock page 80 are reserved.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-02: Never more than the plan has left
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D117, D120
+- Role: Site engineer
+- Preconditions and data: An approved plan of 500 bags.
+- Steps:
+  1. Make two drafts of 300 bags
+  2. Submit the first
+  3. Submit the second
+  4. Cancel the first
+  5. Submit the second
+- Expected: The second is refused while the first holds 300, and works after the first is cancelled.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-03: No approval without a budget, or over it
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D64
+- Role: Project manager
+- Preconditions and data: A submitted request of 200 bags; first no approved budget, then a budget of LKR 379,999.99.
+- Steps:
+  1. Try to approve with no budget
+  2. Approve a budget of 379,999.99
+  3. Try to approve again
+- Expected: Both are refused with the reason. Nothing is reserved.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-04: Estimated price for a material never bought
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D54
+- Role: Project manager
+- Preconditions and data: A submitted request for a material with no opening stock; an approved budget.
+- Steps:
+  1. Press Approve without a price
+  2. Type an estimated price
+  3. Approve
+- Expected: Refused without a price. Approved with it.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-05: The preparer cannot approve
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: design/03
+- Role: A user with Site engineer and Project manager
+- Preconditions and data: An approved plan.
+- Steps:
+  1. Make and submit a request
+  2. Look for Approve
+- Expected: There is no Approve button, with a note saying why.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-06: Close a request
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D57, D58
+- Role: Project manager
+- Preconditions and data: An approved request with 80 reserved.
+- Steps:
+  1. Close it with a reason
+  2. Look at the stock, the plan and the budget
+- Expected: The reservation is 0, the plan has its quantity back and Committed is 0.00. The request cannot be changed.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-07: Two managers approve at the same moment
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: design/09; D64
+- Role: Two Project managers
+- Preconditions and data: Two submitted requests of 80 bags each, 80 in stock.
+- Steps:
+  1. Open one request in each of two browsers
+  2. Press Approve in both as close together as you can
+- Expected: Both may be approved, but only 80 bags are reserved in total.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-08: Prices stay hidden
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D103
+- Role: Site engineer, Storekeeper, Warehouse manager, Procurement officer
+- Preconditions and data: An approved request.
+- Steps:
+  1. Open the request as each role
+- Expected: No price, value or budget figure shows.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-09: A site with an unfinished request is not closed
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D58, D97
+- Role: Project manager
+- Preconditions and data: A site with one approved request.
+- Steps:
+  1. Press Close site and give a reason
+  2. Close the request
+  3. Close the site again
+- Expected: The first is refused and names the request. The second works.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQ-10: Plans and requests on a phone
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: design/06
+- Role: Site engineer
+- Preconditions and data: Browser developer tools, width 360.
+- Steps:
+  1. Make a plan and a request with two lines each
+  2. Open both
+- Expected: Everything can be read and pressed. The page does not scroll sideways.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-BUD-14: Committed, used and available
+
+- Component: M4 (responsible: the M4 member; one developer for now, D69)
+- Rule: D118; D103
+- Role: Finance manager, then Procurement manager
+- Preconditions and data: An approved budget and one approved request.
+- Steps:
+  1. Open Budgets as finance manager
+  2. Open them as procurement manager
+- Expected: The finance manager sees the three figures. The procurement manager sees Not shown.
 - Actual result:
 - Status: Not Tested
 - Problems found:

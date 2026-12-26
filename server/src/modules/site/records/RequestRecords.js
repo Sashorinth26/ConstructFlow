@@ -1,0 +1,180 @@
+// What other modules may ask and tell about site requests (05_API_CONTRACT.md, section 5).
+// Owner: M3. The quantities of a request line change only here or in SiteRequestActions.
+import { Money } from '@constructflow/shared/src/money.js';
+import { Quantity } from '@constructflow/shared/src/quantity.js';
+import { isObjectIdOrHexString } from 'mongoose';
+
+import { ConflictError, NotFoundError } from '../../../common/errors/errors.js';
+import { siteRequestModel } from '../models/siteRequest.model.js';
+
+const COMMITTED = ['APPROVED', 'PARTLY_DELIVERED'];
+// Any unit with three decimals: the value depends only on the thousandths.
+const amount = (thousandths) => Quantity.fromThousandths(thousandths, { unit: 'KG' });
+
+// design/09, section 4.
+const sent = (line) => line.dispatchedQuantity - line.lostQuantity - line.broughtBackQuantity;
+export const shortageOf = (line) =>
+  Math.max(0, line.requestedQuantity - line.closedQuantity - sent(line) - line.reservedQuantity - line.requisitionedQuantity);
+const toSend = (line) => line.requestedQuantity - line.closedQuantity - sent(line);
+const onTheWay = (line) => line.dispatchedQuantity - line.lostQuantity - line.receivedQuantity;
+
+const requireOpen = (request) => {
+  if (request.status === 'CLOSED') throw new ConflictError('WRONG_STATUS', 'The request is closed.');
+};
+
+export class RequestRecords {
+  #requests;
+
+  constructor({ connection }) {
+    this.#requests = siteRequestModel(connection);
+  }
+
+  async #find(lineId, session) {
+    const request =
+      isObjectIdOrHexString(lineId) &&
+      (await this.#requests.findOne({ 'lines._id': lineId }).session(session ?? null).lean());
+    if (!request) throw new NotFoundError();
+    return { request, line: request.lines.find((line) => String(line._id) === String(lineId)) };
+  }
+
+  // Changes one line, only if nobody changed the request since it was read (design/09).
+  async #change(lineId, session, change, status) {
+    if (!session?.inTransaction()) throw new Error('This method needs the session of an open transaction.');
+    const { request, line } = await this.#find(lineId, session);
+    change(line, request);
+    const result = await this.#requests.updateOne(
+      { _id: request._id, version: request.version },
+      { $set: { lines: request.lines, ...(status ? { status: status(request) } : {}) }, $inc: { version: 1 } },
+      { session },
+    );
+    if (result.matchedCount !== 1) throw new ConflictError('OLD_VERSION', 'The request changed. Try again.');
+    return line;
+  }
+
+  // Adds to one field, when the limit allows it.
+  #add(lineId, field, quantity, limit, session, more = {}) {
+    return this.#change(
+      lineId,
+      session,
+      (line, request) => {
+        if (more.open) requireOpen(request);
+        if (quantity > limit(line)) throw new ConflictError('EXCEEDS_REQUEST', 'More than the request line allows.');
+        line[field] += quantity;
+      },
+      more.status,
+    );
+  }
+
+  // In: request line. Out: all its quantities, site, project, warehouse, request status and
+  // shortageQuantity. Errors: NOT_FOUND.
+  async getLine(lineId, session) {
+    const { request, line } = await this.#find(lineId, session);
+    const { _id, material, planHeldQuantity, ...quantities } = line;
+    void material;
+    void planHeldQuantity;
+    return {
+      ...quantities,
+      siteRequestLineId: String(_id),
+      siteRequestId: String(request._id),
+      requestStatus: request.status,
+      siteId: String(request.siteId),
+      projectId: String(request.projectId),
+      warehouseId: String(request.warehouseId),
+      materialId: String(line.materialId),
+      planLineId: String(line.planLineId),
+      shortageQuantity: shortageOf(line),
+    };
+  }
+
+  // Goods are now being bought. In: line, thousandths. Out: { shortageQuantity } left.
+  // Errors: EXCEEDS_REQUEST (more than the shortage), WRONG_STATUS (request closed).
+  async addRequisitioned(lineId, quantity, session) {
+    const line = await this.#add(lineId, 'requisitionedQuantity', quantity, shortageOf, session, { open: true });
+    return { shortageQuantity: shortageOf(line) };
+  }
+
+  // No longer being bought. In: line, exactly what was released (D57).
+  // Errors: EXCEEDS_REQUEST, WRONG_STATUS (request closed).
+  async removeRequisitioned(lineId, quantity, session) {
+    const line = await this.#change(lineId, session, (found, request) => {
+      requireOpen(request);
+      if (quantity > found.requisitionedQuantity) {
+        throw new ConflictError('EXCEEDS_REQUEST', 'More than is being bought.');
+      }
+      found.requisitionedQuantity -= quantity;
+    });
+    return { shortageQuantity: shortageOf(line) };
+  }
+
+  // Now reserved for the request. Errors: EXCEEDS_REQUEST (more than the shortage).
+  async addReserved(lineId, quantity, session) {
+    const line = await this.#add(lineId, 'reservedQuantity', quantity, shortageOf, session);
+    return { shortageQuantity: shortageOf(line) };
+  }
+
+  // A reservation was used or released. Errors: EXCEEDS_REQUEST (more than is reserved).
+  async removeReserved(lineId, quantity, session) {
+    const line = await this.#change(lineId, session, (found) => {
+      if (quantity > found.reservedQuantity) throw new ConflictError('EXCEEDS_REQUEST', 'More than is reserved.');
+      found.reservedQuantity -= quantity;
+    });
+    return { shortageQuantity: shortageOf(line) };
+  }
+
+  // Sent to the site. Out: { openQuantity } that can still be sent. M2 removes the
+  // reservation first. Errors: EXCEEDS_REQUEST.
+  async addDispatched(lineId, quantity, session) {
+    const line = await this.#add(lineId, 'dispatchedQuantity', quantity, toSend, session);
+    return { openQuantity: toSend(line) };
+  }
+
+  // Confirmed at the site: the request becomes partly delivered or delivered by itself.
+  // Out: { openQuantity } still on the way. Errors: EXCEEDS_REQUEST.
+  async addReceived(lineId, quantity, session) {
+    const status = (request) => {
+      if (!COMMITTED.includes(request.status)) return request.status;
+      const all = request.lines.every((line) => line.receivedQuantity >= line.requestedQuantity - line.closedQuantity);
+      return all ? 'DELIVERED' : 'PARTLY_DELIVERED';
+    };
+    const line = await this.#add(lineId, 'receivedQuantity', quantity, onTheWay, session, { status });
+    return { openQuantity: onTheWay(line) };
+  }
+
+  // In: line, price of one unit in cents. Errors: NOT_FOUND.
+  async setExpectedPrice(lineId, cents, session) {
+    await this.#change(lineId, session, (line) => {
+      line.expectedUnitPriceCents = cents;
+    });
+    return {};
+  }
+
+  // In: project. Out: { committedCents }: undelivered quantity x expected price, of
+  // approved requests (design/08, section 13). Read only.
+  async getCommitted(projectId, session) {
+    const requests = await this.#requests
+      .find({ projectId, status: { $in: COMMITTED } })
+      .session(session ?? null)
+      .lean();
+    let total = Money.zero();
+    for (const line of requests.flatMap((request) => request.lines)) {
+      const open = Math.max(0, line.requestedQuantity - line.closedQuantity - line.receivedQuantity);
+      total = total.add(Money.fromCents(line.expectedUnitPriceCents).times(amount(open)));
+    }
+    return { committedCents: total.cents };
+  }
+
+  // Read only, for reconciliation. Out: { requestLines: [{ siteRequestLineId,
+  // requisitionedQuantity, reservedQuantity }] }.
+  async getCheckFigures() {
+    const requests = await this.#requests.find({}).sort({ _id: 1 }).lean();
+    return {
+      requestLines: requests.flatMap((request) =>
+        request.lines.map(({ _id, requisitionedQuantity, reservedQuantity }) => ({
+          siteRequestLineId: String(_id),
+          requisitionedQuantity,
+          reservedQuantity,
+        })),
+      ),
+    };
+  }
+}

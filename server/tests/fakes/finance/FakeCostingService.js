@@ -21,6 +21,7 @@ export class FakeCostingService {
     this.places = new Map(); // place and material -> { quantity, value }
     this.entries = [];
     this.prices = new Map(); // material -> latest purchase price
+    this.bought = new Set();
     this.projects = new Map(); // project -> allocated cents
   }
 
@@ -52,7 +53,9 @@ export class FakeCostingService {
         ? event.unitCostCents
         : (await this.orderRecords.getLine(event.orderLineId, session)).netUnitPriceCents;
       value = Money.fromCents(unitPrice).times(amount(moved));
-      this.prices.set(event.materialId, unitPrice);
+      // D119: opening stock counts only while nothing was bought.
+      if (!opening) this.bought.add(event.materialId);
+      if (!opening || !this.bought.has(event.materialId)) this.prices.set(event.materialId, unitPrice);
     } else {
       const from = this.#place(at(event.from, event.materialId));
       if (event.quantity > from.quantity) throw new ConflictError('INSUFFICIENT_STOCK', 'Not enough there.');

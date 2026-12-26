@@ -1,5 +1,5 @@
 // What other code may ask about projects and sites (05_API_CONTRACT.md, section 5).
-// Owner: M3. Read only, except lockOpenProject, which only marks that the project was used.
+// Owner: M3. Read only, except the two "lock" methods, which only mark that it was used.
 import { isObjectIdOrHexString } from 'mongoose';
 
 import { ConflictError, NotFoundError } from '../../../common/errors/errors.js';
@@ -73,6 +73,41 @@ export class ProjectRecords {
       await this.#read(this.#projects, projectId);
       throw wrongStatus('This project is completed.');
     }
+  }
+
+  // In: site. Out: { siteId, projectId, siteCode, siteName, status, projectCode,
+  // projectName, phases: [{ phaseId, name }] }. Read only. Errors: NOT_FOUND.
+  async getSite(siteId, session) {
+    const site = isObjectIdOrHexString(siteId) && (await this.#sites.findById(siteId).session(session ?? null).lean());
+    if (!site) throw new NotFoundError();
+    const project = await this.#projects.findById(site.projectId).session(session ?? null).lean();
+    return {
+      siteId: String(site._id),
+      projectId: String(site.projectId),
+      siteCode: site.code,
+      siteName: site.name,
+      status: site.status,
+      projectCode: project.code,
+      projectName: project.name,
+      phases: site.phases.map((phase) => ({ phaseId: String(phase._id), name: phase.name })),
+    };
+  }
+
+  // Call inside a transaction that adds or submits work for a site: it conflicts with a
+  // closing of the site and a change of the project at the same moment (F059). Out: as
+  // getSite. allowPlanned: a plan may be made for a planned project (D119).
+  // Errors: NOT_FOUND, WRONG_STATUS (site not active, or project not open for new work).
+  async lockActiveSite(siteId, session, { allowPlanned = false } = {}) {
+    if (!session?.inTransaction()) throw new Error('lockActiveSite needs the session of an open transaction.');
+    const site = await this.getSite(siteId, session);
+    const result = await this.#projects.updateOne(
+      { _id: site.projectId, status: { $in: allowPlanned ? ['PLANNED', 'ACTIVE'] : ['ACTIVE'] } },
+      { $inc: { activityVersion: 1 } },
+      { session },
+    );
+    if (result.matchedCount !== 1) throw wrongStatus('This project is not active.');
+    if (site.status !== 'ACTIVE') throw wrongStatus('This site is not active.');
+    return site;
   }
 
   // In: site. Out: { siteId, projectId, name }, for giving it to a user (D94).

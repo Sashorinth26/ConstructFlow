@@ -17,6 +17,8 @@ import { stockRoutes } from './modules/inventory/routes/stock.routes.js';
 import { warehouseRoutes } from './modules/inventory/routes/warehouse.routes.js';
 import { supplierRoutes } from './modules/procurement/routes/supplier.routes.js';
 import { projectRoutes } from './modules/site/routes/project.routes.js';
+import { planRoutes } from './modules/site/routes/plan.routes.js';
+import { requestRoutes } from './modules/site/routes/request.routes.js';
 
 // A document has at most 20 lines (D19), so 100 kB is plenty.
 export const BODY_LIMIT = '100kb';
@@ -33,6 +35,8 @@ export function moduleRoutes(services) {
     ...(services.stockActions ? stockRoutes(services) : []),
     ...(services.stockValueReport ? financeReportRoutes(services) : []),
     ...(services.budgetActions ? budgetRoutes(services) : []),
+    ...(services.materialPlanActions ? planRoutes(services) : []),
+    ...(services.siteRequestActions ? requestRoutes(services) : []),
   ];
 }
 

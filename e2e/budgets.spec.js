@@ -45,7 +45,8 @@ test('budgets: the officer prepares, the manager returns and approves', async ({
   await button(panel(officer), 'Save').click();
   await expect(officer.getByRole('heading', { name: `Budget of ${project}` })).toBeVisible();
   await expect(officer.getByLabel('Position')).toContainText('LKR 1,000,000.50');
-  await expect(officer.getByLabel('Position')).toContainText('Not tracked yet');
+  // Nothing is committed or left before the budget is approved.
+  await expect(officer.getByLabel('Position')).toContainText('Not shown');
   await expect(officer.getByLabel('Categories')).toContainText('Timber');
   await button(officer, 'Submit').click();
   await confirm(officer, 'Submit');

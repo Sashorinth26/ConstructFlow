@@ -528,7 +528,7 @@ Rules for all of them:
 | `StockRecords.getCheckFigures()`, `TransitRecords.getCheckFigures()` | On hand, reserved and accepted. Quantity on the way. Read only (D58) | | M4 |
 | `InventoryApprovals.getWaitingApprovals(user)` | Read only, see below | | Shared page |
 | `StockRecords.reserve(requestLine, quantity, session)` | Quantity really reserved, may be less | | M3 |
-| `StockRecords.release(requestLine, quantity, session)` | New reservation | | M3 |
+| `StockRecords.release(requestLine, quantity, session)` | What the line still holds | `EXCEEDS_REQUEST` (more than it holds) | M3 |
 | `StockRecords.receive(event, session)` | New balance | `DUPLICATE_NUMBER` | M2 |
 | `StockRecords.getWarehouse(warehouseId)` | Code and name, also inactive. Read only | `NOT_FOUND` | M2, M4 |
 | `StockRecords.lockWarehouse(warehouseId, session)` | Nothing. Call before posting into a warehouse | `WRONG_STATUS` | M2 |
@@ -547,6 +547,8 @@ Rules for all of them:
 | `ProjectRecords.requireActiveProject(projectId, { allowOnHold })` | Code and name. Read only (D58). M1 calls it before new purchasing for a project. M4 uses `allowOnHold` for an expense that already happened (D62) | `NOT_FOUND`, `WRONG_STATUS` | M1, M4 |
 | `RequestRecords.getCheckFigures()`, `SiteStockRecords.getCheckFigures()` | Being bought and reserved for each request line. Quantity by site and material. Read only (D58) | | M4 |
 | `SiteApprovals.getWaitingApprovals(user)` | Read only, see below | | Shared page |
+| `ProjectRecords.getSite(siteId, session)` | Site, project and phases. Read only | `NOT_FOUND` | M3 |
+| `ProjectRecords.lockActiveSite(siteId, session, { allowPlanned })` | The same. Call before adding or submitting work for a site: it conflicts with closing the site (F059). `allowPlanned` for a material plan (D119) | `NOT_FOUND`, `WRONG_STATUS` | M3 |
 | `ProjectRecords.requireAssignableProject(projectId)`, `requireAssignableSite(siteId)` | The project or site, when it may be given to a user (D94). Read only | `NOT_FOUND`, `WRONG_STATUS` | Shared users |
 | `ProjectRecords.sitesOfProjects(projectIds)`, `projectsOfSites(siteIds)` | IDs, for `ScopeService` (D92). Read only | | Shared scope |
 | `RequestRecords.getLine(lineId, session)` | All quantities, site, project | `NOT_FOUND` | M1, M2 |
@@ -572,6 +574,7 @@ Rules for all of them:
 | `ProjectRecords.get(projectId)` | Code, name, status. Read only | `NOT_FOUND` | M4 |
 | `ProjectRecords.lockOpenProject(projectId, session)` | Nothing. Marks the project as used, refuses a completed one (D110) | `NOT_FOUND`, `WRONG_STATUS` | M4 |
 | `BudgetRecords.checkAndHold(projectId, extraCents, source, session)` | Available amount. Never called for a refill order (D64) | `BUDGET_EXCEEDED` with the shortfall. `WRONG_STATUS` if the project has no approved budget. This cannot be overridden (D64) | M1, M3 |
+| `BudgetRecords.getPosition(projectId, session)` | Total, committed, used and available of the approved budget. Read only (D118) | `WRONG_STATUS` without one | M3, M4 |
 | `FinanceApprovals.getWaitingApprovals(user)` | Read only, see below | | Shared page |
 
 `CostingService.record` follows the event in `08_MATERIAL_COSTING.md`, section 3.

@@ -11,6 +11,16 @@ export function contractDatabase() {
   }, 300_000);
   afterAll(() => database.connection?.close());
 
+  // The same shape as asFake, around a real service and a real transaction.
+  database.real = (service) => ({
+    service,
+    async write(work) {
+      let result;
+      await database.connection.transaction(async (session) => (result = await work(session)));
+      return result;
+    },
+  });
+
   // Replaces the records of one collection with the starting records of a test.
   database.save = async (collection, idField, records) => {
     const target = database.connection.db.collection(collection);

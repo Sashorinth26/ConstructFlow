@@ -165,7 +165,7 @@ Opening stock is the only costing event that carries a price, `unitCostCents` (D
 | The address | `financeReportRoutes`, `server/src/modules/finance/routes/report.routes.js:8` | Needs `finance.cost.read` |
 | The page | `StockValuePage`, `client/src/modules/finance/pages/StockValuePage.jsx:20` | Only shows what the server calculated |
 
-**Not built:** costing of receipts, issues, site receipts, use, waste, transfers, returns and counts; project figures; expected price (F064).
+**Not built:** costing of receipts, issues, site receipts, use, waste, transfers, returns and counts (F064).
 
 ## 2. What happens when you click a button
 
@@ -246,7 +246,14 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 **Rules and calculations.** available = budget - net material cost - expenses - commitments. Over budget is blocked until the finance manager approves an override with a reason (D17). Without an approved budget, nothing can be approved or ordered for the project (D64). Refill orders use no project budget.
 
-**What exists now:** one budget per project that is not cancelled (D108). The server adds up the total; an explicit 0 is kept and an empty category is left out; submit needs more than 0 (D109). Not for a completed project (D110). Whoever created, edited or submitted it cannot approve it. An approved budget cannot be changed. **"Used" and "Available" say "Not tracked yet"** (D111): no costs or commitments are built, so the check above, overrides and revisions do not exist (F067).
+**What exists now:** one budget per project that is not cancelled (D108). The server adds up the total; an explicit 0 is kept and an empty category is left out; submit needs more than 0 (D109). Not for a completed project (D110). Whoever created, edited or submitted it cannot approve it. An approved budget cannot be changed. **Committed, Used and Available** (D118, on `m3/plans-requests`, not merged): for an approved budget, from `getPosition`, sent only to roles with `finance.cost.read`. Committed is the undelivered quantity of approved site requests times the expected price. Approving a request runs `checkAndHold`. Overrides and revisions do not exist (F067); unbilled delivery charges come with purchase orders (F070).
+
+| Step | Code | What happens |
+|---|---|---|
+| The figures | `getPosition`, `server/src/modules/finance/records/BudgetRecords.js:1` | Total less cost, commitments and delivery charges |
+| The check | `checkAndHold`, `server/src/modules/finance/records/BudgetRecords.js:1` | Writes `checkNumber` first, so two approvals cannot use the same money |
+| Expected price | `getExpectedPrice`, `server/src/modules/finance/records/CostingService.js:1` | Latest purchase price, else opening stock cost (D119) |
+| Project cost | `getProjectFigures`, `server/src/modules/finance/records/CostingService.js:1` | Cost of site receipts; 0 until they are built |
 
 > **Example:** Budget 1,000,000. Net cost 363,280. No commitments or expenses: available = 636,720.
 
@@ -330,7 +337,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: `ProjectRecords.get` and `lockOpenProject`, `AuditService.write`. Later: `RequestRecords.getCommitted`, `OrderRecords.getUnbilledDelivery`.
-- It is called by: nobody yet. Later M1 and M3 use `requireApprovedBudget` and `checkAndHold` (not built).
+- It is called by: M3 uses `requireApprovedBudget`, `checkAndHold` and `getPosition` when a site request is approved. M1 will use them for purchase orders.
 
 **Transaction.** Approval and audit together. If one part fails, everything is cancelled. Two approvals at the same moment conflict in the database: one is repeated, finds the status changed, and gets `WRONG_STATUS`.
 

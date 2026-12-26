@@ -1,5 +1,6 @@
 // Project budgets (M4.1): the list, and starting one. A budget has a page of its own.
-// "Used" and "Available" are not tracked yet, so no figure is shown for them (D111).
+// Committed, used and available come from the server for an approved budget, and only for
+// users who may see costs (D118).
 // Owner: M4.
 import { BUDGET_STATUSES } from '@constructflow/shared/src/finance/statuses.js';
 import { can } from '@constructflow/shared/src/roles.js';
@@ -11,12 +12,14 @@ import { budgetApi } from '../api/budgetApi.js';
 import { BudgetStatus } from '../components/badges.jsx';
 import { BudgetForm } from '../components/BudgetForm.jsx';
 
-const notTracked = () => <span className="text-muted">Not tracked yet</span>;
+const figure = (key) => (budget) =>
+  budget.position ? rupees(budget.position[key]) : <span className="text-muted">Not shown</span>;
 const columns = [
   { key: 'project', label: 'Project', render: (b) => `${b.project.name} (${b.project.code})` },
   { key: 'total', label: 'Total', numeric: true, render: (b) => rupees(b.total) },
-  { key: 'used', label: 'Used', numeric: true, render: notTracked },
-  { key: 'available', label: 'Available', numeric: true, render: notTracked },
+  { key: 'committed', label: 'Committed', numeric: true, render: figure('committed') },
+  { key: 'used', label: 'Used', numeric: true, render: figure('used') },
+  { key: 'available', label: 'Available', numeric: true, render: figure('available') },
   { key: 'status', label: 'Status', render: (b) => <BudgetStatus status={b.status} /> },
 ];
 const filters = [{ name: 'status', label: 'Status', options: Object.entries(BUDGET_STATUSES) }];

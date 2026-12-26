@@ -340,3 +340,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - Checked: tests run and their real result
 - Not done:
 ```
+
+## 2026-12-26: Material plans and site requests (M3.2, M3.3)
+
+- **Phase:** 2
+- **Member:** M3 (plans, requests, `RequestRecords`, site closing), M2 (reservations), M4 (budget check and position, expected price), M1 (shared list page). Sashorinth Nimalanathan set the task and the rules and decided D116 to D120; Claude Code wrote the code, tests and documents.
+- **Done:** plans from draft to approved; requests from draft to approved, closed or cancelled, with budget check, reservation and shortage in one transaction; closing a site refuses an unfinished request (F059).
+- **Found while building:** "Committed" would have told a procurement manager the price of a material, so the budget figures go only to roles that may see costs.
+- **Checked (work in progress):** lint passes; `npm test`: 1078 passed, 1 failed, 2 skipped (1081 tests, 51 files). The failure is `docs:check` (39 guide line numbers, F075). Browser tests passed 30 of 30 (Chrome and Edge) before the switch-off run; not run again on the restored code. Build and package audit not run. Switch-off rules 1 to 7 of 33 were caught; 8 to 33 not run.
+- **Stopped for the day:** work saved on the branch as work in progress, no pull request. F046 and F059 stay open. Continue with the list in `PROJECT_STATUS.md`.
+- **Not done:** plan revisions, budget overrides, requisitions, purchase orders, issues, site receipts, exports (F067, F069 to F073). The fakes stay until IC2. No manual test was performed.
+

@@ -11,6 +11,7 @@ import { SAME_NAME } from '../../../common/database/uniqueName.js';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../common/errors/errors.js';
 import { projectModel } from '../models/project.model.js';
 import { siteModel } from '../models/site.model.js';
+import { siteRequestModel } from '../models/siteRequest.model.js';
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const asDay = (date) => (date ? date.toISOString().slice(0, 10) : null);
@@ -79,6 +80,7 @@ function checkPhases(phases, existing) {
 export class ProjectActions {
   #projects;
   #sites;
+  #requests;
   #transactions;
   #audit;
   #numbers;
@@ -90,6 +92,7 @@ export class ProjectActions {
   constructor({ connection, transactions, audit, numbers, history, scope }) {
     this.#projects = projectModel(connection);
     this.#sites = siteModel(connection);
+    this.#requests = siteRequestModel(connection);
     this.#transactions = transactions;
     this.#audit = audit;
     this.#numbers = numbers;
@@ -421,9 +424,11 @@ export class ProjectActions {
       // D59: a completed project is set back to active before a site is opened.
       if (action === 'openForCorrection') this.#requireNotCompleted(project);
       const site = await this.#readSite(actor, id, session);
-      // NOT CHECKED YET (D97, F058 to F062): material on the site, unfinished requests,
-      // deliveries on the way, missing quantities and returns. Each feature adds its
-      // check here before it counts as complete.
+      // A submit or a new request at the same moment conflicts with the #touch above.
+      if (action === 'close') await this.#requireNoOpenRequests(site._id, session);
+      // NOT CHECKED YET (D97, F058, F060 to F062): material on the site, deliveries on the
+      // way, missing quantities and returns. Each feature adds its check here before it
+      // counts as complete.
       await this.#siteStatus.apply({
         action,
         actor,
@@ -435,6 +440,19 @@ export class ProjectActions {
       });
       return siteView(await this.#sites.findById(id).session(session).lean());
     });
+  }
+
+  // Every request of the site must be finished (D58, F059).
+  async #requireNoOpenRequests(siteId, session) {
+    const open = await this.#requests
+      .find({ siteId, status: { $nin: ['DELIVERED', 'CLOSED', 'CANCELLED'] } })
+      .sort('number')
+      .session(session)
+      .lean();
+    if (open.length > 0) {
+      const numbers = open.map((request) => request.number).join(', ');
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', `Finish, close or cancel these requests first: ${numbers}.`);
+    }
   }
 
   closeSite(actor, id, reason, requestId) {

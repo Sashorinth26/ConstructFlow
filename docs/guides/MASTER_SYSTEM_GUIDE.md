@@ -312,6 +312,8 @@ All connections are **planned**. Full method descriptions: `design/05_API_CONTRA
 
 ### I1 Approve a site request
 
+**Built so far** (on `m3/plans-requests`, not merged): all of this connection, tested with the real services in `server/tests/api/siteRequests.test.js`. `BudgetRecords` asks `CostingService.getProjectFigures` and `RequestRecords.getCommitted`. A repeated approval is answered only after permission and places are checked again (D115).
+
 ```mermaid
 sequenceDiagram
   participant A as SiteRequestActions (M3)
@@ -635,6 +637,8 @@ sequenceDiagram
 
 ### I13 Show the budget position
 
+**Built so far** (on `m3/plans-requests`, not merged): cost and commitments. Unbilled delivery charges are 0 until purchase orders exist (F070). The figures go only to roles with `finance.cost.read`.
+
 ```mermaid
 sequenceDiagram
   participant A as BudgetRecords (M4)
@@ -751,6 +755,8 @@ sequenceDiagram
 | What if it fails? | Requisition and request stay as before |
 
 ### I18 Close a site request
+
+**Built so far** (on `m3/plans-requests`, not merged): release of stock and plan quantity. `endClaims` comes with requisitions (F069). Closing a **site** now refuses while a request of it is unfinished (F059).
 
 ```mermaid
 sequenceDiagram

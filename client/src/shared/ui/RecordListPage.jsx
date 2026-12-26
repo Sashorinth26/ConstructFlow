@@ -3,7 +3,7 @@
 // changes asks first. The server decides everything; this only hides what would be refused.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import { Alert } from './Alert.jsx';
 import { DataTable } from './DataTable.jsx';
@@ -36,10 +36,13 @@ export function RecordListPage({
   // For records with a page of their own: what a click on a row and a new record do.
   onOpenRow,
   onCreated,
+  // For a record whose new form is a page of its own.
+  newPath,
   // null for a list that cannot be searched.
   searchLabel = 'Search',
 }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const openId = params.get('id');
   const [values, setValues] = useState({ search: '' });
@@ -60,7 +63,7 @@ export function RecordListPage({
       <PageHeader title={title} description={description} />
       {canManage && (
         <p className="mb-4">
-          <button type="button" className={primaryButton} onClick={() => open('new')}>
+          <button type="button" className={primaryButton} onClick={() => (newPath ? navigate(newPath) : open('new'))}>
             Add {noun}
           </button>
         </p>

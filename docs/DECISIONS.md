@@ -400,6 +400,16 @@ The user requires learning guides that are maintained together with the code (20
 |---|---|---|---|---|
 | D115 | May a saved answer of an `Idempotency-Key` be given without checking access again? (F046) | A user who lost access within 24 hours saw it once more | No. Before any saved answer, and before `KEY_REUSED`, the server reads the user again and checks the **current** permission and the record's **current** scope, with the same rules as every request, on every path. `repeats.run` refuses to work without an access check from the action. Access only, never status: an honest repeat gets the first answer although the record has moved on. A refused repeat changes nothing (401, 403 or 404 as usual). Saved answers hold no cost or price. Site request approval is not complete without this | **ACCEPTED** |
 
+## Accepted: material plans and site requests (user, 2026-12-26)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D116 | May a site have more than one active plan? | A material appears once in a plan, and revisions are not built | Several plans for one site | **ACCEPTED** |
+| D117 | When does a request take quantity from the plan? | `design/02` said submit, `design/09` section 4 said approval | At submit. Rejecting or cancelling gives it back once; closing gives back what is closed. Replaces the line in `design/09` | **ACCEPTED** |
+| D118 | What does the budget page show once commitments exist? | D111 showed no figure | Committed, Used and Available from the formula of `design/08` section 13, for an approved budget. Replaces D111. Because they are made of prices, they are sent only to roles with `finance.cost.read` (D103), so not to the procurement manager | **ACCEPTED** |
+| D119 | Priorities, the expected price before any purchase, and planned projects | Not said | Priorities `NORMAL` and `URGENT`. The expected price is the latest purchase price; until there is one, the latest opening stock cost. A planned project may have plans approved; a site request needs an active project and site | **ACCEPTED** |
+| D120 | May a request take more than the plan has left, with a reason? | `design/09` allowed "or a manager's reason" | No, never. Said by the user with the task | **ACCEPTED** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

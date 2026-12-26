@@ -133,12 +133,14 @@ export function BudgetDetailPage() {
       <div className={`grid gap-4 ${editing ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
         <div className={`min-w-0 space-y-4 ${editing ? 'max-lg:hidden' : ''}`}>
           <section className={card} aria-label="Position">
-            <dl className="grid gap-3 sm:grid-cols-4">
+            <dl className="grid gap-3 sm:grid-cols-5">
               {[
                 ['Status', <BudgetStatus key="status" status={budget.status} />],
                 ['Total', rupees(budget.total)],
-                ['Used', 'Not tracked yet'],
-                ['Available', 'Not tracked yet'],
+                ...['Committed', 'Used', 'Available'].map((label) => [
+                  label,
+                  budget.position ? rupees(budget.position[label.toLowerCase()]) : 'Not shown',
+                ]),
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-sm text-muted">{label}</dt>
@@ -147,7 +149,8 @@ export function BudgetDetailPage() {
               ))}
             </dl>
             <p className="mt-3 text-sm text-muted">
-              Used and available appear when material costs and commitments are built.
+              Shown for an approved budget, to people who may see costs. Committed is what approved site requests still
+              expect to cost; Used includes it.
             </p>
           </section>
           <section className={card} aria-label="Categories">
