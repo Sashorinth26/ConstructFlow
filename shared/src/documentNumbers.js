@@ -29,4 +29,5 @@ export const DOCUMENT_PREFIXES = Object.freeze({
 export const CODE_PREFIXES = Object.freeze({
   material: 'MAT',
   warehouse: 'WH',
+  project: 'PRJ',
 });

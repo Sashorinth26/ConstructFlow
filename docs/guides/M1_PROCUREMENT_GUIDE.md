@@ -88,7 +88,7 @@ On each later request `load` (line 69) reads the session and the user again. It 
 
 **Temporary password:** made by the server, returned once, saved only as a hash. Until it is changed, only change-password, me and logout work.
 
-**Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 151); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 132) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
+**Users and D60** (`UserActions.js`): nobody changes their own roles, places or active state (`#refuseSelf`, line 158); administrator is never combined; the last active administrator stays. `#lockAdmins` (line 139) writes to **every** active administrator first, so when two remove each other at once, the database lets one through and the other is repeated and refused (T-G17).
 
 **First administrator:** `npm run create-admin`. It asks for name, email and the password twice, and does not show the password. The question is given to Node's `readline` as its prompt (`scripts/create-admin.js`, `createPrompter`), because `readline` draws the line again after Backspace or an arrow key. Before this fix it wrote `>` over the question (F050). A test in `createAdmin.test.js` reads the screen as a terminal would.
 
@@ -115,7 +115,7 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
   } }
 ```
 
-`ScopeService.js`: the table `LIMITED` (line 9) says which kinds of place limit which role. `require` (line 61) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 93) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
+`ScopeService.js`: the table `LIMITED` (line 9) says which kinds of place limit which role. `require` (line 66) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 98) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
 
 **Numbers and repeats:** your actions take a number with `numbers.next` (M2 guide, 1.3) and, on routes with a key, use `repeats.run` (M4 guide, 1.4).
 
@@ -159,18 +159,27 @@ The schema must be made in the model file, so that the name can be read without 
 
 ### 1.7 Users page, history and real warehouses
 
-**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
+**State:** Implemented (pull request 10) and Tested. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
 
 | Part | Code | What it does |
 |---|---|---|
-| Users page | `UsersPage`, `client/src/admin/UsersPage.jsx:63` | List, search, filters, add, edit, deactivate, activate, temporary password |
-| Temporary password | `create`, `client/src/admin/UsersPage.jsx:69` | Shown once in a dialog, kept only on screen |
+| Users page | `UsersPage`, `client/src/admin/UsersPage.jsx:68` | List, search, filters, add, edit, deactivate, activate, temporary password |
+| Temporary password | `create`, `client/src/admin/UsersPage.jsx:74` | Shown once in a dialog, kept only on screen |
 | History (D87) | `of`, `server/src/common/audit/HistoryService.js:25` | Who did what and when, from the audit log. Successes only, names and never emails |
-| Real warehouses (F038) | `#requireWarehouses`, `server/src/common/auth/UserActions.js:47` | An unknown or inactive warehouse cannot be newly assigned (D88). One the user already has stays |
+| Real warehouses (F038) | `#requirePlaces`, `server/src/common/auth/UserActions.js:52` | An unknown or inactive warehouse cannot be newly assigned (D88). One the user already has stays |
 
 **D60 on screen:** for your own account the roles and places are locked and there is no "Deactivate". This only helps; the server refuses it too.
 
 **Still open:** project and site IDs are not checked, because projects do not exist (F038).
+
+### 1.8 Projects and sites of a user; scope of a site engineer
+
+**State:** written on `m3/projects-sites` and Tested. Implemented when pull request 11 is merged. Tests: `server/tests/api/projects.test.js`.
+
+- **F038 is complete:** `UserActions` accepts a new warehouse, project or site only when it exists and is open (D88, D94). What a user already has stays.
+- **F039 is complete:** `ScopeService` gets the sites of a project from M3, so a project manager sees the records of their sites.
+- **D92:** `ScopeService` also limits a site engineer by project: only projects with one of their sites.
+- The Users page has boxes for projects and sites.
 
 ## 2. What happens when you click a button
 
@@ -1145,6 +1154,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F13 review: no request ID on the login page, logo on the login page, `create-admin` questions (F050) | Sashorinth Nimalanathan reviewed, decided and provided the logo; Claude Code wrote the code and tests | 8 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F037, F14 (`statusChange`), F15 (M1 fakes), F16 (`docs:check`) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | Users page, record history, F038 for warehouses (1.7) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-26 | F038 for projects and sites, F039, D92 (1.8) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 11 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1158,3 +1168,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Section 1.3 and 1.5: create-admin fix, logo, no request ID on login (D80) |
 | 2026-12-26 | Added section 1.6 about steps F037, F14 and F15 |
 | 2026-12-26 | Added section 1.7 about the users page |
+| 2026-12-26 | Added section 1.8 |

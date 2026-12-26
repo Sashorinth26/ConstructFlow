@@ -59,7 +59,7 @@ describe('docs:check', () => {
   });
 
   it('knows every page of the website', () => {
-    const router = ['app/router.jsx', 'modules/inventory/routes.jsx']
+    const router = ['app/router.jsx', 'modules/inventory/routes.jsx', 'modules/site/routes.jsx']
       .map((file) => readFileSync(new URL(`../client/src/${file}`, import.meta.url), 'utf8'))
       .join('\n');
     const written = [...router.matchAll(/path: '([^'*]+)'/g)].map((match) => match[1]).sort();

@@ -293,7 +293,7 @@ The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-
 | `POST /projects/:id/change-status` | `site.project.manage` | status, reason | PLANNED to ACTIVE. ACTIVE to ON_HOLD and back (D62). ACTIVE to COMPLETED only when all sites are closed (D58). COMPLETED to ACTIVE |
 | `GET /projects/:id/sites` | `site.project.read` |  |  |
 | `POST /projects/:id/sites` | `site.project.manage` | name, address |  |
-| `PATCH /sites/:id` | `site.project.manage` | name, address, phases, version | Phases: name, status, progress |
+| `PATCH /sites/:id` | `site.project.manage` | name, address, phases, version | Phases: name, status, progress (D93). Only an ACTIVE site of a project that is not COMPLETED (D95) |
 | `POST /sites/:id/close` | `site.project.manage` | reason | ACTIVE or UNDER_CORRECTION to CLOSED. Refused while it holds material, or a request, delivery, missing quantity or return is unfinished (D58) |
 | `POST /sites/:id/open-for-correction` | `site.project.manage` | reason | CLOSED to UNDER_CORRECTION. Refused while the project is COMPLETED (D59) |
 
@@ -539,6 +539,8 @@ Rules for all of them:
 | `ProjectRecords.requireActiveProject(projectId, { allowOnHold })` | Code and name. Read only (D58). M1 calls it before new purchasing for a project. M4 uses `allowOnHold` for an expense that already happened (D62) | `NOT_FOUND`, `WRONG_STATUS` | M1, M4 |
 | `RequestRecords.getCheckFigures()`, `SiteStockRecords.getCheckFigures()` | Being bought and reserved for each request line. Quantity by site and material. Read only (D58) | | M4 |
 | `SiteApprovals.getWaitingApprovals(user)` | Read only, see below | | Shared page |
+| `ProjectRecords.requireAssignableProject(projectId)`, `requireAssignableSite(siteId)` | The project or site, when it may be given to a user (D94). Read only | `NOT_FOUND`, `WRONG_STATUS` | Shared users |
+| `ProjectRecords.sitesOfProjects(projectIds)`, `projectsOfSites(siteIds)` | IDs, for `ScopeService` (D92). Read only | | Shared scope |
 | `RequestRecords.getLine(lineId, session)` | All quantities, site, project | `NOT_FOUND` | M1, M2 |
 | `RequestRecords.addRequisitioned(lineId, quantity, session)`, `removeRequisitioned` | Open shortage. Remove gets `released`, add gets `restored` or the submitted quantity, never the original one (D57, D58) | `EXCEEDS_REQUEST`, `WRONG_STATUS` if the request is closed | M1, M2 |
 | `RequestRecords.addReserved(lineId, quantity, session)`, `removeReserved` | Open quantity. M2 reserves exactly `released`. Rejected goods and goods for a closed request are never reserved. Same transaction as `addAccepted` | `EXCEEDS_REQUEST` | M2 |

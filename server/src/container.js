@@ -15,28 +15,41 @@ import { TransactionRunner } from './common/transactions/TransactionRunner.js';
 import { MaterialActions } from './modules/inventory/actions/MaterialActions.js';
 import { WarehouseActions } from './modules/inventory/actions/WarehouseActions.js';
 import { MaterialRecords, StockRecords } from './modules/inventory/index.js';
+import { ProjectActions } from './modules/site/actions/ProjectActions.js';
+import { ProjectRecords } from './modules/site/index.js';
 
 // now: the clock. Tests move it to check the time limits.
 export function createContainer(connection, { now = () => new Date(), sitesOfProjects } = {}) {
+  const projectRecords = new ProjectRecords({ connection });
   const transactions = new TransactionRunner(connection);
   const audit = new AuditService(connection);
   const sessions = new SessionService(connection, { now });
   const limiter = new AddressLimiter({ now });
   const materialRecords = new MaterialRecords({ connection });
   const stockRecords = new StockRecords({ connection });
-  const userActions = new UserActions({ connection, sessions, audit, transactions, warehouses: stockRecords });
+  const userActions = new UserActions({
+    connection,
+    sessions,
+    audit,
+    transactions,
+    warehouses: stockRecords,
+    projects: projectRecords,
+  });
   const authActions = new AuthActions({ connection, sessions, audit, transactions, limiter, now });
-  // M3 will give it the sites of a project (see ScopeService).
-  const scope = new ScopeService({ sitesOfProjects });
+  const scope = new ScopeService({
+    sitesOfProjects: sitesOfProjects ?? ((ids) => projectRecords.sitesOfProjects(ids)),
+    projectsOfSites: (ids) => projectRecords.projectsOfSites(ids),
+  });
   const numbers = new NumberService(connection, { now });
   const repeats = new IdempotencyService({ connection, transactions, now });
   const history = new HistoryService(connection);
   const master = { connection, transactions, audit, numbers, history };
   const materialActions = new MaterialActions(master);
   const warehouseActions = new WarehouseActions(master);
+  const projectActions = new ProjectActions({ ...master, scope });
   const services = {
     transactions, repeats, numbers, audit, history, sessions, scope, userActions, authActions,
-    materialRecords, stockRecords, materialActions, warehouseActions,
+    materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions,
   };
 
   return {
@@ -49,6 +62,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
       const doubles = [
         ...(await materialActions.duplicateNames()),
         ...(await warehouseActions.duplicateNames()),
+        ...(await projectActions.duplicateNames()),
       ];
       if (doubles.length > 0) {
         throw new StartError(
@@ -56,7 +70,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
             'Give each its own name in the database, then start again. Nothing was changed.',
         );
       }
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare()]);
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare()]);
     },
   };
 }

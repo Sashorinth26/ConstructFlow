@@ -17,7 +17,12 @@ const columns = [
   { key: 'name', label: 'Name' },
   { key: 'email', label: 'Email' },
   { key: 'roles', label: 'Roles', render: (u) => u.roles.map((role) => ROLE_NAMES[role]).join(', ') },
-  { key: 'warehouseIds', label: 'Warehouses', numeric: true, render: (u) => u.warehouseIds.length },
+  {
+    key: 'places',
+    label: 'Places',
+    numeric: true,
+    render: (u) => u.projectIds.length + u.siteIds.length + u.warehouseIds.length,
+  },
   { key: 'active', label: 'Status', render: (u) => <StatusBadge active={u.active} /> },
 ];
 

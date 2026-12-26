@@ -228,7 +228,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | When pull request 10 is merged | Yes | pull request 10 |
+| Yes | Yes | Yes | pull request 10 |
 
 - **Problem:** The same material has different names and units in different places.
 - **Why we need it:** Quantities can be compared only when the unit is fixed.
@@ -321,12 +321,12 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
+**State:** Implemented (pull request 10) and Tested. Tests: `server/tests/api/masterData.test.js`, `client/src/tests/pages.test.jsx`, `e2e/pages.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
 | The page | `MaterialListPage`, `client/src/modules/inventory/pages/MaterialListPage.jsx:25` | Gives columns and filters to the shared `RecordListPage` |
-| The form | `MaterialForm`, `client/src/modules/inventory/components/MaterialForm.jsx:12` | A new material sends all fields; an edit sends only the changed ones and the version |
+| The form | `MaterialForm`, `client/src/modules/inventory/components/MaterialForm.jsx:13` | A new material sends all fields; an edit sends only the changed ones and the version |
 | The addresses | `materialRoutes`, `server/src/modules/inventory/routes/material.routes.js:13` | Made by `crudRoutes`: login, permission, input check |
 | Create | `create`, `server/src/modules/inventory/actions/MasterDataActions.js:138` | Takes the code `MAT-0001` first, then saves record and audit entry in one transaction |
 | Edit | `update`, `server/src/modules/inventory/actions/MasterDataActions.js:164` | Refuses an old version with 409 `OLD_VERSION`, so two people cannot overwrite each other |
@@ -335,7 +335,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **The nine categories** are in `shared/src/inventory/categories.js` (D85). **Unique names (D89).** No two materials, and no two warehouses, have the same name. Capital letters and spaces at the start and end do not count, and inactive records count. A material and a warehouse may share a name.
 
-The rule is a **unique index** in the database (`server/src/modules/inventory/models/uniqueName.js`). An **index** is a sorted list the database keeps; a unique one refuses a second equal value. A **collation** tells it how to compare; ours ignores capital letters. A check written only in the code would not be enough: two people saving at the same moment would both find no other record, and both would save.
+The rule is a **unique index** in the database (`server/src/common/database/uniqueName.js`). An **index** is a sorted list the database keeps; a unique one refuses a second equal value. A **collation** tells it how to compare; ours ignores capital letters. A check written only in the code would not be enough: two people saving at the same moment would both find no other record, and both would save.
 
 When the database refuses, `#explain` in `server/src/modules/inventory/actions/MasterDataActions.js` finds the record that has the name and puts the message at the **Name** field. A refused **code** is reported as `DUPLICATE_NUMBER`, not as a name. If old data already has two equal names, the server does not start: it names them and changes nothing. Tests: `server/tests/api/uniqueNames.test.js`, `server/tests/start/duplicateNames.test.js`.
 
@@ -345,7 +345,7 @@ When the database refuses, `#explain` in `server/src/modules/inventory/actions/M
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Warehouse records: yes. Stock: no | Warehouse records when pull request 10 is merged | Warehouse records: yes | pull request 10 |
+| Warehouse records: yes. Stock: no | Warehouse records: yes | Warehouse records: yes | pull request 10 |
 
 - **Problem:** Nobody knows how much stock each warehouse really has.
 - **Why we need it:** Buying and sending depend on correct stock.
@@ -474,7 +474,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 Stock balances, opening stock, levels and movements are not built.
 
-**State:** written on `m2/materials-warehouses-users` and Tested. Implemented when pull request 10 is merged. Tests: the same three files as M2.1, and `server/tests/contracts/`.
+**State:** Implemented (pull request 10) and Tested. Tests: the same three files as M2.1, and `server/tests/contracts/`.
 
 | Step | Code | What happens |
 |---|---|---|

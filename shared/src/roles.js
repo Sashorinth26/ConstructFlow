@@ -1,6 +1,7 @@
 // The roles and which role has which permission (design/03_PERMISSIONS.md). Owner: M1.
 // Used by the server, which decides, and by the website, which only hides things.
 import { INVENTORY_PERMISSIONS } from './inventory/permissions.js';
+import { SITE_PERMISSIONS } from './site/permissions.js';
 
 export const ROLES = Object.freeze([
   'PO', // procurement officer
@@ -34,6 +35,7 @@ export const ROLE_NAMES = Object.freeze({
 // The shared permissions, and those of each module that has routes.
 export const PERMISSIONS = Object.freeze({
   ...INVENTORY_PERMISSIONS,
+  ...SITE_PERMISSIONS,
   'shared.user.manage': Object.freeze(['AD']),
   'shared.audit.read': Object.freeze(['AD', 'AU']),
 });

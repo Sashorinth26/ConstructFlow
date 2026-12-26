@@ -9,7 +9,7 @@ export const PLACE_KINDS = Object.freeze(['project', 'site', 'warehouse']);
 const LIMITED = Object.freeze({
   SK: ['warehouse'],
   WM: ['warehouse'],
-  SE: ['site'],
+  SE: ['site', 'project'], // their sites, and only the projects of those sites (D92)
   PJ: ['project', 'site'], // their projects, and every site of those projects
 });
 
@@ -20,11 +20,13 @@ const toIds = (value) => (Array.isArray(value) ? value : [value]).filter(Boolean
 
 export class ScopeService {
   #sitesOfProjects;
+  #projectsOfSites;
 
-  // sitesOfProjects(projectIds) gives the ids of their sites. M3 owns sites and provides
-  // it. Until then a project manager sees no record that belongs to a site.
-  constructor({ sitesOfProjects = async () => [] } = {}) {
+  // M3 owns sites and provides both (F039, D92). Without them, a project manager sees no
+  // record of a site, and a site engineer no record of a project.
+  constructor({ sitesOfProjects = async () => [], projectsOfSites = async () => [] } = {}) {
     this.#sitesOfProjects = sitesOfProjects;
+    this.#projectsOfSites = projectsOfSites;
   }
 
   // The places one role may see. null: every place. [] in a kind: none of that kind.
@@ -44,6 +46,9 @@ export class ScopeService {
     if (role === 'PJ') {
       allowed.project = assigned.map(String);
       allowed.site = (await this.#sitesOfProjects(allowed.project)).map(String);
+    } else if (role === 'SE') {
+      allowed.site = assigned.map(String);
+      allowed.project = (await this.#projectsOfSites(allowed.site)).map(String);
     } else {
       allowed[kinds[0]] = assigned.map(String);
     }

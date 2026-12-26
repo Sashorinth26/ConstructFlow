@@ -1,7 +1,7 @@
 // List, add, edit, deactivate and activate a simple inventory record. Owner: M2.
 // Materials and warehouses work the same way; each says what differs.
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../common/errors/errors.js';
-import { SAME_NAME } from '../models/uniqueName.js';
+import { SAME_NAME } from '../../../common/database/uniqueName.js';
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

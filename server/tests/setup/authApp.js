@@ -75,12 +75,24 @@ export async function startAuthApp({ extraRoutes = () => [], permissions, sitesO
     audits: () => connection.db.collection('auditLogs'),
     // A fresh start for the next test: empty collections and a new limiter.
     async reset() {
-      for (const name of ['users', 'sessions', 'auditLogs', 'warehouses', 'materials', 'counters']) await connection.db.collection(name).deleteMany({});
+      for (const name of ['users', 'sessions', 'auditLogs', 'warehouses', 'materials', 'projects', 'sites', 'counters']) await connection.db.collection(name).deleteMany({});
       clock.advance(60 * 60 * 1000);
     },
     // A user ready to work: created by the administrator, temporary password replaced.
     async addUser(admin, { email, roles, ...places }) {
-      // A warehouse must exist before a user can be given it (F038).
+      // A place must exist and be open before a user can be given it (F038).
+      for (const [field, collection, more] of [
+        ['projectIds', 'projects', { status: 'ACTIVE' }],
+        ['siteIds', 'sites', { status: 'ACTIVE', projectId: new mongoose.Types.ObjectId(), phases: [] }],
+      ]) {
+        for (const id of places[field] ?? []) {
+          await connection.db.collection(collection).updateOne(
+            { _id: new mongoose.Types.ObjectId(id) },
+            { $setOnInsert: { code: `T-${id}`, name: `Test ${id}`, version: 1, ...more } },
+            { upsert: true },
+          );
+        }
+      }
       for (const id of places.warehouseIds ?? []) {
         await connection.db.collection('warehouses').updateOne(
           { _id: new mongoose.Types.ObjectId(id) },

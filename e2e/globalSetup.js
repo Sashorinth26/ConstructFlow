@@ -64,13 +64,27 @@ async function addInventory(services, actor, users) {
   ]) {
     await services.materialActions.create(actor, material);
   }
+  // One project for each browser: the project manager changes them.
+  const project = (name, clientName) =>
+    services.projectActions.create(actor, {
+      name,
+      clientName,
+      location: 'Colombo',
+      startDate: '2026-12-01',
+      site: { name: 'Main tower', address: 'Harbour Road, Colombo' },
+    });
+  const harbour = await project('Harbour Heights', 'Harbour Developments');
+  const lake = await project('Lake View', 'Lakeside Holdings');
+  const [site] = await services.projectRecords.sitesOfProjects([harbour.id]);
+
   // Staff whose temporary password is already replaced.
-  for (const [key, name, roles] of [
-    ['manager', 'Wasana Manager', ['WM']],
-    ['engineer', 'Sunil Engineer', ['SE']],
+  for (const [key, name, roles, places] of [
+    ['manager', 'Wasana Manager', ['WM'], { warehouseIds: [central.id] }],
+    ['engineer', 'Sunil Engineer', ['SE'], { siteIds: [site] }],
+    ['director', 'Priya Director', ['PJ'], { projectIds: [harbour.id, lake.id] }],
   ]) {
     const email = `${key}@example.test`;
-    const made = await services.userActions.create(actor, { name, email, roles, warehouseIds: [central.id] });
+    const made = await services.userActions.create(actor, { name, email, roles, ...places });
     const password = `Test-${randomBytes(12).toString('base64url')}`;
     await services.authActions.changePassword(
       { id: made.user.id },

@@ -202,6 +202,7 @@ describe('users page', () => {
       'GET /auth/me': as(['AD']),
       'GET /users?page=1&pageSize=25': () => list([other]),
       'GET /warehouses?pageSize=100': warehouses,
+      'GET /projects?pageSize=100': () => list([]),
       ...more,
     });
 
@@ -223,7 +224,8 @@ describe('users page', () => {
     const dialog = await screen.findByRole('dialog', { name: `Temporary password for ${other.name}` });
     expect(within(dialog).getByText('abcd-efgh-jkmn-pqrs')).toBeTruthy();
     expect(requests.find((r) => r.method === 'POST').body).toEqual({
-      name: other.name, email: other.email, roles: ['SK'], warehouseIds: ['e'.repeat(24)],
+      name: other.name, email: other.email, roles: ['SK'], projectIds: [], siteIds: [],
+      warehouseIds: ['e'.repeat(24)],
     });
     await user.click(within(dialog).getByRole('button', { name: 'I have noted it' }));
     expect(screen.queryByText('abcd-efgh-jkmn-pqrs')).toBeNull();

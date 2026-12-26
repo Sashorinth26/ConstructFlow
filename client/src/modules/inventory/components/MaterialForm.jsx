@@ -6,11 +6,12 @@ import { useWatch } from 'react-hook-form';
 
 import { FormField } from '../../../shared/ui/FormField.jsx';
 import { SelectField } from '../../../shared/ui/SelectField.jsx';
+import { ErrorState } from '../../../shared/ui/states.jsx';
 import { primaryButton } from '../../../shared/ui/styles.js';
 import { useRecordForm } from '../../../shared/ui/useRecordForm.js';
 
 export function MaterialForm({ record, error, saving, onSave, onDirty }) {
-  const { form, submit, canSave } = useRecordForm({
+  const { form, submit, canSave, unshown } = useRecordForm({
     schema: materialSchema,
     defaults: {
       name: record?.name ?? '',
@@ -54,6 +55,7 @@ export function MaterialForm({ record, error, saving, onSave, onDirty }) {
         error={errors.decimals?.message}
         {...form.register('decimals', { setValueAs: Number })}
       />
+      {unshown && <ErrorState error={error} />}
       <button type="submit" className={`${primaryButton} w-full`} disabled={saving || !canSave}>
         {saving ? 'Saving…' : 'Save'}
       </button>

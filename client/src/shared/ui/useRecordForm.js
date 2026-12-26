@@ -21,5 +21,8 @@ export function useRecordForm({ schema, defaults, record, error, onSave, onDirty
     const changed = Object.entries(values).filter(([name]) => dirtyFields[name]);
     onSave({ version: record.version, ...Object.fromEntries(changed) });
   });
-  return { form, submit, canSave: !record || isDirty };
+  // True when the server refused something that no input of this form shows. The form
+  // then shows the error itself, so that a refusal is never silent.
+  const unshown = Boolean(error?.fieldErrors?.some(({ field }) => !Object.hasOwn(getValues(), field)));
+  return { form, submit, canSave: !record || isDirty, unshown };
 }

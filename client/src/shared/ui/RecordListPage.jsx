@@ -2,11 +2,10 @@
 // The address keeps the ID (?id=...), so a link opens the record. Closing with unsaved
 // changes asks first. The server decides everything; this only hides what would be refused.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useBlocker, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { Alert } from './Alert.jsx';
-import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { DataTable } from './DataTable.jsx';
 import { FilterBar } from './FilterBar.jsx';
 import { HistoryList } from './HistoryList.jsx';
@@ -16,6 +15,7 @@ import { ReasonDialog } from './ReasonDialog.jsx';
 import { SidePanel } from './SidePanel.jsx';
 import { EmptyState, ErrorState, LoadingState } from './states.jsx';
 import { card, primaryButton, secondaryButton } from './styles.js';
+import { useUnsavedGuard } from './useUnsavedGuard.jsx';
 
 const PAGE_SIZE = 25;
 
@@ -33,6 +33,9 @@ export function RecordListPage({
   Form,
   canSwitch = () => true,
   extraActions,
+  // For records with a page of their own: what a click on a row and a new record do.
+  onOpenRow,
+  onCreated,
 }) {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -46,23 +49,7 @@ export function RecordListPage({
     placeholderData: (previous) => previous,
   });
 
-  // Unsaved changes in the panel.
-  const dirty = useRef(false);
-  const onDirty = useCallback((value) => {
-    dirty.current = value;
-  }, []);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty.current &&
-      // Never in the way of the login page after a session ended.
-      nextLocation.pathname !== '/login' &&
-      `${currentLocation.pathname}${currentLocation.search}` !== `${nextLocation.pathname}${nextLocation.search}`,
-  );
-  useEffect(() => {
-    const warn = (event) => dirty.current && event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, []);
+  const { onDirty, dialog } = useUnsavedGuard();
 
   const open = (id) => setParams(id ? { id } : {});
 
@@ -106,7 +93,7 @@ export function RecordListPage({
                 columns={columns}
                 rows={list.data.items}
                 selectedId={openId}
-                onOpen={(row) => open(row.id)}
+                onOpen={onOpenRow ?? ((row) => open(row.id))}
               />
               <Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} />
             </>
@@ -116,28 +103,17 @@ export function RecordListPage({
           <Panel
             key={openId}
             id={openId}
-            {...{ noun, queryKey, api, columns, canManage, Form, canSwitch, extraActions, onDirty, open }}
+            {...{ noun, queryKey, api, columns, canManage, Form, canSwitch, extraActions, onDirty, open, onCreated }}
             onChanged={() => queryClient.invalidateQueries({ queryKey: [queryKey] })}
           />
         )}
       </div>
-      {blocker.state === 'blocked' && (
-        <ConfirmDialog
-          title="Leave without saving?"
-          message="Your changes are not saved."
-          confirmLabel="Discard changes"
-          onCancel={() => blocker.reset()}
-          onConfirm={() => {
-            dirty.current = false;
-            blocker.proceed();
-          }}
-        />
-      )}
+      {dialog}
     </>
   );
 }
 
-function Panel({ id, noun, queryKey, api, columns, canManage, Form, canSwitch, extraActions, onDirty, open, onChanged }) {
+function Panel({ id, noun, queryKey, api, columns, canManage, Form, canSwitch, extraActions, onDirty, open, onChanged, onCreated }) {
   const isNew = id === 'new';
   const [saved, setSaved] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -153,7 +129,7 @@ function Panel({ id, noun, queryKey, api, columns, canManage, Form, canSwitch, e
     onSuccess: async (result) => {
       onDirty(false);
       await onChanged();
-      if (isNew) open(result.id);
+      if (isNew) (onCreated ?? ((made) => open(made.id)))(result);
       else setSaved(true);
     },
     // Somebody else was faster: load what is there now (design/06, rule 16).

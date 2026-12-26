@@ -37,8 +37,8 @@ export function OverviewPage() {
         <AssignedPlaces user={user} />
       </div>
       <p className="mt-4 text-muted">
-        Materials and warehouses can be managed. Stock, purchasing, site and finance pages are not
-        built yet.
+        Projects, materials and warehouses can be managed. Stock, purchasing and finance pages are
+        not built yet.
       </p>
     </>
   );
