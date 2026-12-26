@@ -1,0 +1,36 @@
+// Every page and its address. Owner: M3.
+import { Link } from 'react-router';
+
+import { ChangePasswordPage } from '../auth/ChangePasswordPage.jsx';
+import { LoginPage } from '../auth/LoginPage.jsx';
+import { RequireLogin } from '../auth/RequireLogin.jsx';
+import { OverviewPage } from '../home/OverviewPage.jsx';
+import { ProfilePage } from '../home/ProfilePage.jsx';
+import { EmptyState } from '../shared/ui/states.jsx';
+import { AppShell } from './layout/AppShell.jsx';
+
+const notFound = (
+  <EmptyState message="There is no page at this address.">
+    <Link to="/" className="font-semibold text-positive underline">
+      Go to the overview
+    </Link>
+  </EmptyState>
+);
+
+export const routes = [
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <RequireLogin />,
+    children: [
+      { path: '/change-password', element: <ChangePasswordPage /> },
+      {
+        element: <AppShell />,
+        children: [
+          { path: '/', element: <OverviewPage /> },
+          { path: '/profile', element: <ProfilePage /> },
+          { path: '*', element: notFound },
+        ],
+      },
+    ],
+  },
+];

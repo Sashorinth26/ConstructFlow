@@ -1,0 +1,172 @@
+// The frame of the website, its states, the menu and the two account pages.
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+
+import { MENU, visibleItems } from '../app/menu.js';
+import { createQueryClient } from '../app/providers.jsx';
+import { PermissionGuard } from '../auth/PermissionGuard.jsx';
+import { ME } from '../auth/useCurrentUser.js';
+import { deviceName } from '../shared/format/deviceName.js';
+import { ErrorState } from '../shared/ui/states.jsx';
+import { fail, fakeServer, ok, openApp, USER } from './fakeServer.jsx';
+
+const me = () => ok({ user: USER, csrfToken: 't1' });
+
+// The real menu has no item that needs a permission yet, so the filter is tried with these.
+const ITEMS = [...MENU, { to: '/users', label: 'Users', permission: 'shared.user.manage' }];
+const labels = (roles) => visibleItems(roles, ITEMS).map((item) => item.label);
+
+describe('menu and permissions', () => {
+  it('shows an item only to a role that has its permission', () => {
+    expect(labels(['SE'])).toEqual(['Overview', 'My profile']);
+    expect(labels(['AD'])).toEqual(['Overview', 'My profile', 'Users']);
+    expect(labels(['SE', 'AD'])).toContain('Users');
+  });
+
+  it('hides an item whose permission name is unknown', () => {
+    const items = [{ to: '/x', label: 'X', permission: 'no.such.permission' }];
+    expect(visibleItems(['AD'], items)).toEqual([]);
+  });
+
+  it.each([
+    [['AD'], 'Secret'],
+    [['SE'], 'Not allowed'],
+  ])('PermissionGuard with the roles %s shows "%s"', (roles, expected) => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(ME, { ...USER, roles });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PermissionGuard permission="shared.user.manage">Secret</PermissionGuard>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(expected)).toBeTruthy();
+    if (expected !== 'Secret') expect(screen.queryByText('Secret')).toBeNull();
+  });
+
+  it('has only the two pages that exist in the menu', async () => {
+    fakeServer({ 'GET /auth/me': me });
+    openApp('/');
+    const menu = await screen.findByRole('navigation', { name: 'Main menu' });
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Overview',
+      'My profile',
+    ]);
+  });
+});
+
+describe('overview', () => {
+  it('shows the name, role and assigned places, and no figures', async () => {
+    fakeServer({ 'GET /auth/me': me });
+    openApp('/');
+    await screen.findByRole('heading', { name: 'Overview' });
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('heading', { name: USER.name })).toBeTruthy();
+    expect(within(main).getByText('Site engineer')).toBeTruthy();
+    expect(within(main).getByText(USER.siteIds[0])).toBeTruthy();
+    expect(within(main).getAllByText('None assigned')).toHaveLength(2);
+    expect(main.textContent).not.toMatch(/LKR|%/);
+  });
+});
+
+describe('phone menu', () => {
+  it('opens, moves the keyboard into it, and closes with Escape, a link or the button', async () => {
+    fakeServer({ 'GET /auth/me': me, 'GET /auth/sessions': () => ok([]) });
+    const user = userEvent.setup();
+    openApp('/');
+    const button = await screen.findByRole('button', { name: 'Menu' });
+    const expanded = () => button.getAttribute('aria-expanded');
+    expect(expanded()).toBe('false');
+
+    await user.click(button);
+    expect(expanded()).toBe('true');
+    expect(document.activeElement.textContent).toBe('Close menu');
+    expect(screen.getByRole('main').parentElement.hasAttribute('inert')).toBe(true);
+
+    await user.keyboard('{Escape}');
+    expect(expanded()).toBe('false');
+    expect(document.activeElement).toBe(button);
+
+    await user.click(button);
+    await user.click(screen.getByRole('link', { name: 'My profile' }));
+    expect(expanded()).toBe('false');
+
+    await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Close menu' }));
+    expect(expanded()).toBe('false');
+  });
+});
+
+describe('page states', () => {
+  it('shows loading, then an error with the request ID, and tries again', async () => {
+    let answers = 0;
+    fakeServer({
+      'GET /auth/me': me,
+      'GET /auth/sessions': () =>
+        answers++ === 0 ? fail(500, 'UNEXPECTED', 'Something went wrong.') : ok([]),
+    });
+    const user = userEvent.setup();
+    openApp('/profile');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Request ID: req-123');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No active logins.')).toBeTruthy();
+  });
+
+  it('shows loading while the server has not answered', async () => {
+    fakeServer({ 'GET /auth/me': () => new Promise(() => {}) });
+    openApp('/');
+    expect((await screen.findByRole('status')).textContent).toBe('Loading…');
+  });
+
+  it('says that the server cannot be reached', async () => {
+    fakeServer({ 'GET /auth/me': () => null });
+    openApp('/');
+    expect((await screen.findByRole('alert')).textContent).toContain('cannot be reached');
+  });
+
+  it('shows "not allowed" for a 403', () => {
+    render(<ErrorState error={{ code: 'NOT_ALLOWED', message: 'Your role does not allow this.' }} />);
+    expect(screen.getByRole('heading', { name: 'Not allowed' })).toBeTruthy();
+  });
+});
+
+describe('my logins', () => {
+  it.each([
+    ['Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/159.0 Safari/537.36', 'Chrome on Windows'],
+    ['Mozilla/5.0 (Windows NT 10.0) Chrome/159.0 Safari/537.36 Edg/159.0', 'Microsoft Edge on Windows'],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19.0 Safari/604.1', 'Safari on iPhone or iPad'],
+    ['Old phone', 'Old phone'],
+    ['', 'Unknown device'],
+  ])('names the device of "%s"', (description, name) => {
+    expect(deviceName(description)).toBe(name);
+  });
+
+  it('marks this device and logs another one out with the CSRF token', async () => {
+    const login = { lastUsedAt: '2026-12-25T10:00:00Z', expiresAt: '2026-12-25T18:00:00Z' };
+    let sessions = [
+      { ...login, id: 'c'.repeat(24), device: 'This browser', current: true },
+      { ...login, id: 'd'.repeat(24), device: 'Old phone', current: false },
+    ];
+    const requests = fakeServer({
+      'GET /auth/me': me,
+      'GET /auth/sessions': () => ok(sessions),
+      [`DELETE /auth/sessions/${'d'.repeat(24)}`]: () => {
+        sessions = sessions.slice(0, 1);
+        return ok({});
+      },
+    });
+    const user = userEvent.setup();
+    openApp('/profile');
+
+    await screen.findByText('This device');
+    // Sri Lanka time: 10:00 UTC is 15:30.
+    expect(screen.getAllByText(/25 Dec 2026, 15:30/)).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: /Log out the login/ }));
+
+    await waitFor(() => expect(screen.queryByText('Old phone')).toBeNull());
+    expect(requests.find((r) => r.method === 'DELETE').headers['x-csrf-token']).toBe('t1');
+  });
+});
