@@ -160,6 +160,14 @@ describe('materials', () => {
     expect(JSON.stringify(history)).not.toContain('@');
   });
 
+  it('keeps a refused attempt in the audit log, not in the history', async () => {
+    const at = `/materials/${material.id}`;
+    expect((await app.call('PATCH', at, { as: manager, body: { version: 1, decimals: 2 } })).status).toBe(422);
+    expect(await app.audits().countDocuments({ action: 'material.update', result: 'REFUSED' })).toBe(1);
+    const { history } = await list(manager, at);
+    expect(history.map((entry) => entry.action)).toEqual(['create']);
+  });
+
   // The three edit rules of the shared addresses (F053).
   describe('an edit changes only what was sent', () => {
     let made;
