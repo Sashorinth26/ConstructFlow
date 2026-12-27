@@ -1,5 +1,5 @@
 // A material plan and a site request from draft to closed in a real browser, on a computer
-// and at phone width. Owner: M3.
+// and at phone width, with the requisition of its shortage (M1.2). Owner: M3.
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
@@ -103,7 +103,37 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   const answer = await engineer.evaluate(async (id) => (await fetch(`/api/v1/site-requests/${id}`)).text(), address.split('/').pop());
   expect(answer).not.toMatch(/expected|1900|380000/);
 
+  // The procurement officer asks for the 120 short, on a phone.
+  const officer = await open(browser, `officer.${testInfo.project.name}`, '/requisitions', PHONE);
+  await button(officer, 'Add requisition').click();
+  await expect(officer.getByRole('heading', { name: 'New requisition' })).toBeVisible();
+  await choose(officer, 'Site request', `Block ${title}`);
+  await expect(officer.getByLabel('Quantity')).toHaveValue('120');
+  await expect(officer.getByText('Delivery warehouse: Central store')).toBeVisible();
+  await expect(officer.getByText(/Available in the warehouse: 0 BAG/)).toBeVisible();
+  await officer.getByLabel('Needed by').fill('2027-01-20');
+  await fits(officer);
+  await picture(officer, testInfo, 'requisition-new-phone');
+  await button(officer, 'Save requisition').click();
+  await expect(officer.getByRole('heading', { name: /Requisition REQ-/ })).toBeVisible();
+  await button(officer, 'Submit').click();
+  await confirm(officer, 'Submit');
+  await expect(officer.getByText('Submitted.')).toBeVisible();
+  await fits(officer);
+  await picture(officer, testInfo, 'requisition-phone');
+
+  const chief = await open(browser, `chief.${testInfo.project.name}`, new URL(officer.url()).pathname);
+  await button(chief, 'Approve').click();
+  await confirm(chief, 'Approve');
+  await expect(chief.getByText('Approved.')).toBeVisible();
+  const wanted = chief.getByRole('row', { name: new RegExp(material) });
+  await expect(wanted).toContainText('120 BAG');
+  await expect(chief.getByRole('main')).not.toContainText('LKR');
+  await picture(chief, testInfo, 'requisition-computer');
+  const requisition = new URL(chief.url()).pathname;
+
   await lead.setViewportSize(COMPUTER);
+  await lead.reload();
   await button(lead, 'Close request').click();
   await lead.getByRole('dialog').getByLabel('Reason').fill('Work stopped');
   await confirm(lead, 'Close request');
@@ -115,5 +145,15 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await lead.setViewportSize(PHONE);
   await fits(lead);
 
-  for (const page of [engineer, lead]) await page.context().close();
+  // Closing ended the claim of the requisition. It can still be cancelled.
+  await chief.goto(`${origin()}${requisition}`);
+  await expect(chief.getByText(/site request is closed/)).toBeVisible();
+  await expect(chief.getByRole('row', { name: new RegExp(material) })).toContainText('0 BAG');
+  await chief.getByRole('link', { name: 'Back to requisitions' }).click();
+  await expect(chief.getByRole('row', { name: /REQ-/ }).first()).toContainText('Approved');
+  await picture(chief, testInfo, 'requisitions-computer');
+  await chief.setViewportSize(PHONE);
+  await fits(chief);
+
+  for (const page of [engineer, lead, officer, chief]) await page.context().close();
 });

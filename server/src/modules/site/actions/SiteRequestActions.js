@@ -15,7 +15,7 @@ import { ConflictError } from '../../../common/errors/errors.js';
 import { materialPlanModel } from '../models/materialPlan.model.js';
 import { siteRequestModel } from '../models/siteRequest.model.js';
 import { shortageOf } from '../records/RequestRecords.js';
-import { fieldError, logged, readRecord, returned, saved, stale, text, workedOn } from './shared.js';
+import { fieldError, logged, readRecord, returned, saved, stale, text, workedOn } from '../../../common/records/documentParts.js';
 
 const PLACES = ['project', 'site', 'warehouse'];
 const placesOf = (request) => ({ project: request.projectId, site: request.siteId, warehouse: request.warehouseId });
@@ -48,6 +48,7 @@ export class SiteRequestActions {
   #stock;
   #costing;
   #budgets;
+  #requisitions;
   #status;
 
   constructor(services) {
@@ -65,6 +66,7 @@ export class SiteRequestActions {
     this.#stock = services.stockRecords;
     this.#costing = services.costing;
     this.#budgets = services.budgetRecords;
+    this.#requisitions = services.requisitionRecords;
 
     const prepare = 'site.request.prepare';
     const decide = 'site.request.approve';
@@ -443,8 +445,8 @@ export class SiteRequestActions {
     };
   }
 
-  // Ends what is still open: releases what is held, once (D57, D58). Existing work, so it
-  // is allowed on hold. When requisitions are built, their claims end here too.
+  // Ends what is still open: releases what is held and ends the claims of requisitions,
+  // once and in this transaction (D57, D58). Existing work, so it is allowed on hold.
   async close(actor, id, { version, reason }, requestId, repeat) {
     const found = await readRecord(this.#requests, id);
     const access = (who) => this.#scope.require(who, placesOf(found));
@@ -453,10 +455,14 @@ export class SiteRequestActions {
       this.#repeats.run(repeat, { access }, async (session) => {
         const record = await readRecord(this.#requests, id, session);
         const after = await this.#step('close', actor, record, { version, reason }, requestId, session, async () => {
+          const ids = record.lines.map((line) => String(line._id));
+          const { requestLines } = await this.#requisitions.endClaims(ids, session);
+          const ended = new Map(requestLines.map((entry) => [entry.siteRequestLineId, entry.endedQuantity]));
           for (const line of record.lines) {
             await this.#stock.release(this.#stockLine(record, line), line.reservedQuantity, session);
             line.reservedQuantity = 0;
-            line.requisitionedQuantity = 0;
+            // Exactly what M1 ended (design/09, section 4).
+            line.requisitionedQuantity -= ended.get(String(line._id)) ?? 0;
             line.closedQuantity =
               line.requestedQuantity - (line.dispatchedQuantity - line.lostQuantity - line.broughtBackQuantity);
           }

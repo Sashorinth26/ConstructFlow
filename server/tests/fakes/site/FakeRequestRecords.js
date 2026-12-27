@@ -14,7 +14,7 @@ export class FakeRequestRecords {
   // lines: { siteRequestLineId, siteRequestId, requestStatus, siteId, projectId, warehouseId,
   //   materialId, unit, requestedQuantity, expectedUnitPriceCents, requisitionedQuantity,
   //   reservedQuantity, dispatchedQuantity, receivedQuantity, lostQuantity,
-  //   broughtBackQuantity, closedQuantity }
+  //   broughtBackQuantity, closedQuantity, requestNumber, material: { code, name, unit, decimals } }
   constructor({ lines } = {}) {
     this.lines = copy(lines);
   }
@@ -36,7 +36,8 @@ export class FakeRequestRecords {
     if (line.requestStatus === 'CLOSED') throw new ConflictError('WRONG_STATUS', 'The request is closed.');
   }
 
-  // In: request line. Out: all its quantities, site, project, and shortageQuantity.
+  // In: request line. Out: all its quantities, its material, site, project, request number
+  // and shortageQuantity.
   // Errors: NOT_FOUND.
   async getLine(lineId) {
     const { unit, ...line } = this.#line(lineId);

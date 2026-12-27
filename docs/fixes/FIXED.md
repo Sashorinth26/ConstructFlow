@@ -2,6 +2,20 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F082: the website address check did not see pages written with `guarded(...)`
+- Fixed on: 2026-12-27 (found while building M1.2)
+- Module: M1 shared check. Severity Low
+- Cause: the test read only `path: '...'` from the route files, so the material plan and site request pages of pull request 14 were missing from `scripts/website-addresses.js` and nothing failed.
+- Fix: the test reads both forms; the six addresses are added.
+- Test that proves it: `scripts/docs-check.test.js`, "knows every page of the website".
+
+### F076: closing a site request ended no claims, because requisitions did not exist
+- Fixed on: 2026-12-27 (M1.2, branch `m1/requisitions`)
+- Module: M1 requisitions, M3 site requests
+- Cause: requisitions were not built.
+- Fix: `SiteRequestActions.close` calls `RequisitionRecords.endClaims` in its transaction (D58) and lowers "being bought" by exactly what was ended.
+- Test that proves it: `server/tests/api/requisitions.test.js`, "closing the site request"; `server/tests/contracts/RequisitionRecords.contract.test.js`. With the call switched off, the test failed.
+
 ### F078: cost and budget figures followed the user, not the role on that project
 - Fixed on: 2026-12-27 (pull request 14, found in its review)
 - Module: M3, M4 access. Severity High

@@ -65,15 +65,17 @@ export class RequestRecords {
     );
   }
 
-  // In: request line. Out: all its quantities, site, project, warehouse, request status and
-  // shortageQuantity. Errors: NOT_FOUND.
+  // In: request line. Out: all its quantities, the material as saved on the line, site,
+  // project, warehouse, request number and status, and shortageQuantity. Errors: NOT_FOUND.
   async getLine(lineId, session) {
     const { request, line } = await this.#find(lineId, session);
     const { _id, material, planHeldQuantity, ...quantities } = line;
-    void material;
     void planHeldQuantity;
+    const { code, name, unit, decimals } = material;
     return {
       ...quantities,
+      material: { code, name, unit, decimals },
+      requestNumber: request.number,
       siteRequestLineId: String(_id),
       siteRequestId: String(request._id),
       requestStatus: request.status,

@@ -62,7 +62,7 @@ describe('docs:check', () => {
     const router = ['app/router.jsx', 'modules/inventory/routes.jsx', 'modules/site/routes.jsx', 'modules/procurement/routes.jsx', 'modules/finance/routes.jsx']
       .map((file) => readFileSync(new URL(`../client/src/${file}`, import.meta.url), 'utf8'))
       .join('\n');
-    const written = [...router.matchAll(/path: '([^'*]+)'/g)].map((match) => match[1]).sort();
+    const written = [...router.matchAll(/(?:path: |guarded\()'([^'*]+)'/g)].map((match) => match[1]).sort();
     expect(pages.map((page) => page.path).sort()).toEqual(written);
   });
 

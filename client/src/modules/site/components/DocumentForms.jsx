@@ -2,63 +2,20 @@
 // checks everything again; the message of a refused line appears at that line. Owner: M3.
 import { planSchema, requestSchema } from '@constructflow/shared/src/site/schemas.js';
 import { REQUEST_PRIORITIES } from '@constructflow/shared/src/site/statuses.js';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
 
 import { FormField } from '../../../shared/ui/FormField.jsx';
+import { Lines, useLinesForm } from '../../../shared/ui/linesForm.jsx';
 import { SelectField } from '../../../shared/ui/SelectField.jsx';
 import { ErrorState, LoadingState } from '../../../shared/ui/states.jsx';
-import { card, primaryButton, secondaryButton } from '../../../shared/ui/styles.js';
+import { card } from '../../../shared/ui/styles.js';
 import { materialChoices, planApi, warehouseChoices } from '../api/documentApi.js';
 import { projectApi } from '../api/projectApi.js';
 
 const choose = (list) => [['', 'Choose…'], ...list];
 const PLAN_LINE = { phaseId: '', materialId: '', quantity: '', wasteLimit: '0' };
 const REQUEST_LINE = { planLineId: '', quantity: '' };
-
-function useLinesForm({ schema, defaults, error, onDirty }) {
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: defaults });
-  const lines = useFieldArray({ control: form.control, name: 'lines' });
-  const { isDirty } = form.formState;
-  useEffect(() => onDirty(isDirty), [isDirty, onDirty]);
-  const { setError } = form;
-  useEffect(() => {
-    for (const { field, message } of error?.fieldErrors ?? []) setError(field, { message });
-  }, [error, setError]);
-  return { form, lines };
-}
-
-function Lines({ lines, empty, saving, error, label, children }) {
-  return (
-    <>
-      {lines.fields.map((field, index) => (
-        <fieldset key={field.id} className="space-y-3 rounded-lg border border-line p-3">
-          <legend className="px-1 text-sm font-semibold">Line {index + 1}</legend>
-          {children(index)}
-          {lines.fields.length > 1 && (
-            <button type="button" className={secondaryButton} onClick={() => lines.remove(index)}>
-              Remove line {index + 1}
-            </button>
-          )}
-        </fieldset>
-      ))}
-      <button
-        type="button"
-        className={secondaryButton}
-        disabled={lines.fields.length >= 20}
-        onClick={() => lines.append(empty)}
-      >
-        Add line
-      </button>
-      {error && <ErrorState error={error} />}
-      <button type="submit" className={`${primaryButton} w-full`} disabled={saving}>
-        {saving ? 'Saving…' : label}
-      </button>
-    </>
-  );
-}
 
 // record: the draft being edited, or nothing for a new plan.
 export function PlanForm({ record, error, saving, onSave, onDirty }) {

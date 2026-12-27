@@ -1,10 +1,19 @@
 // The pages of the procurement module. Owner: M1.
 // The guard only hides: the server refuses the requests with 403 as well.
 import { PermissionGuard } from '../../auth/PermissionGuard.jsx';
+import { RequisitionDetailPage, RequisitionListPage, RequisitionNewPage } from './pages/RequisitionPages.jsx';
 import { SupplierDetailPage } from './pages/SupplierDetailPage.jsx';
 import { SupplierListPage } from './pages/SupplierListPage.jsx';
 
+const guarded = (path, permission, page) => ({
+  path,
+  element: <PermissionGuard permission={permission}>{page}</PermissionGuard>,
+});
+
 export const procurementRoutes = [
+  guarded('/requisitions', 'procurement.requisition.read', <RequisitionListPage />),
+  guarded('/requisitions/new', 'procurement.requisition.prepare', <RequisitionNewPage />),
+  guarded('/requisitions/:id', 'procurement.requisition.read', <RequisitionDetailPage />),
   {
     path: '/suppliers',
     element: (
