@@ -2,6 +2,20 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F078: cost and budget figures followed the user, not the role on that project
+- Fixed on: 2026-12-27 (pull request 14, found in its review)
+- Module: M3, M4 access. Severity High
+- Cause: `SiteRequestActions.get` and `BudgetActions.#position` asked only whether any role of the user holds `finance.cost.read` or `finance.budget.read`.
+- Fix: D121. `ScopeService.allows` checks each permission with only the roles that give it and their places; the audit log uses the same method.
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "figures follow the role that gives them, not the user". 7 tests failed before the fix; with the scope part switched off again, 8 failed (one of them the audit log test).
+
+### F079: a test that could not fail
+- Fixed on: 2026-12-27
+- Module: M3 tests
+- Cause: it looked up `idempotencyKeys` by `path`; the field is `action`, so it checked an empty object.
+- Fix: it searches by `action` and first checks that the saved answer was found.
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "gives prices and values to nobody without the permission, at any address".
+
 ### F046: a repeated request got the saved answer without a new access check
 - Fixed on: 2026-12-27
 - Module: Repeats

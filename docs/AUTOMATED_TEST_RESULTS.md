@@ -6,6 +6,7 @@ Newest first. Each line says where the run happened.
 
 | Date | Commit | Where | Unit, integration and security tests | Browser tests | Other checks |
 |---|---|---|---|---|---|
+| 2026-12-27 | 3f15d6f (pull request 14, review fixes) | One Windows laptop | 1099 passed, 2 skipped | 30 passed, Chrome and Edge | lint, docs:check, build, audit (0) passed |
 | 2026-12-27 | 23bc4ca (`m3/plans-requests`) | One Windows laptop | 1081 passed, 2 skipped | 30 passed, Chrome and Edge | lint, docs:check, build, audit (0) passed |
 | 2026-12-27 | before 23bc4ca, same code and tests except one test preparation step | One Windows laptop | **1 failed**, 1080 passed, 2 skipped, then 1081 passed, 2 skipped on a repeat | not run | the failure is F077 |
 | 2026-12-26 | 7187e7f (pull request 13) | GitHub | 970 passed | 28 passed, Chrome 158.0.8127.88 and Edge 158.0.4370.45 | lint, build, audit, secret scan passed |
