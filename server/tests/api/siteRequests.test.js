@@ -582,6 +582,15 @@ describe('site requests', () => {
     expect((await send('POST', '/site-requests', users.SE_OTHER, body(from, '1'))).status).toBe(404);
   });
 
+  // The address checks the place too (crudRoutes); the action must not depend on that.
+  it('is not given by the action itself to a user of another place', async () => {
+    const made = await request(from, '1');
+    const actor = (roles, places) => ({ id: users.PJ.id, roles, actingRoles: roles, ...places });
+    const read = (who) => app.services.siteRequestActions.get(who, made.id);
+    await expect(read(actor(['PJ'], { projectIds: [other.id] }))).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await read(actor(['PJ'], { projectIds: [mine.id] }))).id).toBe(made.id);
+  });
+
   it('needs the version and, to approve or close, the key', async () => {
     await budget('1000000');
     await openStock(cement, '80');

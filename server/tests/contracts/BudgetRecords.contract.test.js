@@ -54,3 +54,42 @@ describe.each(implementations)('BudgetRecords (%s)', (_name, make) => {
     await refusesWithoutSession((session) => service.checkAndHold(PROJECT, 1, source, session));
   });
 });
+
+// Only the real service: the fake saves in memory, where nothing happens at the same moment.
+describe('BudgetRecords (real), two checks at the same moment', () => {
+  it('lets only one of them use the last of the budget', async () => {
+    const [, make] = implementations[1];
+    await make([{ projectId: PROJECT, totalCents: 1_000_000 }]);
+    const commitments = database.connection.db.collection('contractCommitments');
+    // Made before the transactions: making a collection inside them is a clash of its own.
+    await commitments.insertOne({});
+    await commitments.deleteMany({});
+    // The commitments are read and saved in the caller's transaction, as for site requests.
+    const service = new BudgetRecords({
+      connection: database.connection,
+      costing: position.costingService,
+      orderRecords: position.orderRecords,
+      requestRecords: {
+        getCommitted: async (projectId, session) => ({
+          committedCents: 200_000 + 400_000 * (await commitments.countDocuments({}, { session })),
+        }),
+      },
+    });
+    // The first check waits until the second has started, so that the two always overlap.
+    let started;
+    const bothStarted = new Promise((done) => (started = done));
+    let waiting = 2;
+    const approve = () =>
+      database.connection.transaction(async (session) => {
+        await commitments.findOne({}, { session });
+        if ((waiting -= 1) === 0) started();
+        await bothStarted;
+        await service.checkAndHold(PROJECT, 400_000, source, session);
+        await commitments.insertOne({}, { session });
+      });
+    const answers = await Promise.allSettled([approve(), approve()]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(answers.find((answer) => answer.status === 'rejected').reason.code).toBe('BUDGET_EXCEEDED');
+    expect(await commitments.countDocuments()).toBe(1);
+  });
+});

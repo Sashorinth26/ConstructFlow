@@ -470,9 +470,9 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Step | Code | What happens |
 |---|---|---|
-| Reserve | `reserve`, `server/src/modules/inventory/records/StockRecords.js:1` | Takes only what is free, maybe less than asked, or 0 |
-| Give back | `release`, `server/src/modules/inventory/records/StockRecords.js:1` | Never more than the line holds |
-| What is free | `getAvailable`, `server/src/modules/inventory/records/StockRecords.js:1` | On hand less reserved |
+| Reserve | `reserve`, `server/src/modules/inventory/records/StockRecords.js:53` | Takes only what is free, maybe less than asked, or 0 |
+| Give back | `release`, `server/src/modules/inventory/records/StockRecords.js:70` | Never more than the line holds |
+| What is free | `getAvailable`, `server/src/modules/inventory/records/StockRecords.js:43` | On hand less reserved |
 
 **Transaction.** Opening stock saves balance, movement and value together. If one part fails, everything is cancelled.
 
@@ -502,7 +502,7 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 | Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:30` | Every change, newest first |
 | The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
 | Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |
-| The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:65` | Balance and movement; the same source counts once |
+| The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:125` | Balance and movement; the same source counts once |
 | Reversal | `reverseOpening`, `server/src/modules/inventory/actions/StockActions.js:237` | Another manager, a reason, quantity and value back |
 | Levels | `setLevels`, `server/src/modules/inventory/actions/StockActions.js:271` | Target never below reorder (D106) |
 | Warehouse with stock | `beforeDeactivate`, `server/src/modules/inventory/actions/WarehouseActions.js:17` | Refuses the deactivation (F054) |

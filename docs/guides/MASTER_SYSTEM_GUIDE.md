@@ -756,7 +756,7 @@ sequenceDiagram
 
 ### I18 Close a site request
 
-**Built so far** (on `m3/plans-requests`, not merged): release of stock and plan quantity. `endClaims` comes with requisitions (F069). Closing a **site** now refuses while a request of it is unfinished (F059).
+**Built so far** (on `m3/plans-requests`, not merged): release of stock and plan quantity. `endClaims` comes with requisitions (F076). Closing a **site** now refuses while a request of it is unfinished (F059).
 
 ```mermaid
 sequenceDiagram
@@ -1004,7 +1004,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 42): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 46): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 

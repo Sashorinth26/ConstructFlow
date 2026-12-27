@@ -158,9 +158,9 @@ Opening stock is the only costing event that carries a price, `unitCostCents` (D
 
 | Step | Code | What happens |
 |---|---|---|
-| Cost of an opening stock | `record`, `server/src/modules/finance/records/CostingService.js:40` | Refuses any other price; writes one cost entry and the value balance |
-| Its reversal | `reverse`, `server/src/modules/finance/records/CostingService.js:87` | Takes exactly the original value back |
-| For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:131` | Quantity and value of warehouse stock |
+| Cost of an opening stock | `record`, `server/src/modules/finance/records/CostingService.js:41` | Refuses any other price; writes one cost entry and the value balance |
+| Its reversal | `reverse`, `server/src/modules/finance/records/CostingService.js:89` | Takes exactly the original value back |
+| For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:174` | Quantity and value of warehouse stock |
 | The report | `run`, `server/src/modules/finance/reports/StockValueReport.js:20` | Average price and total, only the places the user may see |
 | The address | `financeReportRoutes`, `server/src/modules/finance/routes/report.routes.js:8` | Needs `finance.cost.read` |
 | The page | `StockValuePage`, `client/src/modules/finance/pages/StockValuePage.jsx:20` | Only shows what the server calculated |
@@ -250,10 +250,10 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Step | Code | What happens |
 |---|---|---|
-| The figures | `getPosition`, `server/src/modules/finance/records/BudgetRecords.js:1` | Total less cost, commitments and delivery charges |
-| The check | `checkAndHold`, `server/src/modules/finance/records/BudgetRecords.js:1` | Writes `checkNumber` first, so two approvals cannot use the same money |
-| Expected price | `getExpectedPrice`, `server/src/modules/finance/records/CostingService.js:1` | Latest purchase price, else opening stock cost (D119) |
-| Project cost | `getProjectFigures`, `server/src/modules/finance/records/CostingService.js:1` | Cost of site receipts; 0 until they are built |
+| The figures | `getPosition`, `server/src/modules/finance/records/BudgetRecords.js:45` | Total less cost, commitments and delivery charges |
+| The check | `checkAndHold`, `server/src/modules/finance/records/BudgetRecords.js:57` | Writes `checkNumber` first, so two approvals cannot use the same money |
+| Expected price | `getExpectedPrice`, `server/src/modules/finance/records/CostingService.js:133` | Latest purchase price, else opening stock cost (D119) |
+| Project cost | `getProjectFigures`, `server/src/modules/finance/records/CostingService.js:155` | Cost of site receipts; 0 until they are built |
 
 > **Example:** Budget 1,000,000. Net cost 363,280. No commitments or expenses: available = 636,720.
 
@@ -351,16 +351,16 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Step | Code | What happens |
 |---|---|---|
-| The list | `BudgetListPage`, `client/src/modules/finance/pages/BudgetListPage.jsx:24` | Shared `RecordListPage`; a row opens the budget |
+| The list | `BudgetListPage`, `client/src/modules/finance/pages/BudgetListPage.jsx:27` | Shared `RecordListPage`; a row opens the budget |
 | One budget | `BudgetDetailPage`, `client/src/modules/finance/pages/BudgetDetailPage.jsx:32` | Shows the steps this user may try; asks before each |
 | The amounts | `BudgetForm`, `client/src/modules/finance/components/BudgetForm.jsx:19` | One box for each category |
 | The addresses | `budgetRoutes`, `server/src/modules/finance/routes/budget.routes.js:18` | `crudRoutes` plus submit, approve, reject, cancel |
-| Total | `amounts`, `server/src/modules/finance/actions/BudgetActions.js:17` | The server adds up with `Money` |
-| Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:128` | Project not completed; one per project |
-| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:155` | Draft only, old version refused, editor remembered |
-| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:187` | Only if never submitted |
-| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:213` | Uses the shared `statusChange` |
-| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:27` | Reads only |
+| Total | `amounts`, `server/src/modules/finance/actions/BudgetActions.js:18` | The server adds up with `Money` |
+| Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:142` | Project not completed; one per project |
+| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:169` | Draft only, old version refused, editor remembered |
+| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:201` | Only if never submitted |
+| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:227` | Uses the shared `statusChange` |
+| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:34` | Reads only |
 
 **Changed after you opened it (D112).** Every step sends the version on the screen. Example: a manager returns a budget, the officer changes it and submits again, and a second manager still looks at the old amounts. Their Approve gets `OLD_VERSION`, the page loads the new amounts and asks them to check again.
 
@@ -369,7 +369,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Step | Code | What happens |
 |---|---|---|
 | Which entries hold amounts | `budgetAuditRule`, `server/src/modules/finance/reports/budgetAuditRule.js:3` | Permission `finance.budget.read`; place: the project of the budget |
-| Project of an older entry | `projectOf`, `server/src/modules/finance/records/BudgetRecords.js:18` | Reads only |
+| Project of an older entry | `projectOf`, `server/src/modules/finance/records/BudgetRecords.js:25` | Reads only |
 
 ### M4.2 Invoices
 

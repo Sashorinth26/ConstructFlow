@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:42` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:46` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -358,12 +358,12 @@ Every request also needs login and, where it applies, an assigned project, site 
 | The list | `ProjectListPage`, `client/src/modules/site/pages/ProjectListPage.jsx:20` | Uses the shared list; a row opens the project's own page |
 | The project page | `ProjectDetailPage`, `client/src/modules/site/pages/ProjectDetailPage.jsx:57` | Facts, sites, phases, status buttons, history |
 | The addresses | `projectRoutes`, `server/src/modules/site/routes/project.routes.js:26` | Login, permission, input check. The place is checked in the action |
-| Create | `create`, `server/src/modules/site/actions/ProjectActions.js:279` | Project `PRJ-0001` and its first site `SITE-01` in one transaction |
-| Add a site | `addSite`, `server/src/modules/site/actions/ProjectActions.js:374` | The next number is counted on the project, inside the transaction |
-| The lock | `#touch`, `server/src/modules/site/actions/ProjectActions.js:264` | Every site change writes to its project first, so a project cannot be completed while a site is added or opened |
-| Status | `changeStatus`, `server/src/modules/site/actions/ProjectActions.js:336` | Uses `statusChange` with a reason. `#requireAllClosed` refuses completing with an open site |
-| Close and correct | `#changeSite`, `server/src/modules/site/actions/ProjectActions.js:417` | Close, or open for correction, each with a reason |
-| Phases | `checkPhases`, `server/src/modules/site/actions/ProjectActions.js:61` | Planned is 0, completed is 100; names differ; none is removed |
+| Create | `create`, `server/src/modules/site/actions/ProjectActions.js:282` | Project `PRJ-0001` and its first site `SITE-01` in one transaction |
+| Add a site | `addSite`, `server/src/modules/site/actions/ProjectActions.js:377` | The next number is counted on the project, inside the transaction |
+| The lock | `#touch`, `server/src/modules/site/actions/ProjectActions.js:267` | Every site change writes to its project first, so a project cannot be completed while a site is added or opened |
+| Status | `changeStatus`, `server/src/modules/site/actions/ProjectActions.js:339` | Uses `statusChange` with a reason. `#requireAllClosed` refuses completing with an open site |
+| Close and correct | `#changeSite`, `server/src/modules/site/actions/ProjectActions.js:420` | Close, or open for correction, each with a reason |
+| Phases | `checkPhases`, `server/src/modules/site/actions/ProjectActions.js:62` | Planned is 0, completed is 100; names differ; none is removed |
 | Other code | `requireAssignableProject`, `server/src/modules/site/records/ProjectRecords.js:51` | Only open places can be given to a user. `sitesOfProjects` and `projectsOfSites` tell `ScopeService` who sees what |
 
 **Who sees what (D92).** A project manager sees their projects and all their sites. A site engineer sees only projects that have one of their sites, and in them only their sites. Other projects answer 404.
@@ -406,8 +406,8 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Submit (DRAFT to SUBMITTED) | `POST /api/v1/material-plans/:id/submit` | version | - |
 | Approve (SUBMITTED to APPROVED) | `POST /api/v1/material-plans/:id/approve` | version | - |
 | Reject (SUBMITTED to DRAFT) | `POST /api/v1/material-plans/:id/reject` | version, reason | - |
-| **Not built:** request revision (APPROVED to APPROVED (revision waiting)) | `POST /api/v1/material-plans/:id/request-revision` | lines, reason | - |
-| **Not built:** decide revision (APPROVED (revision waiting) to APPROVED) | `POST /api/v1/material-plans/:id/decide-revision` | approve or reject, reason | Yes |
+| **Not built:** request revision (APPROVED to APPROVED (revision waiting)) | POST /api/v1/material-plans/:id/request-revision | lines, reason | - |
+| **Not built:** decide revision (APPROVED (revision waiting) to APPROVED) | POST /api/v1/material-plans/:id/decide-revision | approve or reject, reason | Yes |
 | Cancel (DRAFT to CANCELLED) | `POST /api/v1/material-plans/:id/cancel` | version, reason | - |
 
 **If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
@@ -483,11 +483,11 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Step | Code | What happens |
 |---|---|---|
-| The lines | `#lines`, `server/src/modules/site/actions/MaterialPlanActions.js:1` | Checks phase, material, quantity and waste limit; copies the material's code, name and unit |
-| Create | `create`, `server/src/modules/site/actions/MaterialPlanActions.js:1` | Number `MP-2026-0001`, the plan and its audit entry in one transaction |
-| Submit, approve, return, cancel | `changeStatus`, `server/src/modules/site/actions/MaterialPlanActions.js:1` | `statusChange` checks permission, place, status, version and person |
-| The addresses | `planRoutes`, `server/src/modules/site/routes/plan.routes.js:1` | Login, permission, input check |
-| The page | `PlanDetailPage`, `client/src/modules/site/pages/MaterialPlanPages.jsx:1` | Lines, buttons and history |
+| The lines | `#lines`, `server/src/modules/site/actions/MaterialPlanActions.js:129` | Checks phase, material, quantity and waste limit; copies the material's code, name and unit |
+| Create | `create`, `server/src/modules/site/actions/MaterialPlanActions.js:157` | Number `MP-2026-0001`, the plan and its audit entry in one transaction |
+| Submit, approve, return, cancel | `changeStatus`, `server/src/modules/site/actions/MaterialPlanActions.js:212` | `statusChange` checks permission, place, status, version and person |
+| The addresses | `planRoutes`, `server/src/modules/site/routes/plan.routes.js:17` | Login, permission, input check |
+| The page | `PlanDetailPage`, `client/src/modules/site/pages/MaterialPlanPages.jsx:86` | Lines, buttons and history |
 
 ### M3.3 Site requests
 
@@ -499,7 +499,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 - **Why we need it:** A request starts the complete ConstructFlow process.
 - **How to use it:** Choose the plan, warehouse, date and quantity. Submit. The project manager approves.
 
-**What is built:** draft, submit, approve, return, cancel and close. Nothing is bought, sent or received yet (F069, F071).
+**What is built:** draft, submit, approve, return, cancel and close. Nothing is bought, sent or received yet (F076, F071).
 
 **Rules and calculations.** A request takes its lines from one approved plan and never more than the plan has left, not even with a reason (D120). The plan quantity is taken at **submit** and given back by return or cancel; close gives back what is not delivered (D117). The manager approves the full quantity or rejects with a reason. Both submissions stay in the history (D65). Approval needs an approved budget (D64), checks what is left of it, reserves the stock there is and saves the rest as a shortage, all in one transaction. The expected price is the latest purchase price, else the opening stock cost (D119); for a material never bought the manager types an estimate (D54). Closing releases what is still reserved. Priority is Normal or Urgent (D119).
 
@@ -591,7 +591,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Other modules**
 
-- It calls: `BudgetRecords.checkAndHold` (M4), `CostingService.getExpectedPrice` (M4), `StockRecords.reserve` and `release` (M2). `RequisitionRecords.endClaims` (M1) comes with requisitions.
+- It calls: `BudgetRecords.checkAndHold` (M4), `CostingService.getExpectedPrice` (M4), `StockRecords.reserve` and `release` (M2). RequisitionRecords.endClaims (M1, not built) comes with requisitions.
 - It is called by: M1 and M2 use `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.addDispatched`.
 
 **Transaction.** Request, reservation, budget check and audit together. If one part fails, everything is cancelled.
@@ -606,13 +606,13 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Step | Code | What happens |
 |---|---|---|
-| The lines | `#lines`, `server/src/modules/site/actions/SiteRequestActions.js:1` | Each line comes from a line of the plan and fits what is left |
-| Take from the plan | `#holdPlan`, `server/src/modules/site/actions/SiteRequestActions.js:1` | At submit. Two submits of one plan conflict in the database, so the second sees what the first took |
-| Give back | `#releasePlan`, `server/src/modules/site/actions/SiteRequestActions.js:1` | Return, cancel and close. Never more than the line still holds |
-| Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:1` | The expected price of each line, or the typed estimate |
-| Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:1` | Budget, price, reservation, shortage and audit entry, or nothing |
-| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:1` | Releases the reservation once |
-| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:1` | Undelivered quantity times expected price |
+| The lines | `#lines`, `server/src/modules/site/actions/SiteRequestActions.js:194` | Each line comes from a line of the plan and fits what is left |
+| Take from the plan | `#holdPlan`, `server/src/modules/site/actions/SiteRequestActions.js:307` | At submit. Two submits of one plan conflict in the database, so the second sees what the first took |
+| Give back | `#releasePlan`, `server/src/modules/site/actions/SiteRequestActions.js:325` | Return, cancel and close. Never more than the line still holds |
+| Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:387` | The expected price of each line, or the typed estimate |
+| Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:410` | Budget, price, reservation, shortage and audit entry, or nothing |
+| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:446` | Releases the reservation once |
+| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:153` | Undelivered quantity times expected price |
 
 **Who sees a price.** Only roles with `finance.cost.read`. A site engineer, storekeeper or warehouse manager gets no price from any address.
 

@@ -100,7 +100,10 @@ const both = [
         await database.connection.db.collection(name).deleteMany({});
       }
       const numbers = { nextEntry: async () => (number += 1) };
-      return database.real(new CostingService({ connection: database.connection, numbers }));
+      const service = new CostingService({ connection: database.connection, numbers });
+      // As the app does at start: indexes are made before the first transaction.
+      await service.prepare();
+      return database.real(service);
     },
   ],
 ];
