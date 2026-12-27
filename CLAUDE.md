@@ -95,6 +95,7 @@ The higher one wins. Tell the user about the disagreement and add it to `docs/DE
 4. Update `docs/PROJECT_STATUS.md`.
 5. New problem found: add it to `docs/fixes/FIXES_NEEDED.md`.
 6. Problem fixed and tested: move it to `docs/fixes/FIXED.md` with the cause and the test that proves it.
+7. Update `docs/MANUAL_ACCEPTANCE_TEST_PLAN.md`.
 
 ## Working style
 

@@ -1,10 +1,11 @@
 // What other code may ask about stock and warehouses (05_API_CONTRACT.md, section 5).
 // Owner: M2. Every change of a quantity goes through here.
-// NOT BUILT: reserve, release, dispatch, getAvailable, getReceiptFacts, getCheckFigures.
+// NOT BUILT: dispatch, getReceiptFacts, getCheckFigures.
 // They come with the features that need them.
 import { isObjectIdOrHexString } from 'mongoose';
 
 import { ConflictError, NotFoundError } from '../../../common/errors/errors.js';
+import { reservationModel } from '../models/reservation.model.js';
 import { stockBalanceModel } from '../models/stockBalance.model.js';
 import { stockMovementModel } from '../models/stockMovement.model.js';
 import { warehouseModel } from '../models/warehouse.model.js';
@@ -20,11 +21,70 @@ export class StockRecords {
   #warehouses;
   #balances;
   #movements;
+  #reservations;
 
   constructor({ connection }) {
     this.#warehouses = warehouseModel(connection);
     this.#balances = stockBalanceModel(connection);
     this.#movements = stockMovementModel(connection);
+    this.#reservations = reservationModel(connection);
+  }
+
+  async prepare() {
+    await this.#reservations.init();
+  }
+
+  async #balance({ warehouseId, materialId }, session) {
+    return this.#balances.findOne({ warehouseId, materialId }).session(session ?? null).lean();
+  }
+
+  // In: warehouse, material. Out: { onHandQuantity, reservedQuantity, availableQuantity }.
+  // Read only.
+  async getAvailable(warehouseId, materialId) {
+    const balance = await this.#balance({ warehouseId, materialId });
+    const onHandQuantity = balance?.onHandQuantity ?? 0;
+    const reservedQuantity = balance?.reservedQuantity ?? 0;
+    return { onHandQuantity, reservedQuantity, availableQuantity: onHandQuantity - reservedQuantity };
+  }
+
+  // In: { siteRequestId, siteRequestLineId, warehouseId, materialId } and thousandths.
+  // Out: { reservedQuantity } really reserved now, which may be less than asked, or 0.
+  // Every reservation changes the balance, so two at the same moment never take the same stock.
+  async reserve(requestLine, quantity, session) {
+    requireSession(session);
+    const balance = await this.#balance(requestLine, session);
+    const free = balance ? balance.onHandQuantity - balance.reservedQuantity : 0;
+    const reserved = Math.max(0, Math.min(quantity, free));
+    if (reserved === 0) return { reservedQuantity: 0 };
+    await this.#balances.updateOne({ _id: balance._id }, { $inc: { reservedQuantity: reserved, version: 1 } }, { session });
+    await this.#reservations.updateOne(
+      { siteRequestLineId: requestLine.siteRequestLineId, stockBalanceId: balance._id },
+      { $inc: { quantity: reserved }, $setOnInsert: { siteRequestId: requestLine.siteRequestId } },
+      { upsert: true, session },
+    );
+    return { reservedQuantity: reserved };
+  }
+
+  // Gives back stock held for a request line. In: as reserve. Out: { reservedQuantity }
+  // still held for the line. Errors: EXCEEDS_REQUEST (more than the line holds).
+  async release(requestLine, quantity, session) {
+    requireSession(session);
+    const balance = await this.#balance(requestLine, session);
+    if (quantity === 0) {
+      const line = { siteRequestLineId: requestLine.siteRequestLineId, stockBalanceId: balance?._id };
+      const found = balance && (await this.#reservations.findOne(line).session(session).lean());
+      return { reservedQuantity: found?.quantity ?? 0 };
+    }
+    const held = await this.#reservations
+      .findOneAndUpdate(
+        { siteRequestLineId: requestLine.siteRequestLineId, stockBalanceId: balance?._id, quantity: { $gte: quantity } },
+        { $inc: { quantity: -quantity } },
+        { returnDocument: 'after', session },
+      )
+      .lean();
+    if (!held) throw new ConflictError('EXCEEDS_REQUEST', 'More than is reserved.');
+    await this.#balances.updateOne({ _id: balance._id }, { $inc: { reservedQuantity: -quantity, version: 1 } }, { session });
+    return { reservedQuantity: held.quantity };
   }
 
   // In: warehouse. Out: { warehouseId, code, name }, also when inactive. Read only.

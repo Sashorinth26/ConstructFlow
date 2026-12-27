@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { checkDocs, realAddresses } from './docs-check.js';
+import { checkDocs, checkManualPlan, realAddresses } from './docs-check.js';
 import { routes as pages } from './website-addresses.js';
 
 const made = [];
@@ -71,3 +71,27 @@ describe('docs:check', () => {
     expect(checkDocs(root, await realAddresses())).toEqual([]);
   }, 30_000);
 });
+
+describe('the manual test plan', () => {
+  const one = (id, status = 'Not Tested') => `### ${id}: Log in\n\n- Component: M1\n- Status: ${status}\n\n`;
+  const summary = (...row) => ['M1', 'All'].map((name) => `| ${name} | ${row.join(' | ')} |\n`).join('');
+
+  it('accepts unique IDs with a true summary', () => {
+    expect(checkManualPlan(summary(1, 0, 0, 1, 2) + one('MT-A-01') + one('MT-A-02', 'Blocked'))).toEqual([]);
+  });
+
+  it.each([
+    ['an ID used twice', summary(2, 0, 0, 0, 2) + one('MT-A-01') + one('MT-A-01'), /twice/],
+    ['a wrong count', summary(2, 0, 0, 0, 2) + one('MT-A-01'), /summary row/],
+    ['a missing row', one('MT-A-01'), /summary row/],
+    ['an unknown status', summary(0, 0, 0, 0, 0) + one('MT-A-01', 'Done'), /status must be/],
+  ])('refuses %s', (_name, text, message) => {
+    expect(checkManualPlan(text).join(' ')).toMatch(message);
+  });
+
+  it('passes on the plan of this repository', () => {
+    const plan = readFileSync(new URL('../docs/MANUAL_ACCEPTANCE_TEST_PLAN.md', import.meta.url), 'utf8');
+    expect(checkManualPlan(plan)).toEqual([]);
+  });
+});
+

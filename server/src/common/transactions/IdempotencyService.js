@@ -3,7 +3,13 @@
 //
 // An action service of a route with a key uses this INSTEAD of transactions.run:
 //
-//   return repeats.run(repeat, async (session) => { ...the effect...; return answerData; });
+//   return repeats.run(repeat, { access }, async (session) => { ...the effect...; return answerData; });
+//
+// access(actor) throws unless this user may see the record NOW, for example
+// (actor) => scope.requireWarehouse(actor, warehouseId). It is required: a saved answer is
+// given only after the permission and it were checked again (F046). It checks access only,
+// never the status of a record, so an honest repeat gets the first answer. The answer must
+// not hold a cost or price: the right to see those can change.
 //
 // The key, the effect and the answer are saved in one transaction: all or none. A failed
 // action leaves no key, so a corrected new try works.
@@ -43,14 +49,21 @@ export function requestHash(data) {
   return createHash('sha256').update(JSON.stringify(canonical(plain))).digest('hex');
 }
 
-// The answer as it will be saved. A password or token in it is a programming mistake:
-// nothing is saved and nothing is done.
+const MONEY = /cost|price|amount|value|cents/i;
+const holdsMoney = (value) =>
+  value !== null &&
+  typeof value === 'object' &&
+  Object.entries(value).some(([name, inner]) => MONEY.test(name) || holdsMoney(inner));
+
+// The answer as it will be saved. A password, token, cost or price in it is a programming
+// mistake: nothing is saved and nothing is done.
 function answerText(result) {
   const text = JSON.stringify(result ?? null);
   const plain = JSON.parse(text);
   if (JSON.stringify(withoutSecrets(plain)) !== text) {
     throw new Error('A route with a key must not answer with a password or token.');
   }
+  if (holdsMoney(plain)) throw new Error('A route with a key must not answer with a cost or price.');
   return text;
 }
 
@@ -71,14 +84,18 @@ export class IdempotencyService {
     await this.#keys.init();
   }
 
-  // repeat: { userId, action, key, requestHash }, made by the key middleware.
-  async run(repeat, work) {
+  // repeat: { userId, action, key, requestHash, actorNow }, made by the key middleware.
+  async run(repeat, options, work) {
     if (!repeat?.key) throw new Error('This action needs a route with "key: true".');
+    const access = options?.access;
+    if (typeof access !== 'function' || typeof work !== 'function' || typeof repeat.actorNow !== 'function') {
+      throw new Error('repeats.run needs an access check: run(repeat, { access }, work) (F046).');
+    }
     repeat.used = true;
     const id = JSON.stringify([repeat.userId, repeat.action, repeat.key]);
     while (this.#running.has(id)) await this.#running.get(id);
 
-    const running = this.#once(repeat, work);
+    const running = this.#once(repeat, access, work);
     this.#running.set(id, running.then(() => {}, () => {}));
     try {
       return await running;
@@ -87,13 +104,15 @@ export class IdempotencyService {
     }
   }
 
-  async #once(repeat, work) {
+  async #once(repeat, access, work) {
     const { userId, action, key, requestHash: hash } = repeat;
     const where = { userId, action, key };
+    const counts = (saved) => saved && saved.expiresAt > this.#now();
+    let found;
     try {
-      return await this.#transactions.run(async (session) => {
+      const done = await this.#transactions.run(async (session) => {
         const saved = await this.#keys.findOne(where).session(session).lean();
-        if (saved && saved.expiresAt > this.#now()) return this.#replay(saved, hash);
+        if (counts(saved)) return { saved };
         if (saved) await this.#keys.deleteOne(where, { session });
 
         // Claim the key BEFORE the work. The unique index lets only one claim it.
@@ -101,18 +120,23 @@ export class IdempotencyService {
         await this.#keys.create([{ ...where, requestHash: hash, expiresAt }], { session });
         const text = answerText(await work(session));
         await this.#keys.updateOne(where, { savedAnswer: text }, { session });
-        return JSON.parse(text);
+        return { answer: JSON.parse(text) };
       });
+      if (!done.saved) return done.answer;
+      found = done.saved;
     } catch (error) {
       // Another server process may have saved the same key in the meantime.
-      const saved = await this.#keys.findOne(where).lean();
-      if (saved && saved.expiresAt > this.#now()) return this.#replay(saved, hash);
-      throw error;
+      found = await this.#keys.findOne(where).lean();
+      if (!counts(found)) throw error;
     }
+    return this.#replay(repeat, access, found);
   }
 
-  #replay(saved, hash) {
-    if (saved.requestHash !== hash) {
+  // The only way a saved answer leaves. Access first, so that neither the answer nor
+  // KEY_REUSED tells anything to somebody without it.
+  async #replay(repeat, access, saved) {
+    await access(await repeat.actorNow());
+    if (saved.requestHash !== repeat.requestHash) {
       throw new ConflictError('KEY_REUSED', 'This key was already used with other data. Use a new key.');
     }
     return JSON.parse(saved.savedAnswer);

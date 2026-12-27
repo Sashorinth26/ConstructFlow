@@ -135,6 +135,42 @@ export function checkDocs(root, addresses) {
   }
 }
 
+const PLAN = 'docs/MANUAL_ACCEPTANCE_TEST_PLAN.md';
+const STATUSES = ['Not Tested', 'Passed', 'Failed', 'Blocked'];
+
+// The manual test plan: each test ID once, a known status, and a summary that matches.
+export function checkManualPlan(text) {
+  const problems = [];
+  const counts = new Map(); // component -> number of tests with each status
+  const seen = new Set();
+  for (const part of text.split(/^(?=##)/m).filter((entry) => entry.startsWith('### MT-'))) {
+    const id = /^### (MT-[\w-]+):/.exec(part)?.[1];
+    const component = /^- Component: (\w+)/m.exec(part)?.[1];
+    const status = /^- Status: (.+?)\s*$/m.exec(part)?.[1];
+    if (!id || !component) problems.push(`A test has no ID or component: ${part.split('\n')[0]}`);
+    else if (seen.has(id)) problems.push(`${id} is used twice.`);
+    seen.add(id);
+    if (!STATUSES.includes(status)) problems.push(`${id}: the status must be one of ${STATUSES.join(', ')}.`);
+    for (const name of [component, 'All']) {
+      const row = counts.get(name) ?? STATUSES.map(() => 0);
+      if (STATUSES.includes(status)) row[STATUSES.indexOf(status)] += 1;
+      counts.set(name, row);
+    }
+  }
+  const rows = new Map(
+    [...text.matchAll(/^\| (M\d|Shared|All) \|(.+)\|\s*$/gm)].map(([, name, cells]) => [
+      name,
+      cells.split('|').map((cell) => Number(cell.trim())),
+    ]),
+  );
+  for (const name of new Set([...counts.keys(), ...rows.keys()])) {
+    const found = counts.get(name) ?? STATUSES.map(() => 0);
+    const right = [...found, found.reduce((sum, number) => sum + number, 0)];
+    if (rows.get(name)?.join() !== right.join()) problems.push(`The summary row "${name}" must be ${right.join(', ')}.`);
+  }
+  return problems;
+}
+
 // The addresses that really exist, taken from the program itself.
 export async function realAddresses() {
   const { default: mongoose } = await import('mongoose');
@@ -147,7 +183,10 @@ export async function realAddresses() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const problems = checkDocs(root, await realAddresses());
+  const problems = [
+    ...checkDocs(root, await realAddresses()),
+    ...checkManualPlan(readFileSync(path.join(root, PLAN), 'utf8')).map((text) => `${PLAN}: ${text}`),
+  ];
   for (const problem of problems) console.log(problem);
   console.log(problems.length === 0 ? 'docs:check passed.' : `docs:check found ${problems.length} problems.`);
   process.exitCode = problems.length === 0 ? 0 : 1;

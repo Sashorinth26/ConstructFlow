@@ -25,12 +25,12 @@ const STEPS = ['Submit', 'Edit amounts', 'Cancel budget', 'Delete draft', 'Appro
 const offered = () => buttons().filter((text) => STEPS.includes(text));
 
 describe('budget list', () => {
-  it('shows the total, and no figure for used or available', async () => {
+  it('shows the total, and no figure when the server sends none', async () => {
     fakeServer({ 'GET /auth/me': as(['FM']), 'GET /budgets?page=1&pageSize=25': () => list([budget()]) });
     openApp('/budgets');
     const row = await screen.findByRole('row', { name: /Harbour Heights/ });
     expect(within(row).getByText('LKR 1,000,000.00')).toBeTruthy();
-    expect(within(row).getAllByText('Not tracked yet')).toHaveLength(2);
+    expect(within(row).getAllByText('Not shown')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'Add budget' })).toBeNull();
     expect(screen.queryByLabelText('Search')).toBeNull();
   });

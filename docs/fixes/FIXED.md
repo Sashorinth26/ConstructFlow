@@ -2,6 +2,41 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F078: cost and budget figures followed the user, not the role on that project
+- Fixed on: 2026-12-27 (pull request 14, found in its review)
+- Module: M3, M4 access. Severity High
+- Cause: `SiteRequestActions.get` and `BudgetActions.#position` asked only whether any role of the user holds `finance.cost.read` or `finance.budget.read`.
+- Fix: D121. `ScopeService.allows` checks each permission with only the roles that give it and their places; the audit log uses the same method.
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "figures follow the role that gives them, not the user". 7 tests failed before the fix; with the scope part switched off again, 8 failed (one of them the audit log test).
+
+### F079: a test that could not fail
+- Fixed on: 2026-12-27
+- Module: M3 tests
+- Cause: it looked up `idempotencyKeys` by `path`; the field is `action`, so it checked an empty object.
+- Fix: it searches by `action` and first checks that the saved answer was found.
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "gives prices and values to nobody without the permission, at any address".
+
+### F046: a repeated request got the saved answer without a new access check
+- Fixed on: 2026-12-27
+- Module: Repeats
+- Cause: the saved answer was returned before anybody checked whether the user may still do the action.
+- Fix: permission and scope are checked again before a saved answer is given (D115).
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "a repeated approve after something changed" and "a repeated close after something changed"; also the opening stock tests. With the access check switched off, they failed.
+
+### F059: a site could be closed while a request of it was unfinished
+- Fixed on: 2026-12-27
+- Module: M3 site requests
+- Cause: closing a site did not look at site requests (D97).
+- Fix: closing is refused while a request is not delivered, closed or cancelled; new work locks the project, so both cannot happen at once.
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "closing the site (F059)". With either rule switched off, a test failed.
+
+### F075: `docs:check` failed with 39 stale line numbers
+- Fixed on: 2026-12-27
+- Module: Documents
+- Cause: the guides were written before the code stopped moving, with placeholders.
+- Fix: line numbers, two addresses of actions not built and one method name not built corrected.
+- Test that proves it: `npm run docs:check` passes.
+
 ### F038: a user could be given a place that does not exist
 - Fixed on: 2026-12-26
 - Module: Users

@@ -1,7 +1,8 @@
 // The value of stock (05_API_CONTRACT.md, section 5; design/08). Owner: M4.
 // Finance owns the value; it never changes a quantity of another module.
-// BUILT: opening stock and its reversal. NOT BUILT: goods receipt, issue, site receipt,
-// use, waste, transfer, return, count, loss, getProjectFigures, getExpectedPrice.
+// BUILT: opening stock and its reversal, the expected price and the project figures.
+// NOT BUILT: costing of a goods receipt, issue, site receipt, use, waste, transfer, return,
+// count and loss.
 import { Money } from '@constructflow/shared/src/money.js';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
@@ -56,6 +57,7 @@ export class CostingService {
         to: event.to,
         quantity: event.quantity,
         valueCents: value.cents,
+        unitPriceCents: event.unitCostCents,
       },
       session,
     );
@@ -124,6 +126,47 @@ export class CostingService {
       session,
     );
     return { costEntryId: String(entry._id) };
+  }
+
+  // In: material. Out: { unitPriceCents }, or null. The latest purchase price; until
+  // something is bought, the cost of the latest opening stock (D119). Read only.
+  async getExpectedPrice(materialId, session) {
+    const reversed = await this.#entries.find({ materialId, reversesId: { $exists: true } }).session(session ?? null).lean();
+    const taken = reversed.map((entry) => entry.reversesId);
+    for (const type of ['GOODS_RECEIPT', 'OPENING_STOCK']) {
+      const entry = await this.#entries
+        .findOne({ materialId, type, _id: { $nin: taken } })
+        .sort({ entryNumber: -1 })
+        .session(session ?? null)
+        .lean();
+      if (entry) {
+        // Entries written before the price was kept: worked out from the value.
+        const unitPriceCents =
+          entry.unitPriceCents ?? Money.fromCents(entry.valueCents).perUnit(amount(entry.quantity)).cents;
+        return { unitPriceCents };
+      }
+    }
+    return null;
+  }
+
+  // In: project. Out: the figures of design/08, section 7, in cents. Material becomes
+  // project cost only when a site confirms receipt. Use, waste, returns, expenses and
+  // payments are not built, so no record can exist and they are 0. Read only.
+  async getProjectFigures(projectId, session) {
+    const receipts = await this.#entries.find({ projectId, type: 'SITE_RECEIPT' }).session(session ?? null).lean();
+    const allocated = receipts.reduce((sum, entry) => sum.add(Money.fromCents(entry.valueCents)), Money.zero()).cents;
+    return {
+      allocatedMaterialCostCents: allocated,
+      usableReturnCents: 0,
+      netMaterialCostCents: allocated,
+      consumptionCents: 0,
+      wasteCents: 0,
+      returnLossCents: 0,
+      materialExpenseCents: 0,
+      projectTotalCostCents: allocated,
+      supplierLiabilityCents: 0,
+      paymentCents: 0,
+    };
   }
 
   // Read only, for the stock value report. places: a filter on "locationId".

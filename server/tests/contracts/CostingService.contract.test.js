@@ -1,8 +1,10 @@
 // Contract of CostingService: the fake and the real service must both pass (T-A06).
 import { describe, expect, it } from 'vitest';
 
+import { CostingService } from '../../src/modules/finance/index.js';
 import { FakeCostingService } from '../fakes/finance/FakeCostingService.js';
 import { FakeOrderRecords } from '../fakes/procurement/FakeOrderRecords.js';
+import { contractDatabase } from './database.js';
 import { asFake, refusesWithoutSession } from './harness.js';
 
 
@@ -84,3 +86,44 @@ describe.each(implementations)('CostingService (%s)', (_name, make) => {
     await refusesWithoutSession((session) => service.record(receipt, session));
   });
 });
+
+// The real service costs only opening stock so far, so only these run on both.
+const [SOURCE, LINE, MATERIAL, WAREHOUSE, PROJECT] = ['1', '2', '3', '4', '5'].map((digit) => digit.repeat(24));
+const database = contractDatabase();
+let number = 0;
+const both = [
+  ['fake', async () => asFake(new FakeCostingService({ orderRecords: new FakeOrderRecords(orders) }))],
+  [
+    'real',
+    async () => {
+      for (const name of ['costEntries', 'materialCostBalances']) {
+        await database.connection.db.collection(name).deleteMany({});
+      }
+      const numbers = { nextEntry: async () => (number += 1) };
+      const service = new CostingService({ connection: database.connection, numbers });
+      // As the app does at start: indexes are made before the first transaction.
+      await service.prepare();
+      return database.real(service);
+    },
+  ],
+];
+
+describe.each(both)('CostingService, what is built (%s)', (_name, make) => {
+  it('gives the opening cost as the expected price until something is bought (D119)', async () => {
+    const { service, write } = await make();
+    expect(await service.getExpectedPrice(MATERIAL)).toBeNull();
+    await write((session) =>
+      service.record(
+        event('OPENING_STOCK', 'OPENING', place('OPENING', WAREHOUSE), place('WAREHOUSE', WAREHOUSE), {
+          sourceId: SOURCE, sourceLineId: LINE, materialId: MATERIAL, unitCostCents: 190_000,
+        }),
+        session,
+      ),
+    );
+    expect(await service.getExpectedPrice(MATERIAL)).toEqual({ unitPriceCents: 190_000 });
+    expect(await service.getProjectFigures(PROJECT)).toMatchObject({
+      allocatedMaterialCostCents: 0, materialExpenseCents: 0, projectTotalCostCents: 0, paymentCents: 0,
+    });
+  });
+});
+

@@ -29,7 +29,7 @@ A requisition for refilling the warehouse has no site request line and no projec
 
 | Line | Points to | Must also be true |
 |---|---|---|
-| Site request | Plan line | Same site. Total requested within the approved plan, or a manager's reason |
+| Site request | Plan line | Same site. Total requested within the approved plan, never more (D120) |
 | Requisition | Site request line, or none for refill | Not more than the part that is not covered by stock or another requisition |
 | RFQ | Requisition line | Same quantity |
 | Quotation | RFQ line | Supplier was invited, **every** RFQ line has a price, quotation not expired |
@@ -137,7 +137,7 @@ The allocation ended **once**, when the request was closed. The receipt finds no
 |---|---|---|
 | Reserved stock | `reservations`, one record for each request line and warehouse balance | Only what that record still holds |
 | Quantity on an order | `orderedQuantity` on the requisition line, set when the order is **issued** | Once, when the issued order is cancelled |
-| Quantity of the material plan | `requestedQuantity` on the plan line, set when the request is **approved** | Once, when the request is closed: its `closedQuantity` |
+| Quantity of the material plan | `requestedQuantity` on the plan line, set when the request is **submitted** (D117) | Once: all of it on reject or cancel, `closedQuantity` on close |
 | Budget commitment | Not stored. Always calculated from open documents | Cannot be released twice |
 
 ### Replenishment (M2)

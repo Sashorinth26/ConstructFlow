@@ -42,6 +42,24 @@ export class FakeStockRecords {
     return { reservedQuantity: reserved };
   }
 
+  // In: warehouse, material. Out: { onHandQuantity, reservedQuantity, availableQuantity }.
+  async getAvailable(warehouseId, materialId) {
+    const { onHandQuantity, reservedQuantity } = this.#balance({ warehouseId, materialId });
+    return { onHandQuantity, reservedQuantity, availableQuantity: onHandQuantity - reservedQuantity };
+  }
+
+  // In: as reserve. Out: { reservedQuantity } still held for the line.
+  // Errors: EXCEEDS_REQUEST (more than the line holds).
+  async release(requestLine, quantity, session) {
+    requireSession(session);
+    const key = `${requestLine.siteRequestLineId}|${requestLine.warehouseId}|${requestLine.materialId}`;
+    const held = this.reservations.get(key) ?? 0;
+    if (quantity > held) throw new ConflictError('EXCEEDS_REQUEST', 'More than is reserved.');
+    this.reservations.set(key, held - quantity);
+    this.#balance(requestLine).reservedQuantity -= quantity;
+    return { reservedQuantity: held - quantity };
+  }
+
   #once({ sourceType, sourceId, sourceLineId }) {
     const source = `${sourceType}|${sourceId}|${sourceLineId}`;
     if (this.sources.has(source)) throw new ConflictError('DUPLICATE_NUMBER', 'This was already posted.');

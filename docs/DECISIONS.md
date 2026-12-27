@@ -388,6 +388,34 @@ The user requires learning guides that are maintained together with the code (20
 | D112 | Can somebody decide on a record that changed after they opened it? (found in the review of pull request 13) | The server checked only the status | No. Submit, approve, reject, cancel and every later decision send the version the person was looking at. It is required, and checked inside the transaction after the status, so a repeated approval still gets `WRONG_STATUS` (D55 S8). An old version gets 409 `OLD_VERSION` and changes nothing. The page then loads the record again and never decides by itself. In the shared `statusChange` | **ACCEPTED** |
 | D113 | Who sees amounts in the audit log? (F068) | Anybody with `shared.audit.read` | Only who has the permission to read that record **and** has it in their scope, by the same scope rules. Otherwise the server removes the amounts from the answer; the saved entry is never changed. An unknown project counts as outside for anybody limited to projects. No new audit permission. Later records with prices get a rule of their own | **ACCEPTED** |
 
+## Accepted: way of working (user, 2026-12-26)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D114 | When does the user review the screens by hand? | A review after every task slows the build | When the complete system is built, with `docs/MANUAL_ACCEPTANCE_TEST_PLAN.md`. Automated, integration, security and browser tests and the GitHub checks still run after every task, none weakened or skipped. Every pull request still needs the user's approval before merging. A critical issue that needs a manual review now is reported at once | **ACCEPTED** |
+
+## Accepted: safe repeated requests (user, 2026-12-26)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D115 | May a saved answer of an `Idempotency-Key` be given without checking access again? (F046) | A user who lost access within 24 hours saw it once more | No. Before any saved answer, and before `KEY_REUSED`, the server reads the user again and checks the **current** permission and the record's **current** scope, with the same rules as every request, on every path. `repeats.run` refuses to work without an access check from the action. Access only, never status: an honest repeat gets the first answer although the record has moved on. A refused repeat changes nothing (401, 403 or 404 as usual). Saved answers hold no cost or price. Site request approval is not complete without this | **ACCEPTED** |
+
+## Accepted: material plans and site requests (user, 2026-12-26)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D116 | May a site have more than one active plan? | A material appears once in a plan, and revisions are not built | Several plans for one site | **ACCEPTED** |
+| D117 | When does a request take quantity from the plan? | `design/02` said submit, `design/09` section 4 said approval | At submit. Rejecting or cancelling gives it back once; closing gives back what is closed. Replaces the line in `design/09` | **ACCEPTED** |
+| D118 | What does the budget page show once commitments exist? | D111 showed no figure | Committed, Used and Available from the formula of `design/08` section 13, for an approved budget. Replaces D111. Because they are made of prices, they are sent only to roles with `finance.cost.read` (D103), so not to the procurement manager | **ACCEPTED** |
+| D119 | Priorities, the expected price before any purchase, and planned projects | Not said | Priorities `NORMAL` and `URGENT`. The expected price is the latest purchase price; until there is one, the latest opening stock cost. A planned project may have plans approved; a site request needs an active project and site | **ACCEPTED** |
+| D120 | May a request take more than the plan has left, with a reason? | `design/09` allowed "or a manager's reason" | No, never. Said by the user with the task | **ACCEPTED** |
+
+## Accepted: who sees a cost or budget figure (user, review of pull request 14, 2026-12-27)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D121 | A user has two roles on different projects. Which figures do they see? (F078) | The role on one project showed the figures of another | A cost or budget figure is sent only when a role that gives that permission also has this record in its scope. `finance.cost.read` and `finance.budget.read` are checked separately, each with its own roles. One shared check, `ScopeService.allows`, used for requests, budgets and the audit log | **ACCEPTED** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

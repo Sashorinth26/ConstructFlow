@@ -1,7 +1,7 @@
 # M4 Finance guide
 
 **Owner:** Member 4 (name not assigned yet)
-**State on 2026-12-26:** the value of opening stock and the stock value report are Implemented (pull request 12, section 1.6). Project budgets (M4.1, without overrides) are written and tested. The other five finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
+**State on 2026-12-26:** the value of opening stock and the stock value report are Implemented (pull request 12, section 1.6). Project budgets (M4.1, without overrides) are Implemented (pull request 13). The other five finance feature groups are PLANNED. Your shared parts for server start (F3), transactions (F5) and money (F7) are Implemented, see sections 1.1 to 1.3.
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -108,15 +108,18 @@ Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers ca
 
 **Idea:** the website makes a random key for one action and sends it in the header `Idempotency-Key`. The server remembers the key and its answer. **Idempotent** means: doing it again changes nothing.
 
-1. A route says `key: true`. `idempotencyKey` (`server/src/common/transactions/idempotencyKey.js:8`) refuses a missing or odd key with 422 (D78) and notes the user, the address and a **hash** (fingerprint) of the data.
+1. A route says `key: true`. `idempotencyKey` (`server/src/common/transactions/idempotencyKey.js:9`) refuses a missing or odd key with 422 (D78) and notes the user, the address and a **hash** (fingerprint) of the data.
 2. The action service calls `repeats.run` **instead of** `transactions.run` (`server/src/common/transactions/IdempotencyService.js:75`).
-3. Inside one transaction (`#once`, line 90): if the key is saved, give the saved answer, or `KEY_REUSED` when the data differs. If not, claim the key, do the work, save the answer.
+3. Inside one transaction (`#once`, line 107): if the key is not saved, claim it, do the work, save the answer.
+4. If it is saved, `#replay` (line 137) first reads the user again and asks the action's **access check** (D115). Only then the saved answer, or `KEY_REUSED` when the data differs, leaves the server.
 
 ```js
 // route:   { method: 'post', path: '/payments/:id/post', key: true, ... }
 // handler: answer(req, res, await paymentActions.post(req.valid.params.id, req.repeat));
 // service:
-return this.#repeats.run(repeat, async (session) => { /* check status, post, audit */ return data; });
+const access = (who) => this.#scope.requireWarehouse(who, warehouseId);
+await access(actor);
+return this.#repeats.run(repeat, { access }, async (session) => { /* check status, post, audit */ return data; });
 ```
 
 | Situation | Result |
@@ -125,9 +128,11 @@ return this.#repeats.run(repeat, async (session) => { /* check status, post, aud
 | Same key, other data | 409 `KEY_REUSED` (T-D02) |
 | Both at the same moment | The second waits. A unique index in the database is the last guard |
 | The action fails | Nothing is saved, so a new try works |
+| Same key after the role or place was taken away | 403 or 404, no saved data, nothing changes |
+| Same key after the record moved on | First answer again: status is not checked |
 | After 24 hours | The key is forgotten; status checks still protect |
 
-**Rules for your actions:** check the status **inside** the work, or a repeat is refused before it can get the saved answer. Never answer with a password or token: the service stops the action. A route with a key that does not use `repeats.run` answers 500, so a test notices. With two server processes a slow action could answer the second with `TRY_AGAIN`; we run one (D50).
+**Rules for your actions:** check the status **inside** the work, or a repeat is refused before it can get the saved answer. Give an access check that asks only about access; without one `repeats.run` fails. Never answer with a password, token, cost or price: the service stops the action. A route with a key that does not use `repeats.run` answers 500, so a test notices. With two server processes a slow action could answer the second with `TRY_AGAIN`; we run one (D50).
 
 ### 1.5 Your service contracts (step F15)
 
@@ -153,14 +158,14 @@ Opening stock is the only costing event that carries a price, `unitCostCents` (D
 
 | Step | Code | What happens |
 |---|---|---|
-| Cost of an opening stock | `record`, `server/src/modules/finance/records/CostingService.js:40` | Refuses any other price; writes one cost entry and the value balance |
-| Its reversal | `reverse`, `server/src/modules/finance/records/CostingService.js:87` | Takes exactly the original value back |
-| For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:131` | Quantity and value of warehouse stock |
+| Cost of an opening stock | `record`, `server/src/modules/finance/records/CostingService.js:41` | Refuses any other price; writes one cost entry and the value balance |
+| Its reversal | `reverse`, `server/src/modules/finance/records/CostingService.js:89` | Takes exactly the original value back |
+| For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:174` | Quantity and value of warehouse stock |
 | The report | `run`, `server/src/modules/finance/reports/StockValueReport.js:20` | Average price and total, only the places the user may see |
 | The address | `financeReportRoutes`, `server/src/modules/finance/routes/report.routes.js:8` | Needs `finance.cost.read` |
 | The page | `StockValuePage`, `client/src/modules/finance/pages/StockValuePage.jsx:20` | Only shows what the server calculated |
 
-**Not built:** costing of receipts, issues, site receipts, use, waste, transfers, returns and counts; project figures; expected price (F064).
+**Not built:** costing of receipts, issues, site receipts, use, waste, transfers, returns and counts (F064).
 
 ## 2. What happens when you click a button
 
@@ -233,7 +238,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | Budgets: when the pull request is merged. Overrides: no | Budgets: yes | - |
+| Yes | Budgets: yes (pull request 13). Overrides: no | Budgets: yes | - |
 
 - **Problem:** Managers discover overspending after the money is gone.
 - **Why we need it:** The budget must be checked before buying.
@@ -241,7 +246,14 @@ Every feature has the same headings, so you can find answers quickly. API answer
 
 **Rules and calculations.** available = budget - net material cost - expenses - commitments. Over budget is blocked until the finance manager approves an override with a reason (D17). Without an approved budget, nothing can be approved or ordered for the project (D64). Refill orders use no project budget.
 
-**What exists now:** one budget per project that is not cancelled (D108). The server adds up the total; an explicit 0 is kept and an empty category is left out; submit needs more than 0 (D109). Not for a completed project (D110). Whoever created, edited or submitted it cannot approve it. An approved budget cannot be changed. **"Used" and "Available" say "Not tracked yet"** (D111): no costs or commitments are built, so the check above, overrides and revisions do not exist (F067).
+**What exists now:** one budget per project that is not cancelled (D108). The server adds up the total; an explicit 0 is kept and an empty category is left out; submit needs more than 0 (D109). Not for a completed project (D110). Whoever created, edited or submitted it cannot approve it. An approved budget cannot be changed. **Committed, Used and Available** (D118, on `m3/plans-requests`, not merged): for an approved budget, from `getPosition`, sent only to roles with `finance.cost.read`. Committed is the undelivered quantity of approved site requests times the expected price. Approving a request runs `checkAndHold`. Overrides and revisions do not exist (F067); unbilled delivery charges come with purchase orders (F070).
+
+| Step | Code | What happens |
+|---|---|---|
+| The figures | `getPosition`, `server/src/modules/finance/records/BudgetRecords.js:45` | Total less cost, commitments and delivery charges |
+| The check | `checkAndHold`, `server/src/modules/finance/records/BudgetRecords.js:57` | Writes `checkNumber` first, so two approvals cannot use the same money |
+| Expected price | `getExpectedPrice`, `server/src/modules/finance/records/CostingService.js:133` | Latest purchase price, else opening stock cost (D119) |
+| Project cost | `getProjectFigures`, `server/src/modules/finance/records/CostingService.js:155` | Cost of site receipts; 0 until they are built |
 
 > **Example:** Budget 1,000,000. Net cost 363,280. No commitments or expenses: available = 636,720.
 
@@ -325,7 +337,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: `ProjectRecords.get` and `lockOpenProject`, `AuditService.write`. Later: `RequestRecords.getCommitted`, `OrderRecords.getUnbilledDelivery`.
-- It is called by: nobody yet. Later M1 and M3 use `requireApprovedBudget` and `checkAndHold` (not built).
+- It is called by: M3 uses `requireApprovedBudget`, `checkAndHold` and `getPosition` when a site request is approved. M1 will use them for purchase orders.
 
 **Transaction.** Approval and audit together. If one part fails, everything is cancelled. Two approvals at the same moment conflict in the database: one is repeated, finds the status changed, and gets `WRONG_STATUS`.
 
@@ -335,20 +347,22 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** written on `m4/budgets` and Tested. Implemented when its pull request is merged. Tests: `server/tests/api/budgets.test.js`, `server/tests/contracts/budget.contract.test.js`, `client/src/tests/budgets.test.jsx`, `e2e/budgets.spec.js`.
+**State:** Implemented (pull request 13) and Tested. Tests: `server/tests/api/budgets.test.js`, `server/tests/contracts/budget.contract.test.js`, `client/src/tests/budgets.test.jsx`, `e2e/budgets.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
-| The list | `BudgetListPage`, `client/src/modules/finance/pages/BudgetListPage.jsx:24` | Shared `RecordListPage`; a row opens the budget |
+| The list | `BudgetListPage`, `client/src/modules/finance/pages/BudgetListPage.jsx:27` | Shared `RecordListPage`; a row opens the budget |
 | One budget | `BudgetDetailPage`, `client/src/modules/finance/pages/BudgetDetailPage.jsx:32` | Shows the steps this user may try; asks before each |
 | The amounts | `BudgetForm`, `client/src/modules/finance/components/BudgetForm.jsx:19` | One box for each category |
 | The addresses | `budgetRoutes`, `server/src/modules/finance/routes/budget.routes.js:18` | `crudRoutes` plus submit, approve, reject, cancel |
-| Total | `amounts`, `server/src/modules/finance/actions/BudgetActions.js:17` | The server adds up with `Money` |
-| Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:128` | Project not completed; one per project |
-| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:155` | Draft only, old version refused, editor remembered |
-| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:187` | Only if never submitted |
-| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:213` | Uses the shared `statusChange` |
-| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:27` | Reads only |
+| Total | `amounts`, `server/src/modules/finance/actions/BudgetActions.js:18` | The server adds up with `Money` |
+| Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:146` | Project not completed; one per project |
+| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:173` | Draft only, old version refused, editor remembered |
+| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:205` | Only if never submitted |
+| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:231` | Uses the shared `statusChange` |
+| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:34` | Reads only |
+
+**Who sees committed, used and available (D121).** Holding `finance.cost.read` is not enough: the role that gives it must also cover the project. Example: a procurement manager who is project manager of project B reads the budget of project A (their first role allows that) but its three figures show "Not shown". `BudgetActions` asks `ScopeService.allows` for this. **Viva:** the *scope* is the list of places a role is assigned to; the permission and the scope must come from the same role.
 
 **Changed after you opened it (D112).** Every step sends the version on the screen. Example: a manager returns a budget, the officer changes it and submits again, and a second manager still looks at the old amounts. Their Approve gets `OLD_VERSION`, the page loads the new amounts and asks them to check again.
 
@@ -357,7 +371,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Step | Code | What happens |
 |---|---|---|
 | Which entries hold amounts | `budgetAuditRule`, `server/src/modules/finance/reports/budgetAuditRule.js:3` | Permission `finance.budget.read`; place: the project of the budget |
-| Project of an older entry | `projectOf`, `server/src/modules/finance/records/BudgetRecords.js:18` | Reads only |
+| Project of an older entry | `projectOf`, `server/src/modules/finance/records/BudgetRecords.js:25` | Reads only |
 
 ### M4.2 Invoices
 

@@ -464,7 +464,15 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: `CostingService.record` and `reverse`. Later, for replenishment: `OrderRecords.getOpenRefill`, `RequisitionRecords.getUnorderedRefill`.
-- It is called by: later, M1 and M3 use `StockRecords.getAvailable` (not built, F064). `reservations` are not built.
+- It is called by: M3 uses `StockRecords.reserve` and `release` when a site request is approved or closed (on `m3/plans-requests`, not merged). `getAvailable` is built for M1 and M3; no screen uses it yet.
+
+**Reservations.** A reservation is one record for a request line and a stock balance. Every change also changes the balance, so two approvals at the same moment cannot take the same bags.
+
+| Step | Code | What happens |
+|---|---|---|
+| Reserve | `reserve`, `server/src/modules/inventory/records/StockRecords.js:53` | Takes only what is free, maybe less than asked, or 0 |
+| Give back | `release`, `server/src/modules/inventory/records/StockRecords.js:70` | Never more than the line holds |
+| What is free | `getAvailable`, `server/src/modules/inventory/records/StockRecords.js:43` | On hand less reserved |
 
 **Transaction.** Opening stock saves balance, movement and value together. If one part fails, everything is cancelled.
 
@@ -494,9 +502,9 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 | Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:30` | Every change, newest first |
 | The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
 | Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |
-| The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:65` | Balance and movement; the same source counts once |
-| Reversal | `reverseOpening`, `server/src/modules/inventory/actions/StockActions.js:236` | Another manager, a reason, quantity and value back |
-| Levels | `setLevels`, `server/src/modules/inventory/actions/StockActions.js:269` | Target never below reorder (D106) |
+| The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:125` | Balance and movement; the same source counts once |
+| Reversal | `reverseOpening`, `server/src/modules/inventory/actions/StockActions.js:237` | Another manager, a reason, quantity and value back |
+| Levels | `setLevels`, `server/src/modules/inventory/actions/StockActions.js:271` | Target never below reorder (D106) |
 | Warehouse with stock | `beforeDeactivate`, `server/src/modules/inventory/actions/WarehouseActions.js:17` | Refuses the deactivation (F054) |
 | Lock of unit | `markUsed`, `server/src/modules/inventory/records/MaterialRecords.js:28` | Unit and decimals are fixed from now on |
 | The warehouse list page | `WarehouseListPage`, `client/src/modules/inventory/pages/WarehouseListPage.jsx:19` | List and side panel |
@@ -1321,3 +1329,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | M2.1 and M2.2: walkthroughs for the built parts |
 | 2026-12-26 | Unique names of materials and warehouses (D89) |
 | 2026-12-26 | M2.2: stock and opening stock |
+| 2026-12-26 | Opening stock and its reversal give their access check to `repeats.run` (D115); the active material and warehouse are now checked inside the work, so an honest repeat gets its first answer |

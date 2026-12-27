@@ -727,7 +727,7 @@ Unique and search indexes: number; site.
 | requiredDate | date |
 | status | status |
 | approval | by, time, reason |
-| **lines** | planLineId; materialId → materials; materialSnapshot code, name, unit; requestedQuantity; expectedUnitPriceCents; requisitionedQuantity, being bought now (D57); reservedQuantity; dispatchedQuantity; receivedQuantity; lostQuantity; broughtBackQuantity; closedQuantity |
+| **lines** | planLineId; materialId → materials; materialSnapshot code, name, unit; requestedQuantity; planHeldQuantity, what it holds of the plan now (D117); expectedUnitPriceCents; requisitionedQuantity, being bought now (D57); reservedQuantity; dispatchedQuantity; receivedQuantity; lostQuantity; broughtBackQuantity; closedQuantity |
 
 Unique and search indexes: number; site + status.
 
@@ -811,7 +811,7 @@ Unique and search indexes: site + material.
 | projectId | → projects |
 | categories | list of category and amount |
 | totalCents | money, calculated |
-| checkNumber | number, changes at every budget check. Not built |
+| checkNumber | number, changes at every budget check |
 | overrides | list of source, shortfall, reason, status, by. Not built |
 | status | status |
 | open | no once cancelled |
@@ -1031,7 +1031,7 @@ Some numbers are kept twice on purpose, for speed or for clear ownership. They a
 | On hand | stockBalances | Sum of stockMovements |
 | Reserved | stockBalances, siteRequests line | Sum of reservations |
 | Being bought | siteRequests line (`requisitionedQuantity`) | Sum of `claimedQuantity` on requisition lines |
-| Requested | materialPlans line | Sum of approved minus closed quantities of its site requests |
+| Requested | materialPlans line | Sum of what the lines of its submitted and approved site requests hold (D117) |
 | Accepted | purchaseOrders line | Sum of active goodsReceipts |
 | Billed | purchaseOrders line | Sum of active approved invoices |
 | Paid | invoices | Sum of active payments |

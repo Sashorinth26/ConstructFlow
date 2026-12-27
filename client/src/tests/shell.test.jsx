@@ -21,8 +21,8 @@ const labels = (roles) => visibleItems(roles).map((item) => item.label);
 
 describe('menu and permissions', () => {
   it.each([
-    ['SE', ['Materials', 'Warehouses', 'Projects']],
-    ['WM', ['Suppliers', 'Materials', 'Warehouses', 'Stock', 'Stock movements', 'Projects']],
+    ['SE', ['Materials', 'Warehouses', 'Projects', 'Material plans', 'Site requests']],
+    ['WM', ['Suppliers', 'Materials', 'Warehouses', 'Stock', 'Stock movements', 'Projects', 'Site requests']],
     ['FO', ['Suppliers', 'Materials', 'Projects', 'Budgets', 'Stock value']],
     ['AD', ['Warehouses', 'Projects', 'Users']],
   ])('shows %s only the pages it may open', (role, pages) => {
@@ -30,7 +30,7 @@ describe('menu and permissions', () => {
   });
 
   it('adds up the roles of a user, and lists every page once', () => {
-    expect(labels(['WM', 'FO', 'AD'])).toEqual(MENU.map((item) => item.label));
+    expect(labels(['WM', 'FO', 'AD', 'AU'])).toEqual(MENU.map((item) => item.label));
   });
 
   it('hides an item whose permission name is unknown', () => {
@@ -63,6 +63,8 @@ describe('menu and permissions', () => {
       'Materials',
       'Warehouses',
       'Projects',
+      'Material plans',
+      'Site requests',
     ]);
   });
 });

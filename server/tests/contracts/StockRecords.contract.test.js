@@ -1,4 +1,5 @@
 // Contract of StockRecords: the fake and the real service must both pass (T-A06).
+import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
 import { StockRecords } from '../../src/modules/inventory/index.js';
@@ -12,7 +13,7 @@ const [W1, W2, W3] = ['1', '2', '3'].map((digit) => digit.repeat(24));
 const warehouse = { warehouseId: W1, code: 'WH-1', name: 'Central', active: true };
 const warehouses = [warehouse, { ...warehouse, warehouseId: W2, code: 'WH-2', name: 'Old store', active: false }];
 
-// The real service has only requireActiveWarehouse so far, so only this part runs on both.
+// dispatch and getCheckFigures are not built, so their tests run on the fake only.
 const database = contractDatabase();
 const warehouseChecks = [
   ['fake', async () => new FakeStockRecords({ warehouses })],
@@ -39,13 +40,6 @@ const source = { sourceType: 'GRN', sourceId: 'g1', sourceLineId: 'gl1', warehou
 
 describe.each(implementations)('StockRecords (%s)', (_name, make) => {
   const given = () => make({ warehouses, balances: [balance] });
-
-  it('reserve takes only what is available', async () => {
-    const { service, write } = given();
-    const reserve = (quantity) => write((session) => service.reserve(requestLine, quantity, session));
-    expect(await reserve(200_000)).toEqual({ reservedQuantity: 80_000 });
-    expect(await reserve(1000)).toEqual({ reservedQuantity: 0 });
-  });
 
   it('receive adds the goods once', async () => {
     const { service, write } = given();
@@ -77,11 +71,47 @@ describe.each(implementations)('StockRecords (%s)', (_name, make) => {
   });
 
   it.each([
-    ['reserve', [requestLine, 1000]],
     ['receive', [{ ...source, quantity: 1000 }]],
     ['dispatch', [{ ...source, quantity: 1000 }]],
   ])('%s refuses to write without a session', async (method, args) => {
     const { service } = given();
     await refusesWithoutSession((session) => service[method](...args, session));
+  });
+});
+
+const [MATERIAL, REQUEST, LINE] = ['4', '5', '6'].map((digit) => digit.repeat(24));
+const held = { siteRequestId: REQUEST, siteRequestLineId: LINE, warehouseId: W1, materialId: MATERIAL };
+const reservations = [
+  ['fake', async () => asFake(new FakeStockRecords({ balances: [{ ...balance, materialId: MATERIAL }] }))],
+  [
+    'real',
+    async () => {
+      const id = (value) => new mongoose.Types.ObjectId(value);
+      await database.connection.db.collection('reservations').deleteMany({});
+      await database.save('stockBalances', 'balanceId', [
+        { balanceId: W3, warehouseId: id(W1), materialId: id(MATERIAL), onHandQuantity: 80_000, reservedQuantity: 0 },
+      ]);
+      return database.real(new StockRecords({ connection: database.connection }));
+    },
+  ],
+];
+
+describe.each(reservations)('StockRecords reservations (%s)', (_name, make) => {
+  it('reserves only what is available, and gives back only what the line holds', async () => {
+    const { service, write } = await make();
+    expect(await write((s) => service.reserve(held, 200_000, s))).toEqual({ reservedQuantity: 80_000 });
+    expect(await write((s) => service.reserve(held, 1000, s))).toEqual({ reservedQuantity: 0 });
+    expect(await service.getAvailable(W1, MATERIAL)).toEqual({
+      onHandQuantity: 80_000, reservedQuantity: 80_000, availableQuantity: 0,
+    });
+    await expect(write((s) => service.release(held, 80_001, s))).rejects.toMatchObject({ code: 'EXCEEDS_REQUEST' });
+    expect(await write((s) => service.release(held, 30_000, s))).toEqual({ reservedQuantity: 50_000 });
+    expect(await write((s) => service.release(held, 0, s))).toEqual({ reservedQuantity: 50_000 });
+    expect(await service.getAvailable(W1, MATERIAL)).toMatchObject({ availableQuantity: 30_000 });
+  });
+
+  it.each(['reserve', 'release'])('%s refuses to write without a session', async (method) => {
+    const { service } = await make();
+    await refusesWithoutSession((session) => service[method](held, 1000, session));
   });
 });

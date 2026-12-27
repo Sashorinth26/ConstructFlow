@@ -17,6 +17,8 @@ const schema = new mongoose.Schema(
     from: { type: place, required: true },
     to: { type: place, required: true },
     quantity: { type: Number, required: true },
+    // The price of one unit, where one was given: for the expected price (D119).
+    unitPriceCents: Number,
     valueCents: { type: Number, required: true },
     projectId: ObjectId,
     orderLineId: ObjectId,

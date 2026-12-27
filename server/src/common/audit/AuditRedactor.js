@@ -9,8 +9,6 @@
 // Everything not in "keep" is removed, so a new field of a record is hidden until named.
 import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
 
-import { NotFoundError } from '../errors/errors.js';
-
 export class AuditRedactor {
   #scope;
   #rules;
@@ -22,24 +20,14 @@ export class AuditRedactor {
     this.#permissions = permissions;
   }
 
-  // The scope rules of ScopeService, with only the roles that give the permission. With no
-  // such role, ScopeService refuses by itself.
+  // The same check as every other figure: ScopeService.allows.
   async #maySee(user, rule, entry) {
-    const actingRoles = user.roles.filter((role) => this.#permissions[rule.permission].includes(role));
-    const reader = { ...user, actingRoles };
     const places = await rule.places(entry);
-    if (!places) {
-      // The place is unknown: only somebody who sees every place.
-      const every = await this.#scope.filter(reader, Object.fromEntries(rule.kinds.map((kind) => [kind, kind])));
-      return Object.keys(every).length === 0;
-    }
-    try {
-      await this.#scope.require(reader, places);
-      return true;
-    } catch (error) {
-      if (error instanceof NotFoundError) return false;
-      throw error;
-    }
+    if (places) return this.#scope.allows(user, rule.permission, places, this.#permissions);
+    // The place is unknown: only somebody who sees every place.
+    const reader = this.#scope.holding(user, rule.permission, this.#permissions);
+    const every = await this.#scope.filter(reader, Object.fromEntries(rule.kinds.map((kind) => [kind, kind])));
+    return Object.keys(every).length === 0;
   }
 
   async #read(user, entry) {

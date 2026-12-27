@@ -151,6 +151,8 @@ A record outside the user's scope returns 404, so its existence is not revealed.
 
 **Amounts in the audit log (D113).** `shared.audit.read` shows who did what and when. The amounts of a budget entry also need `finance.budget.read` and the project in the reader's scope. So the owner / auditor sees them and the administrator does not. A deleted draft whose project cannot be told is hidden from anybody limited to certain projects.
 
+**Cost and budget figures in any answer (D121).** `finance.cost.read` and `finance.budget.read` count only through a role that also has the record in its scope, each permission checked on its own. Example: a site engineer of project A who is project manager of project B sees the figures of B and none of A.
+
 ## 4. Notes for approval
 
 - **D52:** a reversal needs a different person from the one who posted. So there must be at least two warehouse managers and two finance managers. The demo data includes them.

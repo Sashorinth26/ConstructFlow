@@ -38,6 +38,7 @@ async function createUsers(uri) {
     });
     const users = { admin: { email: admin.email, password } };
     await addInventory(services, { id: admin.id }, users);
+    await addRequestData(connection, services, { id: admin.id }, users);
     for (const { key, roles } of USERS) {
       const email = `${key}@example.test`;
       const made = await services.userActions.create(
@@ -88,15 +89,83 @@ async function addInventory(services, actor, users) {
     ['finance', 'Ruwan Finance', ['FM'], {}],
     ['officer', 'Kasun Officer', ['FO'], {}],
   ]) {
-    const email = `${key}@example.test`;
-    const made = await services.userActions.create(actor, { name, email, roles, ...places });
-    const password = `Test-${randomBytes(12).toString('base64url')}`;
-    await services.authActions.changePassword(
-      { id: made.user.id },
-      { currentPassword: made.temporaryPassword, newPassword: password },
-      { device: 'setup' },
+    await addStaff(services, actor, users, { key, name, roles, places });
+  }
+}
+
+async function addStaff(services, actor, users, { key, name, roles, places }) {
+  const email = `${key}@example.test`;
+  const made = await services.userActions.create(actor, { name, email, roles, ...places });
+  const password = `Test-${randomBytes(12).toString('base64url')}`;
+  await services.authActions.changePassword(
+    { id: made.user.id },
+    { currentPassword: made.temporaryPassword, newPassword: password },
+    { device: 'setup' },
+  );
+  users[key] = { email, password };
+}
+
+// For the plan and request journey, one set for each browser: an active project with an
+// approved budget, a material with 80 in stock, a site engineer and a project manager.
+async function addRequestData(connection, services, actor, users) {
+  const id = (value) => new mongoose.Types.ObjectId(value);
+  const [warehouse] = await connection.db.collection('warehouses').find({ name: 'Central store' }).toArray();
+  for (const [browser, title] of [['chrome', 'Chrome'], ['msedge', 'Edge']]) {
+    const project = await services.projectActions.create(actor, {
+      name: `Quarry Road ${title}`,
+      clientName: 'Quarry Homes',
+      location: 'Galle',
+      startDate: '2026-12-01',
+      site: { name: `Block ${title}`, address: 'Quarry Road, Galle' },
+    });
+    const [site] = await services.projectRecords.sitesOfProjects([project.id]);
+    await connection.db.collection('projects').updateOne({ _id: id(project.id) }, { $set: { status: 'ACTIVE' } });
+    await connection.db.collection('sites').updateOne(
+      { _id: id(site) },
+      { $set: { phases: [{ _id: new mongoose.Types.ObjectId(), name: 'Foundation', status: 'IN_PROGRESS', progress: 10 }] } },
     );
-    users[key] = { email, password };
+    await connection.db.collection('budgets').insertOne({
+      projectId: id(project.id),
+      categories: [{ category: 'CEMENT_CONCRETE', amountCents: 100_000_000 }],
+      totalCents: 100_000_000,
+      status: 'APPROVED',
+      version: 3,
+      submissionCount: 1,
+      editedBy: [],
+    });
+    const material = await services.materialActions.create(actor, {
+      name: `Paving block ${title}`,
+      category: 'CEMENT_CONCRETE',
+      unit: 'BAG',
+      decimals: 0,
+    });
+    const source = {
+      sourceType: 'OPENING_STOCK',
+      sourceId: new mongoose.Types.ObjectId(),
+      sourceLineId: new mongoose.Types.ObjectId(),
+      materialId: material.id,
+      quantity: 80_000,
+    };
+    const warehouseId = String(warehouse._id);
+    await connection.transaction(async (session) => {
+      await services.stockRecords.receive({ ...source, warehouseId, userId: actor.id }, session);
+      await services.costing.record(
+        {
+          ...source,
+          type: 'OPENING_STOCK',
+          from: { type: 'OPENING', id: warehouseId },
+          to: { type: 'WAREHOUSE', id: warehouseId },
+          unitCostCents: 190_000,
+        },
+        session,
+      );
+    });
+    for (const staff of [
+      { key: `planner.${browser}`, name: 'Sahan Planner', roles: ['SE'], places: { siteIds: [site] } },
+      { key: `lead.${browser}`, name: 'Lakmini Lead', roles: ['PJ'], places: { projectIds: [project.id] } },
+    ]) {
+      await addStaff(services, actor, users, staff);
+    }
   }
 }
 

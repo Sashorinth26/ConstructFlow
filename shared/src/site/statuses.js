@@ -25,3 +25,24 @@ export const PHASE_STATUSES = Object.freeze({
   IN_PROGRESS: 'In progress',
   COMPLETED: 'Completed',
 });
+
+export const PLAN_STATUSES = Object.freeze({
+  DRAFT: 'Draft',
+  SUBMITTED: 'Submitted',
+  APPROVED: 'Approved',
+  CANCELLED: 'Cancelled',
+});
+
+export const REQUEST_STATUSES = Object.freeze({
+  DRAFT: 'Draft',
+  SUBMITTED: 'Submitted',
+  APPROVED: 'Approved',
+  PARTLY_DELIVERED: 'Partly delivered',
+  DELIVERED: 'Delivered',
+  CLOSED: 'Closed',
+  CANCELLED: 'Cancelled',
+});
+
+// D119.
+export const REQUEST_PRIORITIES = Object.freeze({ NORMAL: 'Normal', URGENT: 'Urgent' });
+

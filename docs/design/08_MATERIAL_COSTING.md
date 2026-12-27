@@ -232,7 +232,7 @@ commitments = approved, not yet received at site, not closed quantity x expected
             + delivery charges ordered for the project but not yet billed (D42)
 ```
 
-- Expected price = latest purchase price. After the order is issued, the order price.
+- Expected price = latest purchase price. Until a material was ever bought, the cost of its latest opening stock that was not reversed (D119). After the order is issued, the order price.
 - Checked when a site request is approved and when an order is issued. Both update a version number on the budget record, so two approvals at the same moment cannot use the same money.
 - Over budget is blocked until the finance manager approves with a reason.
 - Blocking uses the project total. Reports also show each material category.

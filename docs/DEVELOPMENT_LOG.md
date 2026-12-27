@@ -316,6 +316,20 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked:** the budget history sends the names of changed fields only, never amounts; this was already so. The user and project histories hold no budget amount.
 - **Note:** no real user can read the audit log and be limited to certain projects (only the administrator, who has no other role, and the auditor, who sees all). That rule is tested directly on the class.
 
+## 2026-12-26: Pull request 13 merged, new way of working, manual test plan
+
+- **Phase:** 2
+- **Member:** all four components. Sashorinth Nimalanathan accepted pull request 13 on the technical review and the automated tests, and decided D114; Claude Code merged it and wrote the plan.
+- **Done:** `docs/MANUAL_ACCEPTANCE_TEST_PLAN.md` (no test performed: all Not Tested or Blocked), `docs/AUTOMATED_TEST_RESULTS.md`, and a check in `docs:check` for unique test IDs and a true summary.
+
+## 2026-12-26: Safe repeated requests (F046, D115)
+
+- **Phase:** 2
+- **Member:** M4 (repeat service), M1 (shared access rules), M2 (opening stock). Sashorinth Nimalanathan set the rules; Claude Code wrote the code, tests and documents.
+- **Done:** a saved answer is given only after the permission and scope are checked again; an action without a check does not work. Also found: opening stock checked "is it active" before the repeat, so an honest repeat could be refused; moved inside.
+- **Checked:** 10 new rules switched off one at a time, each made a test fail.
+- **Not done:** F046 stays open until site request approve and close are tested the same way.
+
 ## Entry format
 
 ```
@@ -326,3 +340,30 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - Checked: tests run and their real result
 - Not done:
 ```
+
+## 2026-12-26: Material plans and site requests (M3.2, M3.3)
+
+- **Phase:** 2
+- **Member:** M3 (plans, requests, `RequestRecords`, site closing), M2 (reservations), M4 (budget check and position, expected price), M1 (shared list page). Sashorinth Nimalanathan set the task and the rules and decided D116 to D120; Claude Code wrote the code, tests and documents.
+- **Done:** plans from draft to approved; requests from draft to approved, closed or cancelled, with budget check, reservation and shortage in one transaction; closing a site refuses an unfinished request (F059).
+- **Found while building:** "Committed" would have told a procurement manager the price of a material, so the budget figures go only to roles that may see costs.
+- **Checked (work in progress):** lint passes; `npm test`: 1078 passed, 1 failed, 2 skipped (1081 tests, 51 files). The failure is `docs:check` (39 guide line numbers, F075). Browser tests passed 30 of 30 (Chrome and Edge) before the switch-off run; not run again on the restored code. Build and package audit not run. Switch-off rules 1 to 7 of 33 were caught; 8 to 33 not run.
+- **Stopped for the day:** work saved on the branch as work in progress, no pull request. F046 and F059 stay open. Continue with the list in `PROJECT_STATUS.md`.
+- **Not done:** plan revisions, budget overrides, requisitions, purchase orders, issues, site receipts, exports (F067, F070 to F073, F076). The fakes stay until IC2. No manual test was performed.
+
+## 2026-12-27: Checks of material plans and site requests finished
+
+- **Phase:** 2
+- **Member:** M3, M4 (tests), all four guides. Sashorinth Nimalanathan set the steps and the conditions for the failed test; Claude Code ran the checks and wrote the tests and documents.
+- **Done:** 39 guide line numbers corrected; the second F069 renamed F076; switch-off rules 8 to 33 run.
+- **Switch-off result:** two rules were not caught at first. Rule 10 (budget checks do not conflict) was hidden by the project lock, so `BudgetRecords` is now tested alone. Rule 32 (request read outside own places) was hidden by the second check in `crudRoutes`, so the action is now tested alone. After that all of 8 to 33 were caught, and no source file changed.
+- **Checked (23bc4ca):** lint, `docs:check`, build, audit (0) pass; `npm test` 1081 passed, 2 skipped; browser tests 30 passed. One earlier full run had 1 failure (F077, open, cause not proven).
+- **Not done:** no manual test. The pull request is not merged.
+
+## 2026-12-27: Review of pull request 14: figures follow the role of the project
+
+- **Phase:** 2
+- **Member:** M1 (shared check), M3, M4. Sashorinth Nimalanathan gave the review findings (access fault, weak test, note on purchase orders) and the rule (D121); Claude Code wrote the fix, tests and documents.
+- **Done:** `ScopeService.allows`, used by site requests, budgets and the audit log (F078). The weak test searches by the right field (F079). F080 recorded for purchase orders, not changed.
+- **Checked:** the new tests failed before the fix (7) and pass after it; with the scope part switched off, 8 failed. No permission or role changed, no test weakened. Final checks: see `AUTOMATED_TEST_RESULTS.md`.
+- **Not done:** no manual test. The pull request is not merged.

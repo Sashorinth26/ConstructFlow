@@ -18,6 +18,8 @@ const schema = new mongoose.Schema(
   {
     projectId: { type: ObjectId, required: true, immutable: true },
     categories: [line],
+    // Raised at every budget check, so that two approvals never use the same money.
+    checkNumber: Number,
     totalCents: { type: Number, required: true },
     status: { type: String, enum: Object.keys(BUDGET_STATUSES), default: 'DRAFT' },
     // False once cancelled: only then may the project get another budget (D108).

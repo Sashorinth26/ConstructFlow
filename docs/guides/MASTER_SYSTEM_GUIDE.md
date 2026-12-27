@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-26:** the foundation (F1 to F16, IC1), the users page, materials and warehouses are Implemented. Projects, sites and phases are Implemented (pull request 11). **Closing a site is only partly checked** (F058 to F062). Suppliers, opening stock, stock levels and the stock value report are Implemented (pull request 12). Project budgets (without overrides) are written and tested, not merged. There is no purchasing, receiving or payment feature. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-26:** the foundation (F1 to F16, IC1), the users page, materials and warehouses are Implemented. Projects, sites and phases are Implemented (pull request 11). **Closing a site is only partly checked** (F058 to F062). Suppliers, opening stock, stock levels and the stock value report are Implemented (pull request 12). Project budgets (without overrides) are Implemented (pull request 13). There is no purchasing, receiving or payment feature. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -311,6 +311,8 @@ The component that starts an action opens the transaction. Each owner checks and
 All connections are **planned**. Full method descriptions: `design/05_API_CONTRACT.md`, section 5.
 
 ### I1 Approve a site request
+
+**Built so far** (on `m3/plans-requests`, not merged): all of this connection, tested with the real services in `server/tests/api/siteRequests.test.js`. `BudgetRecords` asks `CostingService.getProjectFigures` and `RequestRecords.getCommitted`. A repeated approval is answered only after permission and places are checked again (D115).
 
 ```mermaid
 sequenceDiagram
@@ -635,6 +637,8 @@ sequenceDiagram
 
 ### I13 Show the budget position
 
+**Built so far** (on `m3/plans-requests`, not merged): cost and commitments. Unbilled delivery charges are 0 until purchase orders exist (F070). The figures go only to roles with `finance.cost.read`.
+
 ```mermaid
 sequenceDiagram
   participant A as BudgetRecords (M4)
@@ -751,6 +755,8 @@ sequenceDiagram
 | What if it fails? | Requisition and request stay as before |
 
 ### I18 Close a site request
+
+**Built so far** (on `m3/plans-requests`, not merged): release of stock and plan quantity. `endClaims` comes with requisitions (F076). Closing a **site** now refuses while a request of it is unfinished (F059).
 
 ```mermaid
 sequenceDiagram
@@ -952,7 +958,7 @@ sequenceDiagram
 |---|---|---|
 | `TransactionRunner` | M4 | "All or nothing" |
 | `AuditService` | M1 | Diary: who did what and when |
-| `ScopeService` | M1 | Is this project, site or warehouse yours? |
+| `ScopeService` | M1 | Is this project, site or warehouse yours? And does the role that gives a permission cover it (`allows`, D121)? |
 | `NumberService` | M2 | Next document number, for example GRN-2026-0007 |
 | `Quantity` | M2 | Exact quantities. 1.5 is stored as 1500 thousandths |
 | `Money` | M4 | Exact money. LKR 1,920.00 is stored as 192000 cents |
@@ -998,7 +1004,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 42): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 46): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1309,7 +1315,7 @@ Update this table when a feature changes state. Details are in the member guides
 | M3.5 Consumption | Yes | No | No |
 | M3.6 Waste | Yes | No | No |
 | M3.7 Site returns | Yes | No | No |
-| M4.1 Budgets and overrides | Yes | Budgets: when merged. Overrides: no | Budgets: yes |
+| M4.1 Budgets and overrides | Yes | Budgets: yes. Overrides: no | Budgets: yes |
 | M4.2 Invoices | Yes | No | No |
 | M4.3 Invoice disputes | Yes | No | No |
 | M4.4 Payments | Yes | No | No |
@@ -1341,5 +1347,5 @@ Update this table when a feature changes state. Details are in the member guides
 | Step | Code | What happens |
 |---|---|---|
 | Version check | `apply`, `server/src/common/auth/statusChange.js:58` | After the status, before "another person" |
-| Amounts removed from the answer | `forReader`, `server/src/common/audit/AuditRedactor.js:68` | A module gives a rule: permission, fields to keep, place of the record |
-
+| Amounts removed from the answer | `forReader`, `server/src/common/audit/AuditRedactor.js:56` | A module gives a rule: permission, fields to keep, place of the record |
+| 2026-12-26 | Repeated requests check access again before a saved answer is given (D115, M4 guide, 1.4) |

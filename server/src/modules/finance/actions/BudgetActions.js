@@ -1,7 +1,8 @@
 // Project budgets (M4.1). Owner: M4.
 // The finance officer prepares; a finance manager who never worked on it approves (D108).
-// The server calculates the total. No figure for money used or left is shown or sent:
-// costs and commitments are not built yet (D111).
+// The server calculates the total. An approved budget also shows what is committed, used
+// and left (D118), only when a role that gives finance.cost.read covers the project (D121):
+// the figures are made of prices (D103).
 import { MATERIAL_CATEGORIES } from '@constructflow/shared/src/inventory/categories.js';
 import { Money } from '@constructflow/shared/src/money.js';
 
@@ -47,14 +48,18 @@ export class BudgetActions {
   #audit;
   #history;
   #projects;
+  #records;
+  #scope;
   #status;
 
-  constructor({ connection, transactions, audit, history, scope, projectRecords }) {
+  constructor({ connection, transactions, audit, history, scope, projectRecords, budgetRecords }) {
     this.#budgets = budgetModel(connection);
     this.#transactions = transactions;
     this.#audit = audit;
     this.#history = history;
     this.#projects = projectRecords;
+    this.#records = budgetRecords;
+    this.#scope = scope;
 
     const prepare = 'finance.budget.prepare';
     const decide = 'finance.budget.approve';
@@ -77,9 +82,22 @@ export class BudgetActions {
     await this.#budgets.init();
   }
 
-  async #view(record) {
+  async #position(record, actor, session) {
+    if (record.status !== 'APPROVED') return null;
+    const place = { project: record.projectId };
+    if (!(await this.#scope.allows(actor, 'finance.cost.read', place))) return null;
+    const { committedCents, usedCents, availableCents } = await this.#records.getPosition(
+      String(record.projectId),
+      session,
+    );
+    const money = (cents) => (cents < 0 ? '-' : '') + Money.fromCents(Math.abs(cents)).toText();
+    return { committed: money(committedCents), used: money(usedCents), available: money(availableCents) };
+  }
+
+  async #view(record, actor, session) {
     const project = await this.#projects.get(record.projectId);
     return {
+      position: await this.#position(record, actor, session),
       id: String(record._id),
       projectId: project.projectId,
       project,
@@ -110,7 +128,7 @@ export class BudgetActions {
       this.#budgets.find(filter).sort({ _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
       this.#budgets.countDocuments(filter),
     ]);
-    const items = await Promise.all(records.map((record) => this.#view(record)));
+    const items = await Promise.all(records.map((record) => this.#view(record, actor)));
     return { items, total, page, pageSize };
   }
 
@@ -118,7 +136,7 @@ export class BudgetActions {
     const record = await this.#read(id);
     const worked = [record.createdBy, record.submittedBy, ...record.editedBy].map(String);
     return {
-      ...(await this.#view(record)),
+      ...(await this.#view(record, actor)),
       // Only to explain a missing button; the server checks again at approval.
       youWorkedOnIt: worked.includes(String(actor.id)),
       history: await this.#history.of('budget', record._id),
@@ -143,7 +161,7 @@ export class BudgetActions {
           },
           session,
         );
-        return this.#view(made.toObject());
+        return this.#view(made.toObject(), actor);
       });
     } catch (error) {
       if (error.code === 11000) throw exists();
@@ -158,7 +176,7 @@ export class BudgetActions {
       const before = await this.#read(id, session);
       if (before.status !== 'DRAFT') throw new ConflictError('WRONG_STATUS', 'Only a draft can be edited.');
       if (before.version !== version) throw stale();
-      if (!values) return this.#view(before);
+      if (!values) return this.#view(before, actor);
       const after = await this.#budgets
         .findOneAndUpdate(
           { _id: id, version, status: 'DRAFT' },
@@ -179,7 +197,7 @@ export class BudgetActions {
         },
         session,
       );
-      return this.#view(after);
+      return this.#view(after, actor);
     });
   }
 
@@ -238,7 +256,7 @@ export class BudgetActions {
           if (result.matchedCount !== 1) throw stale();
         },
       });
-      return this.#view({ ...record, ...changes });
+      return this.#view({ ...record, ...changes }, actor, session);
     });
   }
 }

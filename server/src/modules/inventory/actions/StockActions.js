@@ -165,14 +165,15 @@ export class StockActions {
   // counting opening stock for each warehouse and material.
   async postOpening(actor, input, requestId, repeat) {
     const { warehouseId, materialId } = input;
-    await this.#scope.requireWarehouse(actor, warehouseId);
+    const access = (who) => this.#scope.requireWarehouse(who, warehouseId);
+    await access(actor);
     return this.#logged('stockBalance.opening', actor, undefined, requestId, async () => {
-      await this.#stock.requireActiveWarehouse(warehouseId);
-      await this.#materials.requireActive(materialId);
       const unitCost = Money.parseUnitPrice(input.unitCost, { field: 'unitCost' });
       try {
-        return await this.#repeats.run(repeat, async (session) => {
+        return await this.#repeats.run(repeat, { access }, async (session) => {
+          // Status checks belong here, so that an honest repeat still gets its answer.
           await this.#stock.lockWarehouse(warehouseId, session);
+          await this.#materials.requireActive(materialId);
           // The unit and decimals are read with the material locked: an edit at the same
           // moment cannot change them under this quantity (F055).
           const material = await this.#materials.markUsed(materialId, session);
@@ -237,12 +238,13 @@ export class StockActions {
     const opening = await this.#movements.findOne({ _id: movementId, type: 'OPENING' }).lean();
     if (!opening) throw new NotFoundError();
     const balance = await this.#balances.findById(opening.stockBalanceId).lean();
-    await this.#scope.requireWarehouse(actor, balance.warehouseId);
+    const access = (who) => this.#scope.requireWarehouse(who, balance.warehouseId);
+    await access(actor);
     return this.#logged('stockBalance.reverseOpening', actor, balance._id, requestId, () => {
       if (String(opening.postedBy) === String(actor.id)) {
         throw new ForbiddenError('Another warehouse manager must reverse this.', 'SAME_PERSON');
       }
-      return this.#repeats.run(repeat, async (session) => {
+      return this.#repeats.run(repeat, { access }, async (session) => {
         // A correction is existing work: also in an inactive warehouse (D61).
         await this.#stock.lockWarehouse(balance.warehouseId, session, { activeOnly: false });
         const reversed = await this.#stock.reverseOpening(movementId, actor.id, session);
