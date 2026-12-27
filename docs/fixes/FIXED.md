@@ -2,6 +2,27 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F046: a repeated request got the saved answer without a new access check
+- Fixed on: 2026-12-27
+- Module: Repeats
+- Cause: the saved answer was returned before anybody checked whether the user may still do the action.
+- Fix: permission and scope are checked again before a saved answer is given (D115).
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "a repeated approve after something changed" and "a repeated close after something changed"; also the opening stock tests. With the access check switched off, they failed.
+
+### F059: a site could be closed while a request of it was unfinished
+- Fixed on: 2026-12-27
+- Module: M3 site requests
+- Cause: closing a site did not look at site requests (D97).
+- Fix: closing is refused while a request is not delivered, closed or cancelled; new work locks the project, so both cannot happen at once.
+- Test that proves it: `server/tests/api/siteRequests.test.js`, "closing the site (F059)". With either rule switched off, a test failed.
+
+### F075: `docs:check` failed with 39 stale line numbers
+- Fixed on: 2026-12-27
+- Module: Documents
+- Cause: the guides were written before the code stopped moving, with placeholders.
+- Fix: line numbers, two addresses of actions not built and one method name not built corrected.
+- Test that proves it: `npm run docs:check` passes.
+
 ### F038: a user could be given a place that does not exist
 - Fixed on: 2026-12-26
 - Module: Users

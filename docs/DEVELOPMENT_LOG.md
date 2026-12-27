@@ -351,3 +351,11 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Stopped for the day:** work saved on the branch as work in progress, no pull request. F046 and F059 stay open. Continue with the list in `PROJECT_STATUS.md`.
 - **Not done:** plan revisions, budget overrides, requisitions, purchase orders, issues, site receipts, exports (F067, F070 to F073, F076). The fakes stay until IC2. No manual test was performed.
 
+## 2026-12-27: Checks of material plans and site requests finished
+
+- **Phase:** 2
+- **Member:** M3, M4 (tests), all four guides. Sashorinth Nimalanathan set the steps and the conditions for the failed test; Claude Code ran the checks and wrote the tests and documents.
+- **Done:** 39 guide line numbers corrected; the second F069 renamed F076; switch-off rules 8 to 33 run.
+- **Switch-off result:** two rules were not caught at first. Rule 10 (budget checks do not conflict) was hidden by the project lock, so `BudgetRecords` is now tested alone. Rule 32 (request read outside own places) was hidden by the second check in `crudRoutes`, so the action is now tested alone. After that all of 8 to 33 were caught, and no source file changed.
+- **Checked (23bc4ca):** lint, `docs:check`, build, audit (0) pass; `npm test` 1081 passed, 2 skipped; browser tests 30 passed. One earlier full run had 1 failure (F077, open, cause not proven).
+- **Not done:** no manual test. The pull request is not merged.
