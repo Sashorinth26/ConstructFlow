@@ -115,7 +115,7 @@ A route says both, or the server does not start (`access.js`, `checkRoute`, line
   } }
 ```
 
-`ScopeService.js`: the table `LIMITED` (line 9) says which kinds of place limit which role. `require` (line 66) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 98) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
+`ScopeService.js`: the table `LIMITED` (line 11) says which kinds of place limit which role. `require` (line 68) passes when **one** of your roles, with its own places, sees **all** places of the record. `filter` (line 119) is the same rule for lists. `guard` (`access.js`, line 40) keeps only the roles that give this permission, so one role never borrows another's scope (D76).
 
 **Numbers and repeats:** your actions take a number with `numbers.next` (M2 guide, 1.3) and, on routes with a key, use `repeats.run` (M4 guide, 1.4).
 
@@ -178,6 +178,7 @@ The schema must be made in the model file, so that the name can be read without 
 
 - **F038 is complete:** `UserActions` accepts a new warehouse, project or site only when it exists and is open (D88, D94). What a user already has stays.
 - **F039 is complete:** `ScopeService` gets the sites of a project from M3, so a project manager sees the records of their sites.
+- **D121:** `ScopeService.allows(user, permission, places)` answers for one permission with only the roles that give it, and their places. Use it for every part of an answer that needs a permission of its own, such as a cost. Never decide this from the user's roles alone (F078).
 - **D92:** `ScopeService` also limits a site engineer by project: only projects with one of their sites.
 - The Users page has boxes for projects and sites.
 

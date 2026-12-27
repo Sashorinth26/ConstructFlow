@@ -1,6 +1,8 @@
 // Is this record in a place assigned to this user? (design/03, D76) Owner: M1.
 // Each role is checked on its own, with its own places. A record is seen when at least
 // one role that gives the permission sees ALL places of the record.
+import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
+
 import { NotFoundError } from '../errors/errors.js';
 
 export const PLACE_KINDS = Object.freeze(['project', 'site', 'warehouse']);
@@ -79,6 +81,25 @@ export class ScopeService {
       if (sees) return;
     }
     throw new NotFoundError();
+  }
+
+  // The user with only the roles that give this permission; maybe none, and then they
+  // see nothing.
+  holding(user, permission, permissions = PERMISSIONS) {
+    return { ...user, actingRoles: user.roles.filter((role) => permissions[permission].includes(role)) };
+  }
+
+  // For a part of an answer that needs a permission of its own, such as a cost (F078):
+  // true only when a role that gives THAT permission also has the record in its scope.
+  // The route's permission does not count, and neither does a role on another place.
+  async allows(user, permission, places, permissions = PERMISSIONS) {
+    try {
+      await this.require(this.holding(user, permission, permissions), places);
+      return true;
+    } catch (error) {
+      if (error instanceof NotFoundError) return false;
+      throw error;
+    }
   }
 
   requireProject(user, id) {

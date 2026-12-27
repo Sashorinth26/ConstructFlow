@@ -4,11 +4,11 @@
 // leaves the rest as a shortage, in one transaction. Orders, issues and site receipts are
 // not built, so nothing is dispatched yet.
 //
-// Prices: the expected price is set at approval. It is sent only to users with
-// finance.cost.read, never in a saved answer (D115) and never to the audit log.
+// Prices: the expected price is set at approval. It is sent only when a role that gives
+// finance.cost.read covers this request (D121), never in a saved answer (D115) and never
+// to the audit log.
 import { Money } from '@constructflow/shared/src/money.js';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
-import { can } from '@constructflow/shared/src/roles.js';
 
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError } from '../../../common/errors/errors.js';
@@ -148,7 +148,7 @@ export class SiteRequestActions {
     return { items, total, page, pageSize };
   }
 
-  // Prices for finance.cost.read only: the saved price once approved, else the latest one.
+  // The prices: the saved one once approved, else the latest one. Only for get().
   async #prices(record, view) {
     let value = Money.zero();
     let complete = true;
@@ -179,9 +179,11 @@ export class SiteRequestActions {
     const record = await readRecord(this.#requests, id);
     await this.#scope.require(actor, placesOf(record));
     const view = await this.#view(record);
-    if (can(actor.roles, 'finance.cost.read')) {
+    // Each permission on its own, with its own roles and their places (D121).
+    const may = (permission) => this.#scope.allows(actor, permission, placesOf(record));
+    if (await may('finance.cost.read')) {
       await this.#prices(record, view);
-      if (record.status === 'SUBMITTED' && can(actor.roles, 'finance.budget.read')) {
+      if (record.status === 'SUBMITTED' && (await may('finance.budget.read'))) {
         view.budget = await this.#budgetOf(record);
       }
     }

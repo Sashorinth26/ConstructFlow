@@ -606,15 +606,15 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Step | Code | What happens |
 |---|---|---|
-| The lines | `#lines`, `server/src/modules/site/actions/SiteRequestActions.js:194` | Each line comes from a line of the plan and fits what is left |
-| Take from the plan | `#holdPlan`, `server/src/modules/site/actions/SiteRequestActions.js:307` | At submit. Two submits of one plan conflict in the database, so the second sees what the first took |
-| Give back | `#releasePlan`, `server/src/modules/site/actions/SiteRequestActions.js:325` | Return, cancel and close. Never more than the line still holds |
-| Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:387` | The expected price of each line, or the typed estimate |
-| Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:410` | Budget, price, reservation, shortage and audit entry, or nothing |
-| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:446` | Releases the reservation once |
+| The lines | `#lines`, `server/src/modules/site/actions/SiteRequestActions.js:196` | Each line comes from a line of the plan and fits what is left |
+| Take from the plan | `#holdPlan`, `server/src/modules/site/actions/SiteRequestActions.js:309` | At submit. Two submits of one plan conflict in the database, so the second sees what the first took |
+| Give back | `#releasePlan`, `server/src/modules/site/actions/SiteRequestActions.js:327` | Return, cancel and close. Never more than the line still holds |
+| Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:389` | The expected price of each line, or the typed estimate |
+| Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:412` | Budget, price, reservation, shortage and audit entry, or nothing |
+| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:448` | Releases the reservation once |
 | Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:153` | Undelivered quantity times expected price |
 
-**Who sees a price.** Only roles with `finance.cost.read`. A site engineer, storekeeper or warehouse manager gets no price from any address.
+**Who sees a price.** Only a role with `finance.cost.read` that also covers this request (D121). A site engineer, storekeeper or warehouse manager gets no price from any address. A site engineer of project A who is also project manager of project B sees prices on B only. The budget left needs `finance.budget.read` in the same way. Each is asked with `ScopeService.allows`.
 
 ### M3.4 Site receipts
 

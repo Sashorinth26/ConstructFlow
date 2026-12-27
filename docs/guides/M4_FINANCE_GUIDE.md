@@ -356,11 +356,13 @@ Every request also needs login and, where it applies, an assigned project, site 
 | The amounts | `BudgetForm`, `client/src/modules/finance/components/BudgetForm.jsx:19` | One box for each category |
 | The addresses | `budgetRoutes`, `server/src/modules/finance/routes/budget.routes.js:18` | `crudRoutes` plus submit, approve, reject, cancel |
 | Total | `amounts`, `server/src/modules/finance/actions/BudgetActions.js:18` | The server adds up with `Money` |
-| Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:142` | Project not completed; one per project |
-| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:169` | Draft only, old version refused, editor remembered |
-| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:201` | Only if never submitted |
-| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:227` | Uses the shared `statusChange` |
+| Create | `create`, `server/src/modules/finance/actions/BudgetActions.js:146` | Project not completed; one per project |
+| Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:173` | Draft only, old version refused, editor remembered |
+| Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:205` | Only if never submitted |
+| Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:231` | Uses the shared `statusChange` |
 | For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:34` | Reads only |
+
+**Who sees committed, used and available (D121).** Holding `finance.cost.read` is not enough: the role that gives it must also cover the project. Example: a procurement manager who is project manager of project B reads the budget of project A (their first role allows that) but its three figures show "Not shown". `BudgetActions` asks `ScopeService.allows` for this. **Viva:** the *scope* is the list of places a role is assigned to; the permission and the scope must come from the same role.
 
 **Changed after you opened it (D112).** Every step sends the version on the screen. Example: a manager returns a budget, the officer changes it and submits again, and a second manager still looks at the old amounts. Their Approve gets `OLD_VERSION`, the page loads the new amounts and asks them to check again.
 

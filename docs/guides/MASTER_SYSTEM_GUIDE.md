@@ -958,7 +958,7 @@ sequenceDiagram
 |---|---|---|
 | `TransactionRunner` | M4 | "All or nothing" |
 | `AuditService` | M1 | Diary: who did what and when |
-| `ScopeService` | M1 | Is this project, site or warehouse yours? |
+| `ScopeService` | M1 | Is this project, site or warehouse yours? And does the role that gives a permission cover it (`allows`, D121)? |
 | `NumberService` | M2 | Next document number, for example GRN-2026-0007 |
 | `Quantity` | M2 | Exact quantities. 1.5 is stored as 1500 thousandths |
 | `Money` | M4 | Exact money. LKR 1,920.00 is stored as 192000 cents |
@@ -1347,5 +1347,5 @@ Update this table when a feature changes state. Details are in the member guides
 | Step | Code | What happens |
 |---|---|---|
 | Version check | `apply`, `server/src/common/auth/statusChange.js:58` | After the status, before "another person" |
-| Amounts removed from the answer | `forReader`, `server/src/common/audit/AuditRedactor.js:68` | A module gives a rule: permission, fields to keep, place of the record |
+| Amounts removed from the answer | `forReader`, `server/src/common/audit/AuditRedactor.js:56` | A module gives a rule: permission, fields to keep, place of the record |
 | 2026-12-26 | Repeated requests check access again before a saved answer is given (D115, M4 guide, 1.4) |

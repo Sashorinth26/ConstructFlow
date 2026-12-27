@@ -377,8 +377,10 @@ describe('site requests', () => {
         const entry = await app.audits().findOne({ action });
         expect(JSON.stringify(entry)).not.toMatch(/1900|380000|price|cents/i);
       }
-      const key = await db('idempotencyKeys').findOne({ path: /approve/ });
-      expect(JSON.stringify(key ?? {})).not.toMatch(/1900|380000|cents/i);
+      // "action" is the field that holds the address (F079).
+      const key = await db('idempotencyKeys').findOne({ action: /\/approve$/ });
+      expect(key?.savedAnswer).toContain(made.id);
+      expect(key.savedAnswer).not.toMatch(/1900|380000|price|value|cents/i);
     });
 
     it('leaves nothing saved anywhere when the last step fails', async () => {
@@ -775,6 +777,163 @@ describe('site requests', () => {
       expect(answer.status).toBe(409);
       expect(answer.text).not.toContain(made.id);
       expect(await count()).toBe(1);
+    });
+  });
+
+  // F078: the role that gives the permission must itself cover the project of the record.
+  describe('figures follow the role that gives them, not the user', () => {
+    // Every price, value and budget figure of project A below. None is one of project B.
+    const OF_A = /1900\.00|380000|620000|1000000/;
+    const two = {};
+    let a; // a request of 200 bags on project A (mine)
+    let b; // a request of 10 bags on project B (other)
+    let budgetA;
+    let budgetB;
+
+    beforeAll(async () => {
+      const add = async (key, roles, where) => {
+        two[key] = await app.addUser(admin, { email: `${key}@example.test`, roles, ...where });
+        saved.push(await one('users', two[key].id));
+      };
+      // Site engineer on A, project manager only on B.
+      await add('sepj', ['SE', 'PJ'], { siteIds: [site], projectIds: [other.id] });
+      // Procurement manager (reads budgets, no costs), project manager only on B.
+      await add('pmpj', ['PM', 'PJ'], { projectIds: [other.id] });
+    }, 120_000);
+
+    beforeEach(async () => {
+      await openStock(cement, '80');
+      budgetA = await budget('1000000');
+      budgetB = await budget('500000', other);
+      const fromB = await approvedPlan(undefined, otherSite, users.SE_OTHER, users.PJ_OTHER);
+      a = await submitted(from);
+      b = await must(201, 'POST', '/site-requests', users.SE_OTHER, body(fromB, '10'));
+      expect((await act(b, 'submit', users.SE_OTHER)).status).toBe(200);
+    });
+
+    const read = (path, as) => must(200, 'GET', path, as);
+    const noFigures = (request, who) => {
+      expect(request, who).not.toHaveProperty('expectedValue');
+      expect(request, who).not.toHaveProperty('budget');
+      for (const line of request.lines) expect(line, who).not.toHaveProperty('expectedPrice');
+      expect(JSON.stringify(request), who).not.toMatch(OF_A);
+    };
+
+    const toStatus = {
+      SUBMITTED: async () => {},
+      APPROVED: async () => {
+        expect((await act(a, 'approve', users.PJ)).status).toBe(200);
+        expect((await act(b, 'approve', users.PJ_OTHER)).status).toBe(200);
+      },
+      CLOSED: async () => {
+        await toStatus.APPROVED();
+        expect((await act(a, 'close', users.PJ, { reason: 'x' })).status).toBe(200);
+        expect((await act(b, 'close', users.PJ_OTHER, { reason: 'x' })).status).toBe(200);
+      },
+    };
+
+    describe.each(Object.keys(toStatus))('a request that is %s', (status) => {
+      beforeEach(() => toStatus[status]());
+
+      it.each(['sepj', 'pmpj'])('gives %s no figure of project A, in details or list', async (who) => {
+        const details = await read(`/site-requests/${a.id}`, two[who]);
+        expect(details.status).toBe(status);
+        noFigures(details, who);
+        const list = await read('/site-requests', two[who]);
+        noFigures(list.find((entry) => entry.id === a.id), who);
+        const budgets = await read('/budgets', two[who]);
+        expect(JSON.stringify(budgets.filter((entry) => entry.id === budgetA.id))).not.toMatch(
+          /"(committed|used|available)"/,
+        );
+      });
+
+      it.each(['sepj', 'pmpj'])('still gives %s the figures of project B', async (who) => {
+        const details = await read(`/site-requests/${b.id}`, two[who]);
+        expect(details.lines[0].expectedPrice).toBe('1900.00');
+        expect(details.expectedValue).toBe('19000.00');
+        if (status === 'SUBMITTED') expect(details.budget).toEqual({ approved: true, available: '500000.00' });
+        const list = await read('/budgets', two[who]);
+        expect(list.find((entry) => entry.id === budgetB.id).position).not.toBeNull();
+        expect((await read(`/budgets/${budgetB.id}`, two[who])).position).not.toBeNull();
+      });
+
+      it('keeps what design/03 gives PJ, FM, AU and FO, and gives PM alone no position', async () => {
+        for (const role of ['PJ', 'FM', 'AU']) {
+          const details = await read(`/site-requests/${a.id}`, users[role]);
+          expect(details.lines[0].expectedPrice, role).toBe('1900.00');
+          expect(details.expectedValue, role).toBe('380000.00');
+          if (status === 'SUBMITTED') {
+            expect(details.budget, role).toEqual({ approved: true, available: '1000000.00' });
+          }
+        }
+        for (const role of ['PJ', 'FO', 'FM', 'AU']) {
+          const list = await read('/budgets', users[role]);
+          expect(list.find((entry) => entry.id === budgetA.id).position, role).not.toBeNull();
+          expect((await read(`/budgets/${budgetA.id}`, users[role])).position, role).not.toBeNull();
+        }
+        noFigures(await read(`/site-requests/${a.id}`, users.PM), 'PM');
+        expect((await read(`/budgets/${budgetA.id}`, users.PM)).position).toBeNull();
+        expect((await read('/budgets', users.PM)).map((entry) => entry.position)).toEqual([null, null]);
+      });
+    });
+
+    it('gives PM with PJ elsewhere the budget of A without its position, and SE with PJ elsewhere nothing', async () => {
+      expect((await read(`/budgets/${budgetA.id}`, two.pmpj)).position).toBeNull();
+      expect((await send('GET', `/budgets/${budgetA.id}`, two.sepj)).status).toBe(404);
+      expect((await read('/budgets', two.sepj)).map((entry) => entry.id)).toEqual([budgetB.id]);
+    });
+
+    it('puts no figure into the answer of any step on a request', async () => {
+      const clean = (answer, step) => {
+        expect(answer.status, `${step}: ${answer.text}`).toBeLessThan(300);
+        expect(answer.text, step).not.toMatch(/1900\.00|380000|620000|1000000|expected|budget/i);
+      };
+      clean(await act(a, 'reject', users.PJ, { reason: 'Fewer' }), 'reject');
+      clean(
+        await send('PATCH', `/site-requests/${a.id}`, two.sepj, {
+          version: await version('siteRequests', a.id),
+          lines: [{ planLineId: from.lines[0].id, quantity: '200' }],
+        }),
+        'edit',
+      );
+      clean(await act(a, 'submit', two.sepj), 'submit');
+      clean(await act(a, 'approve', users.PJ), 'approve');
+      clean(await act(a, 'close', users.PJ, { reason: 'x' }), 'close');
+      const made = await send('POST', '/site-requests', two.sepj, body(from, '1'));
+      clean(made, 'create');
+      clean(await act(made.data, 'cancel', two.sepj, { reason: 'x' }), 'cancel');
+      const draft = await request(from, '1');
+      clean(await send('DELETE', `/site-requests/${draft.id}`, two.sepj, { version: 1 }), 'delete');
+    });
+
+    it('puts a position into the answer of a budget step only once it is approved', async () => {
+      await db('budgets').deleteMany({});
+      const post = async (path, as, data) => {
+        const answer = await send('POST', path, as, data);
+        expect(answer.status, answer.text).toBeLessThan(300);
+        return answer.data;
+      };
+      const step = async (made, action, as, more = {}) =>
+        post(`/budgets/${made.id}/${action}`, as, { version: await version('budgets', made.id), ...more });
+      const made = await post('/budgets', users.FO, {
+        projectId: mine.id,
+        categories: [{ category: 'STEEL', amount: '1000000' }],
+      });
+      expect(made.position).toBeNull();
+      const edited = await must(200, 'PATCH', `/budgets/${made.id}`, users.FO, {
+        version: 1,
+        categories: [{ category: 'STEEL', amount: '900000' }],
+      });
+      expect(edited.position).toBeNull();
+      expect((await step(made, 'submit', users.FO)).position).toBeNull();
+      expect((await step(made, 'reject', users.FM, { reason: 'x' })).position).toBeNull();
+      await step(made, 'submit', users.FO);
+      expect((await step(made, 'approve', users.FM)).position).toMatchObject({ available: '900000.00' });
+      const next = await post('/budgets', users.FO, {
+        projectId: other.id,
+        categories: [{ category: 'STEEL', amount: '5' }],
+      });
+      expect((await step(next, 'cancel', users.FO, { reason: 'x' })).position).toBeNull();
     });
   });
 

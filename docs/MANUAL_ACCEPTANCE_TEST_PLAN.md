@@ -16,10 +16,10 @@ Tests a person performs on the running system. Since D114 the user does them whe
 |---|---|---|---|---|---|
 | M1 | 13 | 0 | 0 | 4 | 17 |
 | M2 | 15 | 0 | 0 | 2 | 17 |
-| M3 | 29 | 0 | 0 | 2 | 31 |
-| M4 | 16 | 0 | 0 | 2 | 18 |
+| M3 | 30 | 0 | 0 | 2 | 32 |
+| M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 82 | 0 | 0 | 10 | 92 |
+| All | 84 | 0 | 0 | 10 | 94 |
 
 ## Test users and sample data
 
@@ -1350,6 +1350,22 @@ Tests a person performs on the running system. Since D114 the user does them whe
 - Problems found:
 - Retest result:
 
+### MT-REQ-11: Prices follow the role of the project
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D121
+- Role: Site engineer of Lotus Residence who is also project manager of Garden Court
+- Preconditions and data: Both projects have an approved budget and a submitted request for a material with a price.
+- Steps:
+  1. Log in as that user
+  2. Open the request of Lotus Residence
+  3. Open the request of Garden Court
+- Expected: Lotus Residence: no expected price, expected value or budget left. Garden Court: all three are shown.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
 ### MT-BUD-14: Committed, used and available
 
 - Component: M4 (responsible: the M4 member; one developer for now, D69)
@@ -1360,6 +1376,22 @@ Tests a person performs on the running system. Since D114 the user does them whe
   1. Open Budgets as finance manager
   2. Open them as procurement manager
 - Expected: The finance manager sees the three figures. The procurement manager sees Not shown.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-BUD-15: Budget figures follow the role of the project
+
+- Component: M4 (responsible: the M4 member; one developer for now, D69)
+- Rule: D121
+- Role: Procurement manager who is also project manager of Garden Court
+- Preconditions and data: Both projects have an approved budget.
+- Steps:
+  1. Log in as that user
+  2. Open the budget list
+  3. Open each of the two budgets
+- Expected: Both budgets and their amounts are listed. Committed, Used and Available show for Garden Court and say Not shown for Lotus Residence, in the list and on the page.
 - Actual result:
 - Status: Not Tested
 - Problems found:

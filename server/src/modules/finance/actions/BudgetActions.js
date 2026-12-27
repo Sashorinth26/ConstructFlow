@@ -1,10 +1,10 @@
 // Project budgets (M4.1). Owner: M4.
 // The finance officer prepares; a finance manager who never worked on it approves (D108).
 // The server calculates the total. An approved budget also shows what is committed, used
-// and left (D118), only to users with finance.cost.read: the figures are made of prices (D103).
+// and left (D118), only when a role that gives finance.cost.read covers the project (D121):
+// the figures are made of prices (D103).
 import { MATERIAL_CATEGORIES } from '@constructflow/shared/src/inventory/categories.js';
 import { Money } from '@constructflow/shared/src/money.js';
-import { can } from '@constructflow/shared/src/roles.js';
 
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../../common/errors/errors.js';
@@ -49,6 +49,7 @@ export class BudgetActions {
   #history;
   #projects;
   #records;
+  #scope;
   #status;
 
   constructor({ connection, transactions, audit, history, scope, projectRecords, budgetRecords }) {
@@ -58,6 +59,7 @@ export class BudgetActions {
     this.#history = history;
     this.#projects = projectRecords;
     this.#records = budgetRecords;
+    this.#scope = scope;
 
     const prepare = 'finance.budget.prepare';
     const decide = 'finance.budget.approve';
@@ -81,7 +83,9 @@ export class BudgetActions {
   }
 
   async #position(record, actor, session) {
-    if (record.status !== 'APPROVED' || !can(actor.roles, 'finance.cost.read')) return null;
+    if (record.status !== 'APPROVED') return null;
+    const place = { project: record.projectId };
+    if (!(await this.#scope.allows(actor, 'finance.cost.read', place))) return null;
     const { committedCents, usedCents, availableCents } = await this.#records.getPosition(
       String(record.projectId),
       session,

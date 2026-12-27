@@ -410,6 +410,12 @@ The user requires learning guides that are maintained together with the code (20
 | D119 | Priorities, the expected price before any purchase, and planned projects | Not said | Priorities `NORMAL` and `URGENT`. The expected price is the latest purchase price; until there is one, the latest opening stock cost. A planned project may have plans approved; a site request needs an active project and site | **ACCEPTED** |
 | D120 | May a request take more than the plan has left, with a reason? | `design/09` allowed "or a manager's reason" | No, never. Said by the user with the task | **ACCEPTED** |
 
+## Accepted: who sees a cost or budget figure (user, review of pull request 14, 2026-12-27)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D121 | A user has two roles on different projects. Which figures do they see? (F078) | The role on one project showed the figures of another | A cost or budget figure is sent only when a role that gives that permission also has this record in its scope. `finance.cost.read` and `finance.budget.read` are checked separately, each with its own roles. One shared check, `ScopeService.allows`, used for requests, budgets and the audit log | **ACCEPTED** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?
