@@ -376,7 +376,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m3/plans-requests`, not merged) | Yes, except revisions | not merged yet |
+| Yes | Yes (pull request 14) | Yes, except revisions | pull request 14 |
 
 - **Problem:** Sites ask for material without a plan, so overuse is not noticed.
 - **Why we need it:** You can measure variance only if there is a plan.
@@ -479,7 +479,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** Tested, not yet merged. Tests: `server/tests/api/siteRequests.test.js` ("material plans"), `e2e/requests.spec.js`.
+**State:** Tested and merged (pull request 14). Tests: `server/tests/api/siteRequests.test.js` ("material plans"), `e2e/requests.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
@@ -493,7 +493,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m3/plans-requests`, not merged) | Yes, up to approval, close and cancel | not merged yet |
+| Yes | Yes (pull request 14) | Yes, up to approval, close and cancel | pull request 14 |
 
 - **Problem:** Urgent phone requests are lost or repeated.
 - **Why we need it:** A request starts the complete ConstructFlow process.
@@ -602,7 +602,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** Tested, not yet merged. Tests: `server/tests/api/siteRequests.test.js`, `server/tests/contracts/RequestRecords.contract.test.js`, `client/src/tests/siteRequests.test.jsx`, `e2e/requests.spec.js`.
+**State:** Tested and merged (pull request 14). Tests: `server/tests/api/siteRequests.test.js`, `server/tests/contracts/RequestRecords.contract.test.js`, `client/src/tests/siteRequests.test.jsx`, `e2e/requests.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|

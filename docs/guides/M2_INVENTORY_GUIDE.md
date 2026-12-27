@@ -464,7 +464,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: `CostingService.record` and `reverse`. Later, for replenishment: `OrderRecords.getOpenRefill`, `RequisitionRecords.getUnorderedRefill`.
-- It is called by: M3 uses `StockRecords.reserve` and `release` when a site request is approved or closed (on `m3/plans-requests`, not merged). `getAvailable` is built for M1 and M3; no screen uses it yet.
+- It is called by: M3 uses `StockRecords.reserve` and `release` when a site request is approved or closed (pull request 14). `getAvailable` is built for M1 and M3; no screen uses it yet.
 
 **Reservations.** A reservation is one record for a request line and a stock balance. Every change also changes the balance, so two approvals at the same moment cannot take the same bags.
 

@@ -1,11 +1,11 @@
 # Project status
 
 **Updated:** 2026-12-27
-**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels, the stock value report and project budgets (without overrides) are Implemented (pull requests 1 to 13). **Closing a site is only partly checked** (F058, F060 to F062, D97)
-**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock, budgets. No purchasing, receiving, site use or payment feature
+**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels, the stock value report and project budgets (without overrides) are Implemented (pull requests 1 to 14, with material plans and site requests). **Closing a site is only partly checked** (F058, F060 to F062, D97)
+**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock, budgets, material plans, site requests. No purchasing, receiving, site use or payment feature
 **Coding allowed: YES.** Only the user changes this to YES
 **Manual review:** waits until the complete system is built (D114). Automated tests and GitHub checks continue
-**Next step:** review of the pull request for material plans and site requests (M3.2, M3.3, F046, F059) from `m3/plans-requests`. Not merged: the user approves every merge. F077 (one test failed once, cause not proven) is open
+**Next step:** purchase requisitions (M1.2) on `m1/requisitions`, work in progress. Pull request 14 (material plans and site requests) is merged, with green checks on `main`. F077 (one test failed once, cause not proven) is open
 
 ## Readiness
 
@@ -46,7 +46,7 @@
 |---|---|
 | 0 Finish the design | Done |
 | 1 Foundation | Done: F1 to F16 and IC1 |
-| 2 Master data and one thin flow | In progress: users, materials, warehouses, projects, sites, suppliers and opening stock done; budgets done; material plans and site requests in a pull request, not merged |
+| 2 Master data and one thin flow | In progress: users, materials, warehouses, projects, sites, suppliers and opening stock done; budgets done; material plans and site requests done (pull request 14) |
 | 3 Request to purchase order | Not started |
 | 4 Receive, issue and use | Not started |
 | 5 Invoice, payment and corrections | Not started |
