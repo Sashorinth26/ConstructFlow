@@ -375,5 +375,6 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Done:** draft, edit, delete, submit, approve, return and cancel for site requests and refills; claim and release of the shortage; `endClaims`, `getUnorderedRefill`, `getCheckFigures` with contract tests; list, form and details pages.
 - **Found while building:** the form asked a wrong stock address and hid the failure; the pretend server of the component test accepted it and only the browser test caught it. Fixed, and the component now says when the stock cannot be loaded.
 - **Switch-off checks:** 29 rules, each caught by a test. One first attempt was not a valid check (the shared scope check refuses a record that leaves out a place), so the real line was switched off instead. An unreachable second "request closed" check was removed.
+- **Checked (280cbf4):** lint, `docs:check`, build, audit (0) pass; `npm test` 1159 passed, 2 skipped; browser tests 30 passed.
 - **Not done:** no manual test; RFQ, quotations, orders, export; F081 to be asked before material issues. The pull request is not merged.
 
