@@ -1,7 +1,7 @@
 # M1 Procurement guide
 
 **Owner:** M1, a module ownership code. One person, Sashorinth Nimalanathan, develops for now (D69)
-**State on 2026-12-26:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
+**State on 2026-12-26:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Requisitions (M1.2) are Tested on `m1/requisitions`, not merged. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -366,13 +366,13 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | No (on `m1/requisitions`, not merged) | Yes, without ordering and export | not merged yet |
 
 - **Problem:** Purchasing starts from phone calls, so nobody knows what was approved.
 - **Why we need it:** Nothing should be bought without an approved reason.
-- **How to use it:** Open an approved site request with a shortage, or a replenishment suggestion. Press "Create requisition". Check the lines. Submit.
+- **How to use it:** Open Requisitions and press "Add requisition". Choose "Site request" (the lines are filled with what is short) or "Refill". Check the lines. Save, then Submit. (Replenishment suggestions are not built.)
 
-**Rules and calculations.** A site requisition needs a project. A refill requisition must not have one (D13). Quantity cannot be more than the open shortage. The creator cannot approve. Submitting takes the quantity from the shortage. Rejecting it, or cancelling an approved one, gives back exactly what is still claimed. A draft claims nothing (D57).
+**Rules and calculations.** A site requisition needs a project. A refill requisition must not have one (D13). Quantity cannot be more than the open shortage. The creator cannot approve. Submitting takes the quantity from the shortage. Rejecting it, or cancelling an approved one, gives back exactly what is still claimed. A draft claims nothing (D57). Goods for a site request go to its supply warehouse, which the server sets (D122). Free stock that arrived later does not stop the requisition; it is shown beside each line to the preparer and the approver (D123). Approval checks no budget and no price is shown (D124). Closing the site request ends the claims (D58).
 
 > **Example:** 200 bags approved, 80 reserved from stock: shortage = 200 - 80 = 120. A requisition for 121 is refused.
 
@@ -390,26 +390,26 @@ Every request also needs login and, where it applies, an assigned project, site 
 |---|---|---|---|
 | List, search, filter, page | `GET /api/v1/requisitions` | - | - |
 | Details | `GET /api/v1/requisitions/:id` | - | - |
-| Create draft | `POST /api/v1/requisitions` | sourceType, siteRequestId, warehouseId, requiredDate, lines[siteRequestLineId, materialId, quantity] | - |
+| Create draft | `POST /api/v1/requisitions` | Site request: sourceType, siteRequestId, requiredDate, lines[siteRequestLineId, quantity]. Refill: sourceType, warehouseId, requiredDate, lines[materialId, quantity] | - |
 | Edit draft | `PATCH /api/v1/requisitions/:id` | changed fields, version | - |
 | Delete a draft that was never submitted | `DELETE /api/v1/requisitions/:id` | version | - |
-| Submit (DRAFT to SUBMITTED) | `POST /api/v1/requisitions/:id/submit` | - | Yes |
-| Approve (SUBMITTED to APPROVED) | `POST /api/v1/requisitions/:id/approve` | - | - |
-| Reject (SUBMITTED to DRAFT) | `POST /api/v1/requisitions/:id/reject` | reason | Yes |
-| Cancel (DRAFT, APPROVED to CANCELLED) | `POST /api/v1/requisitions/:id/cancel` | reason | Yes |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/requisitions/:id/submit` | version | Yes |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/requisitions/:id/approve` | version | - |
+| Reject (SUBMITTED to DRAFT) | `POST /api/v1/requisitions/:id/reject` | version, reason | Yes |
+| Cancel (DRAFT, APPROVED to CANCELLED) | `POST /api/v1/requisitions/:id/cancel` | version, reason | Yes |
 
 **If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
 
 **Example request:** `POST /api/v1/requisitions`
 
 ```json
-{ "sourceType": "SITE_REQUEST", "siteRequestId": "...", "warehouseId": "...", "requiredDate": "2026-12-30",
-  "lines": [{ "siteRequestLineId": "...", "materialId": "...", "quantity": "120" }] }
+{ "sourceType": "SITE_REQUEST", "siteRequestId": "...", "requiredDate": "2027-01-20",
+  "lines": [{ "siteRequestLineId": "...", "quantity": "120" }] }
 ```
 
 **Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
@@ -417,9 +417,9 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Calls to the server | `client/src/modules/procurement/api/requisitionApi.js` | Sends requests and refreshes lists |
 | Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/procurement/routes/requisition.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/procurement/controllers/requisition.controller.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/procurement/actions/RequisitionActions.js` | Class `RequisitionActions`. Runs each action in one transaction |
 | Model | `server/src/modules/procurement/models/requisition.model.js` | Shape of the record in MongoDB |
+| Record service | `server/src/modules/procurement/records/RequisitionRecords.js` | What M3, M2 and M4 may ask and tell |
 
 **Database**
 
@@ -459,8 +459,8 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Other modules**
 
-- It calls: `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.removeRequisitioned`, `MaterialRecords.requireActive`.
-- It is called by: M2 reads `RequisitionRecords.getUnorderedRefill`, M3 calls `RequisitionRecords.endClaims`.
+- It calls: `RequestRecords.getLine`, `addRequisitioned`, `removeRequisitioned` (M3); `ProjectRecords.get`, `lockActiveSite` (M3); `MaterialRecords.get`, `markUsed`, `requireActive` and `StockRecords.getWarehouse`, `requireActiveWarehouse`, `lockWarehouse`, `getAvailable` (M2).
+- It is called by: M3 calls `RequisitionRecords.endClaims` when a site request is closed. `getUnorderedRefill` (M2) and `getCheckFigures` (M4) are built; no screen calls them yet.
 
 **Transaction.** Requisition and request line are saved together. If one part fails, everything is cancelled.
 
@@ -468,7 +468,23 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Show it in the viva.** Create the 120-bag requisition from the shortage.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough**
+
+**State:** Tested, not yet merged. Tests: `server/tests/api/requisitions.test.js`, `server/tests/contracts/RequisitionRecords.contract.test.js`, `client/src/tests/requisitions.test.jsx`, `e2e/requests.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| Where it comes from | `#source`, `server/src/modules/procurement/actions/RequisitionActions.js:205` | The first request line gives the project and the supply warehouse. Scope is checked before anything is told |
+| The lines | `#lines`, `server/src/modules/procurement/actions/RequisitionActions.js:157` | 1 to 20, each material once, never more than is short |
+| New work only | `#newWork`, `server/src/modules/procurement/actions/RequisitionActions.js:291` | Submit and approve are refused on hold, for an inactive warehouse or material and for a closed request |
+| Claim | `#claim`, `server/src/modules/procurement/actions/RequisitionActions.js:303` | At submit, from the open shortage of the request line |
+| Release | `#release`, `server/src/modules/procurement/actions/RequisitionActions.js:321` | Return and cancel give back only what is still claimed |
+| One step | `#step`, `server/src/modules/procurement/actions/RequisitionActions.js:330` | Status, claim or release and audit entry in one transaction |
+| Approve | `approve`, `server/src/modules/procurement/actions/RequisitionActions.js:361` | Another person; no budget check |
+| Request closed | `endClaims`, `server/src/modules/procurement/records/RequisitionRecords.js:18` | M3 calls it; a second call gives 0 |
+| Refill not ordered | `getUnorderedRefill`, `server/src/modules/procurement/records/RequisitionRecords.js:48` | For the replenishment calculation |
+
+**Why a shortage cannot be claimed twice.** `addRequisitioned` changes the site request only if nobody changed it since it was read. Two submits at the same moment collide in the database: one is run again, sees the smaller shortage and is refused.
 
 ### M1.3 RFQs
 
@@ -1167,6 +1183,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Users page, record history, F038 for warehouses (1.7) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F038 for projects and sites, F039, D92 (1.8) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 11 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M1.1 suppliers | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-27 | M1.2 requisitions | Owned by M1. Sashorinth Nimalanathan set the task, decided D122 and D123 and accepted D124 and D125; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1185,3 +1202,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | `statusChange`: "another person" also means nobody in the record's `editedBy` list (D108) |
 | 2026-12-26 | Shared: every submit and decision needs the version the person saw (D112, `statusChange`). `GET /audit-logs` removes amounts the reader may not see (D113, `AuditRedactor`) |
 | 2026-12-26 | Shared: `actorNow` reads the user, session and permission again for a saved answer (D115); the route check and it use the same rule |
+| 2026-12-27 | M1.2 requisitions: code walkthrough; D122 to D125 |

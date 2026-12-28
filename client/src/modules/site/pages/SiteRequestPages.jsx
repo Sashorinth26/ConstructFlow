@@ -21,7 +21,7 @@ import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
 import { requestApi } from '../api/documentApi.js';
 import { RequestStatus } from '../components/badges.jsx';
 import { RequestForm } from '../components/DocumentForms.jsx';
-import { useSteps } from '../components/useSteps.jsx';
+import { useSteps } from '../../../shared/ui/useSteps.jsx';
 
 const columns = [
   { key: 'number', label: 'Request' },

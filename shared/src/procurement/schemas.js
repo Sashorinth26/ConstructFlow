@@ -1,4 +1,4 @@
-// Which input the supplier form allows (D100, D102). Owner: M1.
+// Which input the supplier (D100, D102) and requisition forms allow. Owner: M1.
 import { z } from 'zod';
 
 import { cleanEmail, EMAIL_MESSAGE, isEmail } from '../email.js';
@@ -24,4 +24,41 @@ export const supplierSchema = z.strictObject({
     .array(z.enum(Object.keys(MATERIAL_CATEGORIES)))
     .min(1, 'Choose at least one category.')
     .refine((list) => new Set(list).size === list.length, 'Choose each category once.'),
+});
+
+// Requisitions (M1.2). Quantities travel as text; the server reads them with the unit of
+// the material.
+const id = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid ID.');
+const chosen = (message) => z.string().regex(/^[0-9a-f]{24}$/, message);
+const quantity = z.string().trim().min(1, 'Enter the quantity.').max(30, 'This is too long.');
+const day = z.iso.date('Enter a date.');
+const lines = (line) => z.array(line).min(1, 'Add at least one line.').max(20, 'At most 20 lines.');
+
+// The material of a line comes from its request line; if it is sent, it must be the same.
+const siteLine = z.strictObject({
+  siteRequestLineId: chosen('Choose a line of the request.'),
+  materialId: id.optional(),
+  quantity,
+});
+const refillLine = z.strictObject({ materialId: chosen('Choose a material.'), quantity });
+
+// No warehouse: the server takes the supply warehouse of the site request (D122).
+export const siteRequisitionSchema = z.strictObject({
+  sourceType: z.literal('SITE_REQUEST'),
+  siteRequestId: chosen('Choose a site request.'),
+  requiredDate: day,
+  lines: lines(siteLine),
+});
+export const refillRequisitionSchema = z.strictObject({
+  sourceType: z.literal('REPLENISHMENT'),
+  warehouseId: chosen('Choose a warehouse.'),
+  requiredDate: day,
+  lines: lines(refillLine),
+});
+export const requisitionSchema = z.discriminatedUnion('sourceType', [siteRequisitionSchema, refillRequisitionSchema]);
+// The source and its site request do not change. The warehouse only of a refill.
+export const requisitionChangeSchema = z.strictObject({
+  warehouseId: id.optional(),
+  requiredDate: day,
+  lines: lines(z.union([siteLine, refillLine])),
 });

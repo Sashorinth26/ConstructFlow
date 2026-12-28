@@ -1,7 +1,7 @@
-// Small parts used by both site documents (design/09). Owner: M3.
+// Small parts used by the documents with lines of every module (design/09). Owner: M1.
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
-import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../common/errors/errors.js';
+import { AppError, ConflictError, NotFoundError, ValidationError } from '../errors/errors.js';
 
 // Refusals that are a repeated click, or are already logged where they are made.
 const NOT_LOGGED = ['WRONG_STATUS', 'OLD_VERSION', 'NOT_ALLOWED', 'SAME_PERSON', 'NOT_FOUND', 'KEY_REUSED', 'NOT_LOGGED_IN'];

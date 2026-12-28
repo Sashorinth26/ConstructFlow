@@ -1,11 +1,11 @@
-// What the details pages of both documents do with a step: ask, send it once, and load the
+// What the details page of a document does with a step: ask, send it once, and load the
 // record again when somebody else was faster. Owner: M3.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog.jsx';
-import { ReasonDialog } from '../../../shared/ui/ReasonDialog.jsx';
+import { ConfirmDialog } from './ConfirmDialog.jsx';
+import { ReasonDialog } from './ReasonDialog.jsx';
 
 // steps: { name: { title, message, label, reason, done, leave } }.
 // send(name, reason, key) does the call. listPath: where a deleted draft leads.

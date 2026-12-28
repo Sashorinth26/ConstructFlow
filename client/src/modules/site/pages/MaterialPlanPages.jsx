@@ -16,7 +16,7 @@ import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
 import { planApi } from '../api/documentApi.js';
 import { PlanStatus } from '../components/badges.jsx';
 import { PlanForm } from '../components/DocumentForms.jsx';
-import { useSteps } from '../components/useSteps.jsx';
+import { useSteps } from '../../../shared/ui/useSteps.jsx';
 
 const columns = [
   { key: 'number', label: 'Plan' },

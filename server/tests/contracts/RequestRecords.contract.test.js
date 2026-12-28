@@ -16,12 +16,13 @@ const database = contractDatabase();
 
 // The same line, as the real service keeps it.
 async function real({ lines: [line] }) {
-  const { siteRequestLineId, siteRequestId, requestStatus, siteId, projectId, warehouseId, materialId, unit, ...more } = line;
+  const { siteRequestLineId, siteRequestId, requestStatus, siteId, projectId, warehouseId, materialId, unit, requestNumber, ...more } = line;
   void unit;
   await database.save('siteRequests', 'siteRequestId', [
     {
       siteRequestId,
       status: requestStatus,
+      number: requestNumber,
       version: 1,
       siteId: id(siteId),
       projectId: id(projectId),
@@ -40,7 +41,8 @@ const request = (more) => ({
   siteRequestLineId: LINE, siteRequestId: REQUEST, requestStatus: 'APPROVED', siteId: SITE, projectId: PROJECT,
   warehouseId: WAREHOUSE, materialId: MATERIAL, unit: 'BAG', requestedQuantity: 200_000, expectedUnitPriceCents: 192_000,
   requisitionedQuantity: 0, reservedQuantity: 80_000, dispatchedQuantity: 0, receivedQuantity: 0,
-  lostQuantity: 0, broughtBackQuantity: 0, closedQuantity: 0, ...more,
+  lostQuantity: 0, broughtBackQuantity: 0, closedQuantity: 0, requestNumber: 'SR-2026-0001',
+  material: { code: 'MAT-0001', name: 'Cement', unit: 'BAG', decimals: 0 }, ...more,
 });
 
 describe.each(implementations)('RequestRecords (%s)', (_name, make) => {
@@ -54,6 +56,7 @@ describe.each(implementations)('RequestRecords (%s)', (_name, make) => {
     const { service } = await given();
     expect(await service.getLine(LINE)).toMatchObject({
       projectId: PROJECT, siteId: SITE, requestedQuantity: 200_000, reservedQuantity: 80_000, shortageQuantity: 120_000,
+      requestNumber: 'SR-2026-0001', material: { code: 'MAT-0001', name: 'Cement', unit: 'BAG', decimals: 0 },
     });
     await expect(service.getLine(NOTHING)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });

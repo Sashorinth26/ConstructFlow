@@ -415,6 +415,10 @@ The user requires learning guides that are maintained together with the code (20
 | ID | Question | Why it matters | Decision | Status |
 |---|---|---|---|---|
 | D121 | A user has two roles on different projects. Which figures do they see? (F078) | The role on one project showed the figures of another | A cost or budget figure is sent only when a role that gives that permission also has this record in its scope. `finance.cost.read` and `finance.budget.read` are checked separately, each with its own roles. One shared check, `ScopeService.allows`, used for requests, budgets and the audit log | **ACCEPTED** |
+| D122 | Where are goods for a site request delivered? | Two different warehouses for one need would break the link to the request and its reservation | Always to the supply warehouse of that site request. The server sets it and never takes it from the client; the form only shows it. A refill chooses its warehouse. Decided by the user | Accepted |
+| D123 | Free stock arrives after a request was approved with a shortage. May the shortage still be requisitioned? | The shortage is saved at approval; newer stock is not reserved for the request | Yes. The available stock of the delivery warehouse is shown beside each line to the person who prepares and the person who approves. The free stock stays unreserved (F081): ask the user about it before material issues are built. Decided by the user | Accepted |
+| D124 | What does approving a requisition check and show? | The budget is already checked at request approval and will be checked when an order is issued | No budget check. A requisition shows no price and no budget figure. Every step sends the version (D112); submit, reject and cancel also use a repeat key. Exports come later (F073). Accepted by the user | Accepted |
+| D125 | Does a user who is only a project manager see refill requisitions? | A refill has no project (D13) | No. Accepted by the user | Accepted |
 
 ## D. Only people outside this project can answer
 

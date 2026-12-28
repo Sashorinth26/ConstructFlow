@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:46` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:48` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -376,7 +376,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m3/plans-requests`, not merged) | Yes, except revisions | not merged yet |
+| Yes | Yes (pull request 14) | Yes, except revisions | pull request 14 |
 
 - **Problem:** Sites ask for material without a plan, so overuse is not noticed.
 - **Why we need it:** You can measure variance only if there is a plan.
@@ -479,7 +479,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** Tested, not yet merged. Tests: `server/tests/api/siteRequests.test.js` ("material plans"), `e2e/requests.spec.js`.
+**State:** Tested and merged (pull request 14). Tests: `server/tests/api/siteRequests.test.js` ("material plans"), `e2e/requests.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
@@ -493,13 +493,13 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m3/plans-requests`, not merged) | Yes, up to approval, close and cancel | not merged yet |
+| Yes | Yes (pull request 14) | Yes, up to approval, close and cancel | pull request 14 |
 
 - **Problem:** Urgent phone requests are lost or repeated.
 - **Why we need it:** A request starts the complete ConstructFlow process.
 - **How to use it:** Choose the plan, warehouse, date and quantity. Submit. The project manager approves.
 
-**What is built:** draft, submit, approve, return, cancel and close. Nothing is bought, sent or received yet (F076, F071).
+**What is built:** draft, submit, approve, return, cancel and close. A shortage can be requisitioned (M1.2); nothing is ordered, sent or received yet (F071).
 
 **Rules and calculations.** A request takes its lines from one approved plan and never more than the plan has left, not even with a reason (D120). The plan quantity is taken at **submit** and given back by return or cancel; close gives back what is not delivered (D117). The manager approves the full quantity or rejects with a reason. Both submissions stay in the history (D65). Approval needs an approved budget (D64), checks what is left of it, reserves the stock there is and saves the rest as a shortage, all in one transaction. The expected price is the latest purchase price, else the opening stock cost (D119); for a material never bought the manager types an estimate (D54). Closing releases what is still reserved. Priority is Normal or Urgent (D119).
 
@@ -591,7 +591,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Other modules**
 
-- It calls: `BudgetRecords.checkAndHold` (M4), `CostingService.getExpectedPrice` (M4), `StockRecords.reserve` and `release` (M2). RequisitionRecords.endClaims (M1, not built) comes with requisitions.
+- It calls: `BudgetRecords.checkAndHold` (M4), `CostingService.getExpectedPrice` (M4), `StockRecords.reserve` and `release` (M2). `RequisitionRecords.endClaims` (M1) at close.
 - It is called by: M1 and M2 use `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.addDispatched`.
 
 **Transaction.** Request, reservation, budget check and audit together. If one part fails, everything is cancelled.
@@ -602,17 +602,17 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** Tested, not yet merged. Tests: `server/tests/api/siteRequests.test.js`, `server/tests/contracts/RequestRecords.contract.test.js`, `client/src/tests/siteRequests.test.jsx`, `e2e/requests.spec.js`.
+**State:** Tested and merged (pull request 14). Tests: `server/tests/api/siteRequests.test.js`, `server/tests/contracts/RequestRecords.contract.test.js`, `client/src/tests/siteRequests.test.jsx`, `e2e/requests.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
-| The lines | `#lines`, `server/src/modules/site/actions/SiteRequestActions.js:196` | Each line comes from a line of the plan and fits what is left |
-| Take from the plan | `#holdPlan`, `server/src/modules/site/actions/SiteRequestActions.js:309` | At submit. Two submits of one plan conflict in the database, so the second sees what the first took |
-| Give back | `#releasePlan`, `server/src/modules/site/actions/SiteRequestActions.js:327` | Return, cancel and close. Never more than the line still holds |
-| Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:389` | The expected price of each line, or the typed estimate |
-| Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:412` | Budget, price, reservation, shortage and audit entry, or nothing |
-| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:448` | Releases the reservation once |
-| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:153` | Undelivered quantity times expected price |
+| The lines | `#lines`, `server/src/modules/site/actions/SiteRequestActions.js:198` | Each line comes from a line of the plan and fits what is left |
+| Take from the plan | `#holdPlan`, `server/src/modules/site/actions/SiteRequestActions.js:311` | At submit. Two submits of one plan conflict in the database, so the second sees what the first took |
+| Give back | `#releasePlan`, `server/src/modules/site/actions/SiteRequestActions.js:329` | Return, cancel and close. Never more than the line still holds |
+| Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:391` | The expected price of each line, or the typed estimate |
+| Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:414` | Budget, price, reservation, shortage and audit entry, or nothing |
+| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:450` | Ends the claims of requisitions and releases the reservation, once |
+| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:155` | Undelivered quantity times expected price |
 
 **Who sees a price.** Only a role with `finance.cost.read` that also covers this request (D121). A site engineer, storekeeper or warehouse manager gets no price from any address. A site engineer of project A who is also project manager of project B sees prices on B only. The budget left needs `finance.budget.read` in the same way. Each is asked with `ScopeService.allows`.
 

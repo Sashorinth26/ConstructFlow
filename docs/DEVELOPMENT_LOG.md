@@ -367,3 +367,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Done:** `ScopeService.allows`, used by site requests, budgets and the audit log (F078). The weak test searches by the right field (F079). F080 recorded for purchase orders, not changed.
 - **Checked:** the new tests failed before the fix (7) and pass after it; with the scope part switched off, 8 failed. No permission or role changed, no test weakened. Final checks: see `AUTOMATED_TEST_RESULTS.md`.
 - **Not done:** no manual test. The pull request is not merged.
+
+## 2026-12-27: Purchase requisitions (M1.2)
+
+- **Phase:** 2 (request to requisition; RFQ and orders are not started)
+- **Member:** M1 (requisitions), M3 (closing calls `endClaims`; `getLine` also gives the material and request number; shared form and step helpers moved to `client/src/shared/ui/`), M2 (read only). Sashorinth Nimalanathan set the task, decided D122 and D123 and accepted D124 and D125; Claude Code wrote the code, tests and documents.
+- **Done:** draft, edit, delete, submit, approve, return and cancel for site requests and refills; claim and release of the shortage; `endClaims`, `getUnorderedRefill`, `getCheckFigures` with contract tests; list, form and details pages.
+- **Found while building:** the form asked a wrong stock address and hid the failure; the pretend server of the component test accepted it and only the browser test caught it. Fixed, and the component now says when the stock cannot be loaded.
+- **Switch-off checks:** 29 rules, each caught by a test. One first attempt was not a valid check (the shared scope check refuses a record that leaves out a place), so the real line was switched off instead. An unreachable second "request closed" check was removed.
+- **Checked (280cbf4):** lint, `docs:check`, build, audit (0) pass; `npm test` 1159 passed, 2 skipped; browser tests 30 passed.
+- **Not done:** no manual test; RFQ, quotations, orders, export; F081 to be asked before material issues. The pull request is not merged.
+

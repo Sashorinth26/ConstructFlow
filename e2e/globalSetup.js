@@ -106,7 +106,8 @@ async function addStaff(services, actor, users, { key, name, roles, places }) {
 }
 
 // For the plan and request journey, one set for each browser: an active project with an
-// approved budget, a material with 80 in stock, a site engineer and a project manager.
+// approved budget, a material with 80 in stock, a site engineer, a project manager, a
+// procurement officer and a procurement manager.
 async function addRequestData(connection, services, actor, users) {
   const id = (value) => new mongoose.Types.ObjectId(value);
   const [warehouse] = await connection.db.collection('warehouses').find({ name: 'Central store' }).toArray();
@@ -163,6 +164,8 @@ async function addRequestData(connection, services, actor, users) {
     for (const staff of [
       { key: `planner.${browser}`, name: 'Sahan Planner', roles: ['SE'], places: { siteIds: [site] } },
       { key: `lead.${browser}`, name: 'Lakmini Lead', roles: ['PJ'], places: { projectIds: [project.id] } },
+      { key: `officer.${browser}`, name: 'Ishara Officer', roles: ['PO'], places: {} },
+      { key: `chief.${browser}`, name: 'Ramesh Chief', roles: ['PM'], places: {} },
     ]) {
       await addStaff(services, actor, users, staff);
     }

@@ -14,12 +14,12 @@ Tests a person performs on the running system. Since D114 the user does them whe
 
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
-| M1 | 13 | 0 | 0 | 4 | 17 |
+| M1 | 20 | 0 | 0 | 3 | 23 |
 | M2 | 15 | 0 | 0 | 2 | 17 |
 | M3 | 30 | 0 | 0 | 2 | 32 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 84 | 0 | 0 | 10 | 94 |
+| All | 91 | 0 | 0 | 9 | 100 |
 
 ## Test users and sample data
 
@@ -1397,6 +1397,106 @@ Tests a person performs on the running system. Since D114 the user does them whe
 - Problems found:
 - Retest result:
 
+## Requisitions (M1, with M2 and M3)
+
+### MT-REQN-01: Requisition the shortage of a site request
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D57, D122
+- Role: Procurement officer
+- Preconditions and data: An approved request for 200 bags with 80 reserved and 120 short.
+- Steps:
+  1. Open Requisitions and press Add requisition
+  2. Choose the site request
+  3. Check the lines and the delivery warehouse, give a date and save
+  4. Submit
+- Expected: The line is filled with 120. The warehouse is shown and cannot be changed. After submit the request shows 0 short. Nothing shows as ordered and no price is shown.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQN-02: Never more than is short
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D57
+- Role: Procurement officer
+- Preconditions and data: 120 bags short.
+- Steps:
+  1. Try to save 121
+  2. Save two drafts of 70
+  3. Submit both
+- Expected: 121 is refused at the line. The second submit is refused and says 50 is still short.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQN-03: Return, submit again, cancel
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D57, D112
+- Role: Procurement manager, then Procurement officer
+- Preconditions and data: A submitted requisition for 120.
+- Steps:
+  1. Return it with a reason
+  2. Look at the site request
+  3. Submit again, approve, then cancel with a reason
+  4. Look at the site request
+- Expected: After return and after cancel the request shows 120 short again, once. The history shows each step.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQN-04: Who prepared cannot approve; who sees what
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D124, D125
+- Role: Procurement manager who is also procurement officer; Project manager; Warehouse manager
+- Preconditions and data: A refill and a site requisition.
+- Steps:
+  1. Submit and try to approve your own
+  2. Open the list as project manager
+  3. Open the list as a warehouse manager of another warehouse
+- Expected: No Approve button for your own. The project manager sees no refill. The other warehouse sees neither. No price or budget figure anywhere.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQN-05: Closing the site request ends the claim
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D58
+- Role: Project manager, then Procurement manager
+- Preconditions and data: An approved requisition for an open request.
+- Steps:
+  1. Close the site request
+  2. Open the requisition
+- Expected: It says the site request is closed, holds 0 of the shortage and cannot be approved. It can still be cancelled.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-REQN-06: Refill, hold and inactive records
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D13, D61, D62
+- Role: Warehouse manager
+- Preconditions and data: A project on hold and a material that can be deactivated.
+- Steps:
+  1. Make a refill for your warehouse and submit it
+  2. Try to submit a requisition of the project on hold
+  3. Deactivate a material and try to submit a requisition with it
+  4. Use a phone screen for the form
+- Expected: The refill is accepted. The other two are refused with a clear message. The form fits the phone and shows the available stock.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
 ## Complete flow from site request to payment (not built)
 
 ### MT-FLOW-01: Material plan and site request
@@ -1422,14 +1522,13 @@ Tests a person performs on the running system. Since D114 the user does them whe
 - Role: Procurement officer
 - Preconditions and data: All the earlier steps of this section.
 - Steps:
-  1. Do the step on its screen
-  2. Check the figures of each module it touches
+  1. Do MT-FLOW-01, then requisition the 120 short bags and submit
+  2. Approve as another user and check the site request
 - Expected: A requisition takes the 120 short bags and is approved.
 - Actual result:
-- Status: Blocked
+- Status: Not Tested
 - Problems found:
 - Retest result:
-- Note: The feature does not exist yet.
 
 ### MT-FLOW-03: Quotations and purchase order
 

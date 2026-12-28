@@ -76,7 +76,7 @@ The server adds the material, unit, warehouse, number and status by itself.
 |---|---|---|---|
 | `GET /requisitions` | `procurement.requisition.read` |  | List, search, filter, page |
 | `GET /requisitions/:id` | `procurement.requisition.read` |  | Details |
-| `POST /requisitions` | `procurement.requisition.prepare` | sourceType, siteRequestId, warehouseId, requiredDate, lines[siteRequestLineId, materialId, quantity] | Create draft |
+| `POST /requisitions` | `procurement.requisition.prepare` | SITE_REQUEST: sourceType, siteRequestId, requiredDate, lines[siteRequestLineId, materialId optional, quantity]; no warehouse, the server takes the supply warehouse (D122). REPLENISHMENT: sourceType, warehouseId, requiredDate, lines[materialId, quantity] | Create draft |
 | `PATCH /requisitions/:id` | `procurement.requisition.prepare` | changed fields, version | Edit draft |
 | `DELETE /requisitions/:id` | `procurement.requisition.prepare` | version | Delete a draft that was never submitted |
 | `POST /requisitions/:id/submit` | `procurement.requisition.prepare` |  | DRAFT to SUBMITTED. Key |
@@ -620,7 +620,7 @@ Names: `...Id` is an ID, `...Quantity` and `quantity` are whole thousandths, `..
 | `TransitRecords.getCheckFigures` | | onTheWay: materialId, quantity |
 | `ProjectRecords.requireActiveProject` | projectId, { allowOnHold } | projectId, code, name |
 | `ProjectRecords.requireActiveSite` | siteId, { allowCorrection, allowOnHold } | siteId, projectId, siteName, projectName |
-| `RequestRecords.getLine` | siteRequestLineId | the line's fields in `04_DATA_MODEL.md` with siteRequestId, requestStatus, siteId, projectId, warehouseId, and shortageQuantity |
+| `RequestRecords.getLine` | siteRequestLineId | the line's fields in `04_DATA_MODEL.md` with its material, siteRequestId, requestNumber, requestStatus, siteId, projectId, warehouseId, and shortageQuantity |
 | `RequestRecords.addRequisitioned`, `removeRequisitioned`, `addReserved`, `removeReserved` | siteRequestLineId, quantity | shortageQuantity |
 | `RequestRecords.addDispatched` | siteRequestLineId, quantity | openQuantity: still to be sent |
 | `RequestRecords.addReceived` | siteRequestLineId, quantity | openQuantity: still on the way |

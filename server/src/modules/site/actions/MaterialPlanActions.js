@@ -6,7 +6,7 @@ import { Quantity } from '@constructflow/shared/src/quantity.js';
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError } from '../../../common/errors/errors.js';
 import { materialPlanModel } from '../models/materialPlan.model.js';
-import { fieldError, logged, readRecord, returned, saved, stale, text, workedOn } from './shared.js';
+import { fieldError, logged, readRecord, returned, saved, stale, text, workedOn } from '../../../common/records/documentParts.js';
 
 const PERCENT = /^([0-9]{1,3})(?:\.([0-9]{1,2}))?$/;
 
