@@ -14,12 +14,12 @@ Tests a person performs on the running system. Since D114 the user does them whe
 
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
-| M1 | 24 | 0 | 0 | 3 | 27 |
+| M1 | 30 | 0 | 0 | 3 | 33 |
 | M2 | 15 | 0 | 0 | 2 | 17 |
 | M3 | 30 | 0 | 0 | 2 | 32 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 95 | 0 | 0 | 9 | 104 |
+| All | 101 | 0 | 0 | 9 | 110 |
 
 ## Test users and sample data
 
@@ -1561,6 +1561,105 @@ Tests a person performs on the running system. Since D114 the user does them whe
   3. Close the site request and try to send
   4. Cancel the RFQ
 - Expected: Each send is refused with a clear message. Cancelling works. No new RFQ can be started for the closed request.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+## Supplier quotations and comparison (M1)
+
+### MT-QT-01: Enter and record a quotation
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D137, D140
+- Role: Procurement officer
+- Preconditions and data: A sent RFQ with two lines and three invited suppliers.
+- Steps:
+  1. Add a quotation with a price and discount for each line and a delivery charge
+  2. Try a price of 0, a discount of 100 and 366 delivery days
+  3. Record it
+  4. Try to enter a second one for the same supplier; withdraw the first and enter a new one
+- Expected: The total shown before and after saving is the same and correct. Wrong values are refused beside their fields. Only one quotation for a supplier at a time.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-QT-02: Comparison and scores
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D08, D25, D26, D51
+- Role: Procurement officer, then procurement manager
+- Preconditions and data: A sent RFQ of 120 bags. Offers 1,950 (5 days), 1,900 (7 days), 1,920 (3 days); ratings can only be "New" until evaluations exist.
+- Steps:
+  1. Record the three offers
+  2. Read the scores, parts, total and rank
+  3. As procurement manager try to change the weights
+  4. Add one offer after the answer-by date
+- Expected: Each score equals price + delivery + quality and the best is first. The weights are fixed after the first recording. The late offer is marked "Late", every supplier "New".
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-QT-03: Select an offer
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D138, D139
+- Role: Procurement officer
+- Preconditions and data: Three recorded offers.
+- Steps:
+  1. Select the second offer without a reason, then with one
+  2. Open the RFQ and the other quotations
+  3. Try a new RFQ for the same requisition line
+- Expected: A reason is required. The RFQ is Closed, the others "Not selected", the saved score and rank stay visible. The line cannot be asked again.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-QT-04: Selecting is new work
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D58, D61, D62
+- Role: Procurement officer
+- Preconditions and data: A recorded offer of a site requisition.
+- Steps:
+  1. Put the project on hold and try to select
+  2. Deactivate the material, then the warehouse, then the supplier, trying each time
+  3. Close the site request and try to select
+- Expected: Each is refused with a clear message and nothing changes.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-QT-05: Who sees quotations and prices
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D113; design/03
+- Role: Finance manager, administrator, storekeeper
+- Preconditions and data: A selected quotation.
+- Steps:
+  1. As finance manager open Quotations and one quotation
+  2. As administrator open the audit log entries of quotations
+  3. As storekeeper type the address /quotations
+- Expected: The finance manager reads the offer and comparison without the RFQ menu and without buttons. The administrator sees no price. The storekeeper is refused.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-QT-06: Phone width
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: design/06
+- Role: Procurement officer
+- Preconditions and data: A sent RFQ with two offers.
+- Steps:
+  1. At phone width add a quotation and record it
+  2. Read the comparison and select
+- Expected: Nothing needs sideways scrolling; every value has its label; buttons can be pressed.
 - Actual result:
 - Status: Not Tested
 - Problems found:

@@ -432,6 +432,24 @@ The user requires learning guides that are maintained together with the code (20
 | D131 | May the due date of an RFQ be in the past? | A supplier cannot answer by a day that is over | No. Creating, changing the date and sending are refused if it is before today in Sri Lanka (D37). Today is allowed. Chosen by the user | **ACCEPTED** |
 | D132 | May a supplier be invited whose categories do not include the materials of the lines? | Categories may be incomplete | Yes, any active supplier. The form shows each supplier's categories and marks those that match no chosen line. Chosen by the user | **ACCEPTED** |
 
+## Accepted: choices made while building requests for quotation (user, 2026-12-28)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D133 | May a scoring weight have decimals? | Weights must total exactly 100 | No, whole numbers only. Proposed in pull request 16, accepted by the user | **ACCEPTED** |
+| D134 | How many suppliers may one RFQ invite at most? | D129 gave only the lowest number | 20. Proposed in pull request 16, accepted by the user | **ACCEPTED** |
+| D135 | Until when may the weights of a sent or closed RFQ be changed? | D25 locks them at the first quotation | Until the first quotation is recorded, also after sending or closing. Proposed in pull request 16, accepted by the user | **ACCEPTED** |
+| D136 | A supplier on a draft RFQ becomes inactive. What happens to the draft? | Inactive blocks new work only (D61) | The draft keeps the supplier, but cannot be sent with them. Proposed in pull request 16, accepted by the user | **ACCEPTED** |
+
+## Accepted: supplier quotations (user, 2026-12-28)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D137 | When may a quotation be recorded? | A supplier may answer late | Only while its RFQ is SENT. After the due date it is still accepted and marked "Late". Decided by the user | **ACCEPTED** |
+| D138 | What does selecting a quotation change? | The same need could be asked or bought twice | It closes the RFQ in the same transaction. The other RECORDED quotations become NOT_SELECTED. A requisition line with a selected quotation cannot be in a new RFQ. Selection is possible from a SENT or CLOSED RFQ, and is refused if one of its lines is in another open RFQ or already has a selected quotation. Decided by the user | **ACCEPTED** |
+| D139 | Can a selection be undone? | A wrong selection would block the lines | No. Before an order exists, the procurement manager can cancel the requisition. A selected quotation of a cancelled requisition can never become an order. Decided by the user | **ACCEPTED** |
+| D140 | Which values may a quotation hold? | A free or impossible offer would distort the score | Unit price above 0; discount from 0 to below 100 percent; delivery 1 to 365 whole days; delivery charge 0 or more. Decided by the user | **ACCEPTED** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

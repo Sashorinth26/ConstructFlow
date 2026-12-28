@@ -1,7 +1,7 @@
 # ConstructFlow master system guide
 
 **For:** all four members, also with little programming knowledge.
-**State on 2026-12-26:** the foundation (F1 to F16, IC1), the users page, materials and warehouses are Implemented. Projects, sites and phases are Implemented (pull request 11). **Closing a site is only partly checked** (F058 to F062). Suppliers, opening stock, stock levels and the stock value report are Implemented (pull request 12). Project budgets (without overrides) are Implemented (pull request 13). Purchase requisitions (M1.2, pull request 15) are Implemented; requests for quotation (M1.3) are built on `m1/rfqs`, not merged. There are no orders, receiving or payment features. Sections change to "Implemented" and "Tested" as the code is built.
+**State on 2026-12-26:** the foundation (F1 to F16, IC1), the users page, materials and warehouses are Implemented. Projects, sites and phases are Implemented (pull request 11). **Closing a site is only partly checked** (F058 to F062). Suppliers, opening stock, stock levels and the stock value report are Implemented (pull request 12). Project budgets (without overrides) are Implemented (pull request 13). Purchase requisitions (M1.2, pull request 15) are Implemented; requests for quotation (M1.3, pull request 16) are Implemented; supplier quotations and comparison (M1.4) are built on `m1/quotations`, not merged. There are no orders, receiving or payment features. Sections change to "Implemented" and "Tested" as the code is built.
 **Owned by:** the whole team. Each change needs one more member's approval. **For now** one person develops (D69): that person reviews each pull request, and automatic checks replace the second approval.
 
 **Contents:** 1 Purpose, 2 Components, 3 Technology, 4 Architecture, 5 Folders, 6 Website and server, 7 Database, 8 Business workflow, 9 Connections between components, 10 Shared services, 11 Login and permissions, 12 OOP, 13 Errors, 14 Transactions, 15 GitHub, 16 Install and run, 17 Testing, 18 Demonstration, 19 Viva, 20 Word list, 21 Progress board
@@ -368,7 +368,9 @@ sequenceDiagram
 
 **Built so far** (pull request 15): all of this connection, with the real services, tested in `server/tests/api/requisitions.test.js`. The warehouse of a site requisition is the supply warehouse of the request (D122).
 
-**Requests for quotation (M1.3, on `m1/rfqs`)** use no new connection method and change no other module's data. Sending one asks `ProjectRecords.lockActiveSite`, `StockRecords.lockWarehouse` and `MaterialRecords.requireActive` again, inside its transaction. Each change also writes a counter on the requisition, so it cannot pass a cancellation or the closing of the site request (`endClaims` writes the same record).
+**Requests for quotation (M1.3, pull request 16)** use no new connection method and change no other module's data. Sending one asks `ProjectRecords.lockActiveSite`, `StockRecords.lockWarehouse` and `MaterialRecords.requireActive` again, inside its transaction. Each change also writes a counter on the requisition, so it cannot pass a cancellation or the closing of the site request (`endClaims` writes the same record).
+
+**Supplier quotations (M1.4, on `m1/quotations`)** add no connection method either. Selecting asks `ProjectRecords.lockActiveSite`, `StockRecords.lockWarehouse` and `MaterialRecords.requireActive` inside its transaction. Two shared parts changed: `Money.lessPercent` (M4 guide, 1.3) calculates a discount, and `AuditRedactor` now also removes quotation prices and the typed reason from audit entries for a reader without `procurement.quotation.read` (`server/src/modules/procurement/reports/quotationAuditRule.js`).
 
 ### I3 Issue a purchase order
 
@@ -1010,7 +1012,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 50): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 52): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1303,8 +1305,8 @@ Update this table when a feature changes state. Details are in the member guides
 |---|---|---|---|
 | M1.1 Suppliers | Yes | Yes, without performance | Yes, the built part |
 | M1.2 Requisitions | Yes | Yes, without ordering | Yes, automated |
-| M1.3 RFQs | Yes | No (on `m1/rfqs`, not merged) | Yes, automated |
-| M1.4 Quotations | Yes | No | No |
+| M1.3 RFQs | Yes | Yes (pull request 16) | Yes, automated |
+| M1.4 Quotations | Yes | No (on `m1/quotations`, not merged) | Yes, automated |
 | M1.5 Purchase orders | Yes | No | No |
 | M1.6 Supplier evaluations | Yes | No | No |
 | M2.1 Materials | Yes | Yes | Yes |
