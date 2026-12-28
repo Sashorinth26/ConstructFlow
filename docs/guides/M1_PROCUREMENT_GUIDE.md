@@ -490,7 +490,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m1/rfqs`, not merged) | Yes, without quotations, comparison and export | not merged yet |
+| Yes | No (on `m1/rfqs`, not merged) | Yes, without quotations, comparison and export | 7a0ef6a, not merged |
 
 An **RFQ** (request for quotation) asks suppliers for their prices.
 

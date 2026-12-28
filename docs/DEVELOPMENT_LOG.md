@@ -386,3 +386,6 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Done:** first, the refill draft fault (F084) and the longer time limit of the GitHub job (F085). Then create, edit, delete, send, close and cancel of RFQs, the weights, list, form and details pages, and the RFQs on the requisition page. An RFQ claims no quantity and holds no price.
 - **Choices made by Claude Code, not by the user:** weights are whole numbers; at most 20 suppliers; weights can still be changed on a sent or closed RFQ until a quotation exists; a draft keeps an invited supplier who became inactive, but cannot be sent with them.
 - **Not done:** quotations, comparison, orders, export; no manual test. The pull request is not merged.
+- **Switch-off checks:** 21 rules, each caught by a test. Two first attempts were not real switch-offs (the database library still wrote the locked record; the version is checked twice), so they were repeated properly.
+- **Found while looking at the screens:** the history showed internal names for sending and weights; fixed.
+- **Checked (7a0ef6a):** see `AUTOMATED_TEST_RESULTS.md`.
