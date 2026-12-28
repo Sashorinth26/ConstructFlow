@@ -6,7 +6,6 @@ import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuditService } from '../../src/common/audit/AuditService.js';
-import { MaterialRecords } from '../../src/modules/inventory/index.js';
 import { SupplierRecords } from '../../src/modules/procurement/index.js';
 import { ADMIN, startAuthApp } from '../setup/authApp.js';
 
@@ -134,8 +133,6 @@ const done = async (rfq, action) => {
   expect(answer.status, answer.text).toBe(200);
   return answer.data;
 };
-const edit = async (rfq, changes, as = users.PO) =>
-  send('PATCH', `/rfqs/${rfq.id}`, as, { version: await version('rfqs', rfq.id), ...changes });
 const weights = async (rfq, values, as = users.PM) =>
   send('PUT', `/rfqs/${rfq.id}/weights`, as, {
     version: await version('rfqs', rfq.id),
