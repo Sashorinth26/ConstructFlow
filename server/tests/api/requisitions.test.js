@@ -363,6 +363,9 @@ describe('the approved example: 200 asked, 80 reserved, 120 requisitioned', () =
       expect((await done(submitted, 'reject')).status).toBe('DRAFT');
       expect((await done(approved, 'cancel')).status).toBe('CANCELLED');
       expect(await bought(request)).toBe(0);
+      // A draft that was never submitted can also be cancelled or deleted (D126).
+      await must(200, 'DELETE', `/requisitions/${draft.id}`, users.PO, { version: await version('requisitions', draft.id) });
+      expect(await one('requisitions', draft.id)).toBeNull();
     });
 
     it('keeps the claims when closing fails at the last step', async () => {
@@ -558,6 +561,26 @@ describe('rules of a requisition', () => {
     await done(waiting, 'reject');
     await done(draft, 'cancel');
     expect(await bought(request)).toBe(0);
+  });
+
+  it('keeps an unchanged inactive warehouse and material of a draft; a new one must be active (D61)', async () => {
+    const draft = await create(refillBody());
+    const edit = async (body) =>
+      send('PATCH', `/requisitions/${draft.id}`, users.PO, { version: await version('requisitions', draft.id), ...body });
+    const lines = (material) => [{ materialId: material.id, quantity: '7' }];
+    await db('warehouses').updateOne({ _id: oid(central.id) }, { $set: { active: false } });
+    await db('materials').updateOne({ _id: oid(cement.id) }, { $set: { active: false } });
+
+    // The form sends the warehouse and the lines, changed or not.
+    const kept = await edit({ warehouseId: central.id, requiredDate: '2027-02-01', lines: lines(cement) });
+    expect(kept.status, kept.text).toBe(200);
+    expect((await act(draft, 'submit')).error.code).toBe('WRONG_STATUS');
+
+    // A newly chosen one must be active.
+    await db('materials').updateOne({ _id: oid(sand.id) }, { $set: { active: false } });
+    expect((await edit({ lines: lines(sand) })).error.code).toBe('WRONG_STATUS');
+    await db('warehouses').updateOne({ _id: oid(north.id) }, { $set: { active: false } });
+    expect((await edit({ warehouseId: north.id })).error.code).toBe('WRONG_STATUS');
   });
 
   it('refuses a new refill for an inactive warehouse or material, but an old draft can be edited', async () => {

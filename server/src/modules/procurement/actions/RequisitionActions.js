@@ -243,10 +243,11 @@ export class RequisitionActions {
       this.#requireRequestOpen(before);
       const set = { updatedBy: actor.id };
       if (requiredDate) set.requiredDate = requiredDate;
-      if (warehouseId) {
-        if (before.sourceType === 'SITE_REQUEST') {
-          throw fieldError('warehouseId', 'Goods for a site request go to its supply warehouse.');
-        }
+      if (warehouseId && before.sourceType === 'SITE_REQUEST') {
+        throw fieldError('warehouseId', 'Goods for a site request go to its supply warehouse.');
+      }
+      // The warehouse the draft already has may stay when it became inactive (D61).
+      if (warehouseId && warehouseId !== String(before.warehouseId)) {
         await this.#scope.require(actor, placesOf({ warehouseId }));
         await this.#stock.requireActiveWarehouse(warehouseId);
         set.warehouseId = warehouseId;
