@@ -420,6 +420,18 @@ The user requires learning guides that are maintained together with the code (20
 | D124 | What does approving a requisition check and show? | The budget is already checked at request approval and will be checked when an order is issued | No budget check. A requisition shows no price and no budget figure. Every step sends the version (D112); submit, reject and cancel also use a repeat key. Exports come later (F073). Accepted by the user | Accepted |
 | D125 | Does a user who is only a project manager see refill requisitions? | A refill has no project (D13) | No. Accepted by the user | Accepted |
 
+## Accepted: requests for quotation (user, 2026-12-28)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D126 | May a draft requisition of a closed site request be edited? | Nothing more may be bought for a closed request (D58) | No. It can be cancelled, or deleted if it was never submitted. Decided by the user | **ACCEPTED** |
+| D127 | May a requisition line be in two requests for quotation? | The same need could be asked and ordered twice | It is in at most one open RFQ (DRAFT or SENT). After that RFQ is closed or cancelled, the line may be asked again. Decided by the user | **ACCEPTED** |
+| D128 | May a requisition with an open RFQ be cancelled? | Suppliers would price something that is no longer wanted | No. The RFQ is cancelled first. The message names it. Decided by the user | **ACCEPTED** |
+| D129 | How many suppliers must be invited? | One price cannot be compared | At least 1. With only 1, the screen reminds that 2 or more allow a comparison. Decided by the user | **ACCEPTED** |
+| D130 | What does "send" do? | The design did not say how a supplier is told | It records that the RFQ was sent. The system sends no email; the officer contacts the suppliers. Decided by the user | **ACCEPTED** |
+| D131 | May the due date of an RFQ be in the past? | A supplier cannot answer by a day that is over | No. Creating, changing the date and sending are refused if it is before today in Sri Lanka (D37). Today is allowed. Chosen by the user | **ACCEPTED** |
+| D132 | May a supplier be invited whose categories do not include the materials of the lines? | Categories may be incomplete | Yes, any active supplier. The form shows each supplier's categories and marks those that match no chosen line. Chosen by the user | **ACCEPTED** |
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

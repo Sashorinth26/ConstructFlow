@@ -450,11 +450,11 @@ Unique and search indexes: number; status + warehouse.
 | supplierIds | list of → suppliers |
 | dueDate | date |
 | weights | price, delivery, quality |
-| weightsLockedAt | time |
+| weightsLockedAt | time. Set by quotations (M1.4), which are not built |
 | status | status |
 | **lines** | requisitionLineId; materialId → materials; materialSnapshot code, name, unit; quantity |
 
-Unique and search indexes: number; requisition.
+Unique and search indexes: number; requisition; requisition line, unique among DRAFT and SENT (D127). The requisition keeps a counter, `rfqLock`, written by every change of its RFQs.
 
 **quotations**
 

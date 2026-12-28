@@ -62,3 +62,29 @@ export const requisitionChangeSchema = z.strictObject({
   requiredDate: day,
   lines: lines(z.union([siteLine, refillLine])),
 });
+
+// Requests for quotation (M1.3). The suppliers and requisition lines are chosen by ID; the
+// server copies the materials and quantities, and sets the status and the weights.
+const chosenList = (message, twice) =>
+  z
+    .array(chosen(message))
+    .min(1, message)
+    .max(20, 'At most 20.')
+    .refine((list) => new Set(list).size === list.length, twice);
+const rfqParts = {
+  supplierIds: chosenList('Choose at least one supplier.', 'Choose each supplier once.'),
+  dueDate: day,
+  lineIds: chosenList('Choose at least one line.', 'Choose each line once.'),
+};
+export const rfqSchema = z.strictObject({ requisitionId: chosen('Choose a requisition.'), ...rfqParts });
+// The requisition of a request for quotation does not change.
+export const rfqChangeSchema = z.strictObject(rfqParts);
+
+// The scoring weights (D25): whole numbers that total exactly 100.
+const weight = z.int('Use a whole number.').min(0, 'At least 0.').max(100, 'At most 100.');
+export const weightsSchema = z
+  .strictObject({ version: z.int().positive(), price: weight, delivery: weight, quality: weight })
+  .refine(({ price, delivery, quality }) => price + delivery + quality === 100, {
+    path: ['price'],
+    message: 'The three weights must total 100.',
+  });

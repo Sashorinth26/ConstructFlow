@@ -90,10 +90,10 @@ The server adds the material, unit, warehouse, number and status by itself.
 |---|---|---|---|
 | `GET /rfqs` | `procurement.rfq.read` |  | List, search, filter, page |
 | `GET /rfqs/:id` | `procurement.rfq.read` |  | Details |
-| `POST /rfqs` | `procurement.rfq.manage` | requisitionId, supplierIds, dueDate, lineIds | Create draft |
+| `POST /rfqs` | `procurement.rfq.manage` | requisitionId, supplierIds, dueDate, lineIds | Create draft. The server copies each line with its full quantity. 1 to 20 suppliers, each once; due date today or later (D127, D129, D131) |
 | `PATCH /rfqs/:id` | `procurement.rfq.manage` | changed fields, version | Edit draft |
-| `DELETE /rfqs/:id` | `procurement.rfq.manage` | version | Delete a draft that was never submitted |
-| `PUT /rfqs/:id/weights` | `procurement.rfq.setWeights` | price, delivery, quality (total 100) | Before the first quotation |
+| `DELETE /rfqs/:id` | `procurement.rfq.manage` | version | Delete a draft that was never sent |
+| `PUT /rfqs/:id/weights` | `procurement.rfq.setWeights` | price, delivery, quality (whole numbers, total 100), version | Before the first quotation; not for a cancelled RFQ |
 | `POST /rfqs/:id/send` | `procurement.rfq.manage` |  | DRAFT to SENT |
 | `POST /rfqs/:id/close` | `procurement.rfq.manage` | reason | SENT to CLOSED |
 | `POST /rfqs/:id/cancel` | `procurement.rfq.manage` | reason | DRAFT, SENT to CANCELLED |

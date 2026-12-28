@@ -378,3 +378,11 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Checked (280cbf4):** lint, `docs:check`, build, audit (0) pass; `npm test` 1159 passed, 2 skipped; browser tests 30 passed.
 - **Not done:** no manual test; RFQ, quotations, orders, export; F081 to be asked before material issues. The pull request is not merged.
 
+
+## 2026-12-28: Requests for quotation (M1.3)
+
+- **Phase:** 3 starts (request to purchase order). Pull request 15 was merged as `4b24eef` and the checks on `main` passed before this work.
+- **Member:** M1 (with a shared date helper; M2 and M3 services are only asked). Sashorinth Nimalanathan set the task and the rules D126 to D130 and chose D131 and D132; Claude Code wrote the code, tests and documents.
+- **Done:** first, the refill draft fault (F084) and the longer time limit of the GitHub job (F085). Then create, edit, delete, send, close and cancel of RFQs, the weights, list, form and details pages, and the RFQs on the requisition page. An RFQ claims no quantity and holds no price.
+- **Choices made by Claude Code, not by the user:** weights are whole numbers; at most 20 suppliers; weights can still be changed on a sent or closed RFQ until a quotation exists; a draft keeps an invited supplier who became inactive, but cannot be sent with them.
+- **Not done:** quotations, comparison, orders, export; no manual test. The pull request is not merged.

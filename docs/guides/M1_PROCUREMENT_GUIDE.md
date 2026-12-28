@@ -1,7 +1,7 @@
 # M1 Procurement guide
 
 **Owner:** M1, a module ownership code. One person, Sashorinth Nimalanathan, develops for now (D69)
-**State on 2026-12-26:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Requisitions (M1.2) are Tested on `m1/requisitions`, not merged. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
+**State on 2026-12-26:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Requisitions (M1.2) are Implemented (pull request 15), without ordering. Requests for quotation (M1.3) are Tested on `m1/rfqs`, not merged. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -366,13 +366,13 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m1/requisitions`, not merged) | Yes, without ordering and export | not merged yet |
+| Yes | Yes, without ordering and export (pull request 15) | Yes | 4b24eef |
 
 - **Problem:** Purchasing starts from phone calls, so nobody knows what was approved.
 - **Why we need it:** Nothing should be bought without an approved reason.
 - **How to use it:** Open Requisitions and press "Add requisition". Choose "Site request" (the lines are filled with what is short) or "Refill". Check the lines. Save, then Submit. (Replenishment suggestions are not built.)
 
-**Rules and calculations.** A site requisition needs a project. A refill requisition must not have one (D13). Quantity cannot be more than the open shortage. The creator cannot approve. Submitting takes the quantity from the shortage. Rejecting it, or cancelling an approved one, gives back exactly what is still claimed. A draft claims nothing (D57). Goods for a site request go to its supply warehouse, which the server sets (D122). Free stock that arrived later does not stop the requisition; it is shown beside each line to the preparer and the approver (D123). Approval checks no budget and no price is shown (D124). Closing the site request ends the claims (D58).
+**Rules and calculations.** A site requisition needs a project. A refill requisition must not have one (D13). Quantity cannot be more than the open shortage. The creator cannot approve. Submitting takes the quantity from the shortage. Rejecting it, or cancelling an approved one, gives back exactly what is still claimed. A draft claims nothing (D57). Goods for a site request go to its supply warehouse, which the server sets (D122). Free stock that arrived later does not stop the requisition; it is shown beside each line to the preparer and the approver (D123). Approval checks no budget and no price is shown (D124). Closing the site request ends the claims (D58). A draft of a closed request cannot be edited, only cancelled or deleted (D126). A requisition with an open RFQ cannot be cancelled (D128).
 
 > **Example:** 200 bags approved, 80 reserved from stock: shortage = 200 - 80 = 120. A requisition for 121 is refused.
 
@@ -470,17 +470,17 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough**
 
-**State:** Tested, not yet merged. Tests: `server/tests/api/requisitions.test.js`, `server/tests/contracts/RequisitionRecords.contract.test.js`, `client/src/tests/requisitions.test.jsx`, `e2e/requests.spec.js`.
+**State:** Implemented and tested. Tests: `server/tests/api/requisitions.test.js`, `server/tests/contracts/RequisitionRecords.contract.test.js`, `client/src/tests/requisitions.test.jsx`, `e2e/requests.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
-| Where it comes from | `#source`, `server/src/modules/procurement/actions/RequisitionActions.js:205` | The first request line gives the project and the supply warehouse. Scope is checked before anything is told |
-| The lines | `#lines`, `server/src/modules/procurement/actions/RequisitionActions.js:157` | 1 to 20, each material once, never more than is short |
-| New work only | `#newWork`, `server/src/modules/procurement/actions/RequisitionActions.js:291` | Submit and approve are refused on hold, for an inactive warehouse or material and for a closed request |
-| Claim | `#claim`, `server/src/modules/procurement/actions/RequisitionActions.js:303` | At submit, from the open shortage of the request line |
-| Release | `#release`, `server/src/modules/procurement/actions/RequisitionActions.js:321` | Return and cancel give back only what is still claimed |
-| One step | `#step`, `server/src/modules/procurement/actions/RequisitionActions.js:330` | Status, claim or release and audit entry in one transaction |
-| Approve | `approve`, `server/src/modules/procurement/actions/RequisitionActions.js:361` | Another person; no budget check |
+| Where it comes from | `#source`, `server/src/modules/procurement/actions/RequisitionActions.js:209` | The first request line gives the project and the supply warehouse. Scope is checked before anything is told |
+| The lines | `#lines`, `server/src/modules/procurement/actions/RequisitionActions.js:161` | 1 to 20, each material once, never more than is short |
+| New work only | `#newWork`, `server/src/modules/procurement/actions/RequisitionActions.js:296` | Submit and approve are refused on hold, for an inactive warehouse or material and for a closed request |
+| Claim | `#claim`, `server/src/modules/procurement/actions/RequisitionActions.js:308` | At submit, from the open shortage of the request line |
+| Release | `#release`, `server/src/modules/procurement/actions/RequisitionActions.js:326` | Return and cancel give back only what is still claimed |
+| One step | `#step`, `server/src/modules/procurement/actions/RequisitionActions.js:346` | Status, claim or release and audit entry in one transaction |
+| Approve | `approve`, `server/src/modules/procurement/actions/RequisitionActions.js:378` | Another person; no budget check |
 | Request closed | `endClaims`, `server/src/modules/procurement/records/RequisitionRecords.js:18` | M3 calls it; a second call gives 0 |
 | Refill not ordered | `getUnorderedRefill`, `server/src/modules/procurement/records/RequisitionRecords.js:48` | For the replenishment calculation |
 
@@ -490,13 +490,24 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | No (on `m1/rfqs`, not merged) | Yes, without quotations, comparison and export | not merged yet |
+
+An **RFQ** (request for quotation) asks suppliers for their prices.
 
 - **Problem:** Suppliers get different information by phone, so their prices cannot be compared.
 - **Why we need it:** Every supplier must price the same materials and quantities.
-- **How to use it:** Open an approved requisition. Press "Request quotations". Choose suppliers and a due date. Send.
+- **How to use it:** Open an approved requisition. Press "New request for quotation". Tick the lines and the suppliers, give the day to answer by, and save. Contact the suppliers yourself, then press "Mark as sent".
 
-**Rules and calculations.** Weights are price, delivery and quality, and must total 100. Only the procurement manager changes them, before the first quotation (D25).
+**Rules and calculations.**
+
+- Only an APPROVED requisition of an open site request, or an approved refill. Each chosen line is taken with its full quantity.
+- A line is in at most one open RFQ, DRAFT or SENT (D127). After close, cancel or delete it can be asked again.
+- A requisition with an open RFQ cannot be cancelled (D128).
+- 1 to 20 suppliers, each once. With one, the screen reminds that two or more allow a comparison (D129). A supplier of any category may be invited (D132).
+- The due date is today or later in Sri Lanka, when it is set and when it is sent (D131).
+- "Send" only records it. No email is sent (D130).
+- Weights are price, delivery and quality: 50, 30, 20. Only the procurement manager changes them, whole numbers totalling 100, until the first quotation is recorded (D25).
+- An RFQ claims no quantity and shows no price, budget or cost.
 
 > **Example:** 50 + 30 + 20 = 100 is accepted. 60 + 30 + 20 = 110 is refused.
 
@@ -506,46 +517,44 @@ Every request also needs login and, where it applies, an assigned project, site 
 |---|---|---|
 | RFQs | `/rfqs` | List |
 | RFQ form | `/rfqs/new` | Form |
-| RFQ details and quotation comparison | `/rfqs/:id` | Comparison |
+| RFQ details | `/rfqs/:id` | Details, weights, history |
 
 **What a user can do**
 
 | Action | Request | Input | Repeat key |
 |---|---|---|---|
-| List, search, filter, page | `GET /api/v1/rfqs` | - | - |
+| List, filter, page | `GET /api/v1/rfqs` | status, requisitionId | - |
 | Details | `GET /api/v1/rfqs/:id` | - | - |
 | Create draft | `POST /api/v1/rfqs` | requisitionId, supplierIds, dueDate, lineIds | - |
 | Edit draft | `PATCH /api/v1/rfqs/:id` | changed fields, version | - |
-| Delete a draft that was never submitted | `DELETE /api/v1/rfqs/:id` | version | - |
-| Weights (before the first quotation) | `PUT /api/v1/rfqs/:id/weights` | price, delivery, quality (total 100) | - |
-| Send (DRAFT to SENT) | `POST /api/v1/rfqs/:id/send` | - | - |
-| Close (SENT to CLOSED) | `POST /api/v1/rfqs/:id/close` | reason | - |
-| Cancel (DRAFT, SENT to CANCELLED) | `POST /api/v1/rfqs/:id/cancel` | reason | - |
-| Comparison (scores and ranking, calculated) | `GET /api/v1/rfqs/:id/comparison` | - | - |
+| Delete a draft that was never sent | `DELETE /api/v1/rfqs/:id` | version | - |
+| Weights | `PUT /api/v1/rfqs/:id/weights` | price, delivery, quality, version | - |
+| Send (DRAFT to SENT) | `POST /api/v1/rfqs/:id/send` | version | - |
+| Close (SENT to CLOSED) | `POST /api/v1/rfqs/:id/close` | version, reason | - |
+| Cancel (DRAFT, SENT to CANCELLED) | `POST /api/v1/rfqs/:id/cancel` | version, reason | - |
+
+There is no repeat key: a second click finds the status or the version changed. The comparison address comes with quotations (M1.4).
 
 **Example request:** `POST /api/v1/rfqs`
 
 ```json
-{ "requisitionId": "...", "supplierIds": ["...", "...", "..."], "dueDate": "2026-12-28", "lineIds": ["..."] }
+{ "requisitionId": "...", "supplierIds": ["..."], "dueDate": "2027-01-10", "lineIds": ["..."] }
 ```
 
-**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
-
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
-| Pages | `client/src/modules/procurement/pages/` | The screens above |
-| Calls to the server | `client/src/modules/procurement/api/rfqApi.js` | Sends requests and refreshes lists |
+| Pages and form | `client/src/modules/procurement/pages/RfqPages.jsx`, `client/src/modules/procurement/components/RfqForm.jsx` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/rfqApi.js` | Sends requests |
 | Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/procurement/routes/rfq.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/procurement/controllers/rfq.controller.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/procurement/actions/RfqActions.js` | Class `RfqActions`. Runs each action in one transaction |
 | Model | `server/src/modules/procurement/models/rfq.model.js` | Shape of the record in MongoDB |
 
 **Database**
 
-`rfqs`: price request sent to suppliers. Must be unique or fast to find: number; requisition.
+`rfqs`: price request sent to suppliers. Unique: number; a requisition line among DRAFT and SENT.
 
 | Field | Type |
 |---|---|
@@ -554,9 +563,9 @@ Every request also needs login and, where it applies, an assigned project, site 
 | `supplierIds` | links to suppliers |
 | `dueDate` | date |
 | `weights` | price, delivery, quality |
-| `weightsLockedAt` | time |
+| `weightsLockedAt` | time; set by quotations, not built |
 | `status` | status |
-| `lines` | 1 to 20 material lines: requisitionLineId; materialId (link to materials) and a copy of its code, name and unit; quantity |
+| `lines` | 1 to 20 material lines: requisitionLineId; materialId and a copy of its code, name and unit; quantity |
 
 **Security**
 
@@ -565,31 +574,47 @@ Every request also needs login and, where it applies, an assigned project, site 
 | `procurement.rfq.read` | Procurement officer, Procurement manager, Owner / auditor |
 | `procurement.rfq.manage` | Procurement officer |
 | `procurement.rfq.setWeights` | Procurement manager |
-| `procurement.quotation.read` | Procurement officer, Procurement manager, Finance manager, Owner / auditor |
 
-Every request also needs login and, where it applies, an assigned project, site or warehouse.
+These roles see all purchasing, so an RFQ has no place check.
 
 **Common errors**
 
 | Code | Meaning |
 |---|---|
-| `INVALID_INPUT` | A field is missing or wrong |
-| `WRONG_STATUS` | This step is not possible in the current status |
+| `INVALID_INPUT` | A field is missing or wrong, for example a past date |
+| `WRONG_STATUS` | This step is not possible now, or something is inactive or on hold |
+| `OLD_VERSION` | Somebody changed it after you opened it |
+| `HAS_DEPENDENT_RECORDS` | The line is in another open RFQ, a quotation fixes the weights, or (on a requisition) an RFQ is open |
 
-**OOP.** **Encapsulation:** weights are changed only through one method that checks the lock.
+**OOP.** **Encapsulation:** the weights change only through `setWeights`, which checks the lock.
 
 **Other modules**
 
-- It calls: None outside M1.
+- It calls: `MaterialRecords.requireActive`, `StockRecords.getWarehouse` and `lockWarehouse` (M2); `ProjectRecords.get`, `lockActiveSite` and `RequestRecords.getLine` (M3).
 - It is called by: None.
 
-**Transaction.** RFQ and audit entry. If one part fails, everything is cancelled.
+**Transaction.** Every change and its audit entry. If one part fails, everything is cancelled.
 
-**Test it alone.** Record one quotation, then try to change the weights: refused.
+**Why two people cannot pass each other.** Creating, editing the lines and sending first write a counter, `rfqLock`, on the requisition. A second officer, a cancellation of the requisition or the closing of the site request writes the same record, so the database makes one of them start again, and it then sees what the other did. A **unique index** (a database rule against two equal values) also keeps a line in one open RFQ.
 
-**Show it in the viva.** Send one RFQ to three suppliers.
+**Test it alone.** Create two RFQs for the same line: the second is refused.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Show it in the viva.** Try to cancel a requisition with an open RFQ.
+
+**Code walkthrough**
+
+**State:** Tested, not yet merged. Tests: `server/tests/api/rfqs.test.js`, `client/src/tests/rfqs.test.jsx`, `e2e/requests.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The addresses | `rfqRoutes`, `server/src/modules/procurement/routes/rfq.routes.js:16` | Permission and input check |
+| Create | `create`, `server/src/modules/procurement/actions/RfqActions.js:192` | All checks and the record in one transaction |
+| The lock | `#lockRequisition`, `server/src/modules/procurement/actions/RfqActions.js:78` | Writes the requisition first |
+| May be asked | `#requireBuyable`, `server/src/modules/procurement/actions/RfqActions.js:87` | Approved and the site request open |
+| The lines | `#lines`, `server/src/modules/procurement/actions/RfqActions.js:108` | Full quantity; not in another open RFQ |
+| Send | `#requireSendable`, `server/src/modules/procurement/actions/RfqActions.js:257` | Date, hold and inactive records |
+| Weights | `setWeights`, `server/src/modules/procurement/actions/RfqActions.js:304` | Lock, version and audit |
+| Cancel of a requisition | `#requireNoOpenRfq`, `server/src/modules/procurement/actions/RequisitionActions.js:335` | Refused, naming the RFQ |
 
 ### M1.4 Quotations
 
@@ -1183,7 +1208,8 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Users page, record history, F038 for warehouses (1.7) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | F038 for projects and sites, F039, D92 (1.8) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 11 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M1.1 suppliers | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
-| 2026-12-27 | M1.2 requisitions | Owned by M1. Sashorinth Nimalanathan set the task, decided D122 and D123 and accepted D124 and D125; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-27 | M1.2 requisitions | Owned by M1. Sashorinth Nimalanathan set the task, decided D122 and D123 and accepted D124 and D125; Claude Code wrote the code, tests and documents | 15 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-28 | M1.3 requests for quotation, F084 | Owned by M1. Sashorinth Nimalanathan set the task, decided D126 to D130 and chose D131 and D132; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1198,6 +1224,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.6 about steps F037, F14 and F15 |
 | 2026-12-26 | Added section 1.7 about the users page |
 | 2026-12-26 | Added section 1.8 |
+| 2026-12-28 | M1.3 written from the code; M1.2 marked merged |
 | 2026-12-26 | M1.1 suppliers; section 1.8 marked Implemented |
 | 2026-12-26 | `statusChange`: "another person" also means nobody in the record's `editedBy` list (D108) |
 | 2026-12-26 | Shared: every submit and decision needs the version the person saw (D112, `statusChange`). `GET /audit-logs` removes amounts the reader may not see (D113, `AuditRedactor`) |

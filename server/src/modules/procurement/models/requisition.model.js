@@ -34,6 +34,9 @@ const schema = new mongoose.Schema(
     warehouseId: { type: ObjectId, required: true },
     requiredDate: { type: Date, required: true },
     lines: { type: [line], validate: (list) => list.length >= 1 && list.length <= 20 },
+    // Written by every change of its requests for quotation, so that they and a
+    // cancellation of this requisition cannot pass each other.
+    rfqLock: running,
     status: {
       type: String,
       enum: ['DRAFT', 'SUBMITTED', 'APPROVED', 'PARTLY_ORDERED', 'ORDERED', 'CANCELLED'],

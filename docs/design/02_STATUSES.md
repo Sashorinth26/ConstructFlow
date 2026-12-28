@@ -74,7 +74,7 @@ Submitting takes the quantity from the open shortage of the site request. Reject
 | SENT | close | CLOSED | `procurement.rfq.manage` |
 | DRAFT, SENT | cancel | CANCELLED | `procurement.rfq.manage` |
 
-Weights are locked when the first quotation is recorded.
+Weights are locked when the first quotation is recorded. A line is in at most one open RFQ, DRAFT or SENT (D127). A requisition with an open RFQ cannot be cancelled (D128). Creating and sending need an APPROVED requisition of an open site request; sending is also refused for an inactive material, warehouse or supplier and for a project on hold, while closing and cancelling stay possible. "Send" only records it (D130).
 
 ### Quotation
 
