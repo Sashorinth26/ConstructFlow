@@ -25,8 +25,11 @@ const schema = new mongoose.Schema(
     supplierIds: { type: [ObjectId], validate: (list) => list.length >= 1 && list.length <= 20 },
     dueDate: { type: Date, required: true },
     weights: { price: weight('price'), delivery: weight('delivery'), quality: weight('quality') },
-    // Set when the first quotation is recorded (D25). Quotations (M1.4) are not built.
+    // Set when the first quotation is recorded (D25).
     weightsLockedAt: Date,
+    // Written by every change of its quotations, so that it cannot pass a change of the
+    // request made at the same moment. It is not the version a person looks at.
+    quoteLock: { type: Number, default: 0 },
     lines: { type: [line], validate: (list) => list.length >= 1 && list.length <= 20 },
     status: { type: String, enum: Object.keys(RFQ_STATUSES), default: 'DRAFT' },
     version: { type: Number, default: 1 },

@@ -1,7 +1,8 @@
 // Requests for quotation (M1.3). Owner: M1.
 // An officer asks invited suppliers for prices on lines of an approved requisition. It
 // claims and releases no quantity, and shows no budget figure and no cost. Sending only
-// records it: the system sends no email (D130). Quotations are not built.
+// records it: the system sends no email (D130). Its quotations are in QuotationActions.js;
+// no answer of a request holds a price.
 import { businessDay } from '@constructflow/shared/src/dates.js';
 import { OPEN_RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 
@@ -9,6 +10,7 @@ import { noPlace } from '../../../common/auth/access.js';
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError } from '../../../common/errors/errors.js';
 import { fieldError, logged, readRecord, saved, stale, text } from '../../../common/records/documentParts.js';
+import { quotationModel } from '../models/quotation.model.js';
 import { requisitionModel } from '../models/requisition.model.js';
 import { rfqModel } from '../models/rfq.model.js';
 import { supplierModel } from '../models/supplier.model.js';
@@ -24,6 +26,7 @@ const shown = (record) => ({
 
 export class RfqActions {
   #rfqs;
+  #quotations;
   #requisitions;
   #suppliers;
   #transactions;
@@ -41,6 +44,7 @@ export class RfqActions {
   constructor(services) {
     const { connection, audit, scope, now = () => new Date() } = services;
     this.#rfqs = rfqModel(connection);
+    this.#quotations = quotationModel(connection);
     this.#requisitions = requisitionModel(connection);
     this.#suppliers = supplierModel(connection);
     this.#transactions = services.transactions;
@@ -120,6 +124,18 @@ export class RfqActions {
       const taken = other.lines.find((line) => lineIds.includes(String(line.requisitionLineId)));
       throw new ConflictError('HAS_DEPENDENT_RECORDS', `${taken.material.name} is already in ${other.number}.`);
     }
+    // A line that has its selected quotation is never asked again (D138).
+    const chosen = await this.#quotations
+      .findOne({ status: 'SELECTED', 'lines.requisitionLineId': { $in: lineIds } })
+      .session(session)
+      .lean();
+    if (chosen) {
+      const taken = chosen.lines.find((line) => lineIds.includes(String(line.requisitionLineId)));
+      throw new ConflictError(
+        'HAS_DEPENDENT_RECORDS',
+        `${taken.material.name} already has a selected quotation, ${chosen.number}.`,
+      );
+    }
     return lines.map((line) => ({
       requisitionLineId: line._id,
       materialId: line.materialId,
@@ -134,8 +150,13 @@ export class RfqActions {
     const project = requisition.projectId ? await this.#projects.get(requisition.projectId) : null;
     const found = await this.#suppliers.find({ _id: { $in: record.supplierIds } }).session(session ?? null).lean();
     const suppliers = new Map(found.map((supplier) => [String(supplier._id), supplier]));
+    // How many offers were recorded and not withdrawn. A count only, never a price.
+    const received = await this.#quotations
+      .countDocuments({ rfqId: record._id, status: { $in: ['RECORDED', 'SELECTED', 'NOT_SELECTED'] } })
+      .session(session ?? null);
     return {
       id: String(record._id),
+      quotationsReceived: received,
       number: record.number,
       requisitionId: String(record.requisitionId),
       requisitionNumber: requisition.number,

@@ -155,3 +155,20 @@ describe('the price of one unit, for showing an average', () => {
     expect(Money.fromCents(cents).perUnit(amount).toText()).toBe(each);
   });
 });
+
+describe('Money less a discount', () => {
+  const less = (text, hundredths) => price(text).lessPercent(hundredths).toText();
+
+  it('takes off a percentage given in hundredths, rounded half up to a cent', () => {
+    expect(less('1000', 1000)).toBe('900.00');
+    expect(less('200.01', 1250)).toBe('175.01');
+    expect(less('0.01', 5000)).toBe('0.01');
+    expect(less('0.01', 5001)).toBe('0.00');
+    expect(less('1920', 0)).toBe('1920.00');
+    expect(less('10000000', 9999)).toBe('1000.00');
+  });
+
+  it('refuses 100 percent or more, a negative and a fraction', () => {
+    for (const bad of [10_000, -1, 12.5, '10']) expect(() => price('1').lessPercent(bad)).toThrow(/discount/);
+  });
+});

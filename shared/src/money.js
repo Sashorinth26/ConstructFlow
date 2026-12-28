@@ -97,6 +97,15 @@ export class Money {
     return new Money(Number(cents));
   }
 
+  // This amount less a discount in hundredths of a percent (1250 is 12.50%), rounded half
+  // up to a cent. A discount is from 0 to below 100%.
+  lessPercent(hundredths) {
+    if (!Number.isInteger(hundredths) || hundredths < 0 || hundredths >= 10_000) {
+      throw new Error(`Not a valid discount: ${hundredths}`);
+    }
+    return new Money(Number(roundHalfUp(BigInt(this.#cents) * BigInt(10_000 - hundredths), 10_000n)));
+  }
+
   // The price of one unit, when this amount is what `quantity` is worth. For showing an
   // average only: values are never calculated from a rounded average.
   perUnit(quantity) {

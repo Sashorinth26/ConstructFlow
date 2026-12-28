@@ -9,4 +9,7 @@ export const PROCUREMENT_PERMISSIONS = Object.freeze({
   'procurement.rfq.read': Object.freeze(['PO', 'PM', 'AU']),
   'procurement.rfq.manage': Object.freeze(['PO']),
   'procurement.rfq.setWeights': Object.freeze(['PM']),
+  'procurement.quotation.read': Object.freeze(['PO', 'PM', 'FM', 'AU']),
+  'procurement.quotation.record': Object.freeze(['PO']),
+  'procurement.quotation.select': Object.freeze(['PO']),
 });

@@ -5,7 +5,8 @@
 //   { recordType, permission,
 //     keep: ['status'],          the fields of "changes" and "submittedContent" that stay
 //     kinds: ['project'],        the kinds of place its records belong to
-//     places: async (entry) => ({ project }) or null when it cannot be told }
+//     places: async (entry) => ({ project }) or null when it cannot be told,
+//     hideReason: true when a typed reason of a successful action may quote an amount }
 // Everything not in "keep" is removed, so a new field of a record is hidden until named.
 import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
 
@@ -49,6 +50,10 @@ export class AuditRedactor {
       changes: changes && { before: kept(changes.before), after: kept(changes.after) },
       submittedContent: kept(submittedContent),
     };
+    if (rule.hideReason && entry.result === 'SUCCESS' && answer.reason) {
+      delete answer.reason;
+      hidden = true;
+    }
     return hidden ? { ...answer, amountsHidden: true } : answer;
   }
 

@@ -65,13 +65,15 @@ async function addInventory(services, actor, users) {
   ]) {
     await services.materialActions.create(actor, material);
   }
-  // Invited by the request for quotation journey.
-  await services.supplierActions.create(actor, {
-    name: 'Quarry Cement Traders',
-    contactName: 'Kamal Silva',
-    phone: '011 234 5678',
-    categories: ['CEMENT_CONCRETE'],
-  });
+  // Invited by the request for quotation journey, which compares their quotations.
+  for (const name of ['Quarry Cement Traders', 'Hill Cement Depot']) {
+    await services.supplierActions.create(actor, {
+      name,
+      contactName: 'Kamal Silva',
+      phone: '011 234 5678',
+      categories: ['CEMENT_CONCRETE'],
+    });
+  }
   // One project for each browser: the project manager changes them.
   const project = (name, clientName) =>
     services.projectActions.create(actor, {

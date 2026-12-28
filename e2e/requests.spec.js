@@ -1,6 +1,6 @@
 // A material plan and a site request from draft to closed in a real browser, on a computer
 // and at phone width, with the requisition of its shortage (M1.2) and its request for
-// quotation (M1.3). Owner: M3.
+// quotation (M1.3) and the comparison of its quotations (M1.4). Owner: M3.
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
@@ -139,6 +139,7 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await expect(officer.getByRole('checkbox', { name: new RegExp(material) })).toBeChecked();
   await officer.getByRole('checkbox', { name: /Quarry Cement Traders/ }).check();
   await expect(officer.getByText(/Only one supplier is invited/)).toBeVisible();
+  await officer.getByRole('checkbox', { name: /Hill Cement Depot/ }).check();
   await officer.getByLabel('Answer by').fill('2030-01-10');
   await fits(officer);
   await picture(officer, testInfo, 'rfq-new-phone');
@@ -172,6 +173,61 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await chief.setViewportSize(PHONE);
   await fits(chief);
   await chief.setViewportSize(COMPUTER);
+
+  // The officer enters and records the two quotations, on the phone.
+  for (const [supplier, price, days] of [['Quarry Cement Traders', '1900', '7'], ['Hill Cement Depot', '1950', '10']]) {
+    await officer.goto(`${origin()}${rfq}`);
+    await officer.getByRole('link', { name: 'Add quotation' }).click();
+    const select = officer.getByRole('combobox', { name: 'Supplier', exact: true });
+    await select.selectOption({ label: supplier });
+    await officer.getByLabel('Valid until').fill('2030-01-20');
+    await officer.getByLabel('Delivery days').fill(days);
+    await officer.getByLabel('Delivery charge (LKR)').fill('1500');
+    await officer.getByLabel('Unit price (LKR)').fill(price);
+    await expect(officer.getByText(/Total with delivery: LKR/)).toBeVisible();
+    await fits(officer);
+    await picture(officer, testInfo, 'quotation-new-phone');
+    await button(officer, 'Save draft').click();
+    await expect(officer.getByRole('heading', { name: /Quotation QT-/ })).toBeVisible();
+    await button(officer, 'Record').click();
+    await confirm(officer, 'Record');
+    await expect(officer.getByText('Recorded.', { exact: true })).toBeVisible();
+    await fits(officer);
+    await picture(officer, testInfo, 'quotation-phone');
+  }
+
+  // The weights are fixed now, and the offers are compared.
+  await officer.goto(`${origin()}${rfq}`);
+  const comparison = officer.getByRole('region', { name: 'Comparison' });
+  await expect(comparison).toContainText('price 60, delivery 20, quality 20');
+  await expect(comparison.getByRole('row', { name: /Quarry/ })).toContainText('229500.00');
+  await expect(officer.getByText('A quotation is recorded, so they are fixed.')).toBeVisible();
+  await fits(officer);
+  await picture(officer, testInfo, 'comparison-phone');
+  await officer.setViewportSize(COMPUTER);
+  await fits(officer);
+  await picture(officer, testInfo, 'comparison-computer');
+  // The offer that is second needs a reason.
+  await button(officer, 'Select Hill Cement Depot').click();
+  await officer.getByRole('dialog').getByLabel('Reason').fill('Delivers to the gate');
+  await confirm(officer, 'Select');
+  await expect(comparison).toContainText('Hill Cement Depot was selected by');
+  await expect(comparison).toContainText('rank 2 of 2');
+  await picture(officer, testInfo, 'comparison-selected');
+  await officer.setViewportSize(PHONE);
+  await fits(officer);
+
+  // The finance manager reads the quotations, without the requests for quotation.
+  const finance = await open(browser, 'finance', '/quotations');
+  await expect(finance.getByRole('link', { name: 'RFQs' })).toHaveCount(0);
+  await finance.getByRole('button', { name: /QT-/ }).first().click();
+  await expect(finance.getByRole('region', { name: 'Comparison' })).toContainText('rank 2 of 2');
+  await expect(finance.getByRole('main')).not.toContainText('Withdraw');
+  await picture(finance, testInfo, 'quotation-finance');
+  await finance.setViewportSize(PHONE);
+  await fits(finance);
+  await finance.context().close();
+
   await chief.goto(`${origin()}${requisition}`);
 
   await lead.setViewportSize(COMPUTER);

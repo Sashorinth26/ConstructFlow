@@ -23,3 +23,17 @@ export const OPEN_RFQ_STATUSES = Object.freeze(['DRAFT', 'SENT']);
 
 // The scoring weights of a new request for quotation (D25).
 export const DEFAULT_WEIGHTS = Object.freeze({ price: 50, delivery: 30, quality: 20 });
+
+// Supplier quotations (design/02). "Expired" and "Late" are calculated from dates.
+export const QUOTATION_STATUSES = Object.freeze({
+  DRAFT: 'Draft',
+  RECORDED: 'Recorded',
+  SELECTED: 'Selected',
+  NOT_SELECTED: 'Not selected',
+  WITHDRAWN: 'Withdrawn',
+});
+// A supplier has at most one of these for one request (the database enforces it).
+export const ACTIVE_QUOTATION_STATUSES = Object.freeze(['DRAFT', 'RECORDED', 'SELECTED', 'NOT_SELECTED']);
+
+// A supplier without a rating is scored as 3.0 out of 5 (D51), in hundredths.
+export const NEUTRAL_RATING_HUNDREDTHS = 300;

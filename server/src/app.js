@@ -16,6 +16,7 @@ import { materialRoutes } from './modules/inventory/routes/material.routes.js';
 import { stockRoutes } from './modules/inventory/routes/stock.routes.js';
 import { warehouseRoutes } from './modules/inventory/routes/warehouse.routes.js';
 import { requisitionRoutes } from './modules/procurement/routes/requisition.routes.js';
+import { quotationRoutes } from './modules/procurement/routes/quotation.routes.js';
 import { rfqRoutes } from './modules/procurement/routes/rfq.routes.js';
 import { supplierRoutes } from './modules/procurement/routes/supplier.routes.js';
 import { projectRoutes } from './modules/site/routes/project.routes.js';
@@ -36,6 +37,7 @@ export function moduleRoutes(services) {
     ...(services.supplierActions ? supplierRoutes(services) : []),
     ...(services.requisitionActions ? requisitionRoutes(services) : []),
     ...(services.rfqActions ? rfqRoutes(services) : []),
+    ...(services.quotationActions ? quotationRoutes(services) : []),
     ...(services.stockActions ? stockRoutes(services) : []),
     ...(services.stockValueReport ? financeReportRoutes(services) : []),
     ...(services.budgetActions ? budgetRoutes(services) : []),
