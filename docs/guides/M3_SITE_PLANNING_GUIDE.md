@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:48` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:50` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -339,7 +339,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: None outside M3.
-- It is called by: M2 uses `ProjectRecords.requireActiveSite`, M1 and M4 use `ProjectRecords.requireActiveProject`.
+- It is called by: M2 uses `ProjectRecords.requireActiveSite`, M1 and M4 use `ProjectRecords.requireActiveProject`. M1 requests for quotation use `ProjectRecords.get` and `lockActiveSite` (on `m1/rfqs`).
 
 **Transaction.** One record and its audit entry. If one part fails, everything is cancelled.
 
@@ -592,7 +592,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: `BudgetRecords.checkAndHold` (M4), `CostingService.getExpectedPrice` (M4), `StockRecords.reserve` and `release` (M2). `RequisitionRecords.endClaims` (M1) at close.
-- It is called by: M1 and M2 use `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.addDispatched`.
+- It is called by: M1 and M2 use `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.addDispatched`. M1 requests for quotation use `getLine` when sent (on `m1/rfqs`).
 
 **Transaction.** Request, reservation, budget check and audit together. If one part fails, everything is cancelled.
 

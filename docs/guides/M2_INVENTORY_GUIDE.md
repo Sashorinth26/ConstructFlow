@@ -311,7 +311,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: None outside M2.
-- It is called by: M1 and M3 use `MaterialRecords.requireActive` for new work. M1, M3 and M4 use `MaterialRecords.get` for existing work.
+- It is called by: M1 and M3 use `MaterialRecords.requireActive` for new work. M1, M3 and M4 use `MaterialRecords.get` for existing work. Requests for quotation (M1.3, on `m1/rfqs`) also use it when sent.
 
 **Transaction.** One record and its audit entry. If one part fails, everything is cancelled.
 
@@ -464,7 +464,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 **Other modules**
 
 - It calls: `CostingService.record` and `reverse`. Later, for replenishment: `OrderRecords.getOpenRefill`, `RequisitionRecords.getUnorderedRefill`.
-- It is called by: M3 uses `StockRecords.reserve` and `release` when a site request is approved or closed (pull request 14). `getAvailable` is used by M1: a requisition shows the free stock of its warehouse (D123, on `m1/requisitions`). Built for M3 too; no other screen uses it yet.
+- It is called by: M3 uses `StockRecords.reserve` and `release` when a site request is approved or closed (pull request 14). `getAvailable` is used by M1: a requisition shows the free stock of its warehouse (D123, pull request 15). Built for M3 too; no other screen uses it yet. M1.3 uses `getWarehouse` and `lockWarehouse` (on `m1/rfqs`).
 
 **Reservations.** A reservation is one record for a request line and a stock balance. Every change also changes the balance, so two approvals at the same moment cannot take the same bags.
 

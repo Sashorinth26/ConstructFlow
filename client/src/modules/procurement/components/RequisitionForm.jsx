@@ -14,6 +14,12 @@ import { card } from '../../../shared/ui/styles.js';
 import { materialChoices, siteRequests, stockOf, warehouseChoices } from '../api/requisitionApi.js';
 
 const choose = (list) => [['', 'Choose…'], ...list];
+// The draft's own choices stay in the list when they became inactive (D61): the server
+// lets an unchanged one stay and refuses a newly chosen inactive one.
+const withOwn = (active, own) => [
+  ...active,
+  ...own.filter((mine) => !active.some((entry) => entry.id === mine.id)),
+];
 const SITE_LINE = { siteRequestLineId: '', quantity: '' };
 const REFILL_LINE = { materialId: '', quantity: '' };
 // Requests that can still be bought for.
@@ -146,7 +152,15 @@ export function RefillRequisitionForm({ record, error, saving, onSave, onDirty }
   const failed = warehouses.error ?? materials.error;
   if (failed) return <ErrorState error={failed} />;
 
-  const materialOptions = choose(materials.data.items.map((m) => [m.id, `${m.name} (${m.unit})`]));
+  const warehouseList = withOwn(
+    warehouses.data.items,
+    record ? [{ id: record.warehouseId, name: record.warehouseName }] : [],
+  );
+  const materialList = withOwn(
+    materials.data.items,
+    record?.lines.map((line) => ({ id: line.materialId, name: line.material.name, unit: line.material.unit })) ?? [],
+  );
+  const materialOptions = choose(materialList.map((m) => [m.id, `${m.name} (${m.unit})`]));
   return (
     <form
       noValidate
@@ -157,14 +171,14 @@ export function RefillRequisitionForm({ record, error, saving, onSave, onDirty }
     >
       <SelectField
         label="Delivery warehouse"
-        options={choose(warehouses.data.items.map((w) => [w.id, `${w.name} (${w.code})`]))}
+        options={choose(warehouseList.map((w) => [w.id, w.code ? `${w.name} (${w.code})` : w.name]))}
         error={errors.warehouseId?.message}
         {...form.register('warehouseId')}
       />
       <FormField label="Needed by" type="date" error={errors.requiredDate?.message} {...form.register('requiredDate')} />
       <Lines lines={lines} empty={REFILL_LINE} saving={saving} error={error} label="Save requisition">
         {(index) => {
-          const material = materials.data.items.find((m) => m.id === chosen?.[index]?.materialId);
+          const material = materialList.find((m) => m.id === chosen?.[index]?.materialId);
           return (
             <>
               <SelectField label="Material" options={materialOptions} error={errors.lines?.[index]?.materialId?.message} {...form.register(`lines.${index}.materialId`)} />

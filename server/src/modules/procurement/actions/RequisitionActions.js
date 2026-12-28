@@ -3,12 +3,14 @@
 // Submitting claims the quantity from the shortage; rejecting and cancelling give back only
 // what is still claimed (D57). No price and no budget figure is part of a requisition, and
 // approval does not check the budget (D124). Orders are not built, so nothing is ordered.
+import { OPEN_RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError } from '../../../common/errors/errors.js';
 import { fieldError, logged, readRecord, returned, saved, stale, text, workedOn } from '../../../common/records/documentParts.js';
 import { requisitionModel } from '../models/requisition.model.js';
+import { rfqModel } from '../models/rfq.model.js';
 
 const PLACES = ['project', 'warehouse'];
 // A refill has no project: nobody who is limited to projects sees it (D125).
@@ -27,6 +29,7 @@ const shown = (record) => ({
 
 export class RequisitionActions {
   #requisitions;
+  #rfqs;
   #transactions;
   #repeats;
   #audit;
@@ -42,6 +45,7 @@ export class RequisitionActions {
   constructor(services) {
     const { connection, audit, scope } = services;
     this.#requisitions = requisitionModel(connection);
+    this.#rfqs = rfqModel(connection);
     this.#transactions = services.transactions;
     this.#repeats = services.repeats;
     this.#audit = audit;
@@ -243,10 +247,11 @@ export class RequisitionActions {
       this.#requireRequestOpen(before);
       const set = { updatedBy: actor.id };
       if (requiredDate) set.requiredDate = requiredDate;
-      if (warehouseId) {
-        if (before.sourceType === 'SITE_REQUEST') {
-          throw fieldError('warehouseId', 'Goods for a site request go to its supply warehouse.');
-        }
+      if (warehouseId && before.sourceType === 'SITE_REQUEST') {
+        throw fieldError('warehouseId', 'Goods for a site request go to its supply warehouse.');
+      }
+      // The warehouse the draft already has may stay when it became inactive (D61).
+      if (warehouseId && warehouseId !== String(before.warehouseId)) {
         await this.#scope.require(actor, placesOf({ warehouseId }));
         await this.#stock.requireActiveWarehouse(warehouseId);
         set.warehouseId = warehouseId;
@@ -326,6 +331,17 @@ export class RequisitionActions {
     }
   }
 
+  // Suppliers were asked: the request for quotation is cancelled first (D128).
+  async #requireNoOpenRfq(record, session) {
+    const open = await this.#rfqs
+      .findOne({ requisitionId: record._id, status: { $in: OPEN_RFQ_STATUSES } })
+      .session(session)
+      .lean();
+    if (open) {
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', `${open.number} is still open. A procurement officer cancels it first.`);
+    }
+  }
+
   // One status step with what belongs to it, saved in one write.
   async #step(action, actor, id, { version, reason }, requestId, session) {
     const record = await readRecord(this.#requisitions, id, session);
@@ -341,6 +357,7 @@ export class RequisitionActions {
       save: async (values) => {
         if (action === 'submit' || action === 'approve') await this.#newWork(record, session);
         if (action === 'submit') await this.#claim(record, session);
+        if (action === 'cancel') await this.#requireNoOpenRfq(record, session);
         if (action === 'reject' || action === 'cancel') await this.#release(record, session);
         const result = await this.#requisitions.updateOne(
           { _id: record._id, version: record.version },

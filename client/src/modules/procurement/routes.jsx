@@ -2,6 +2,7 @@
 // The guard only hides: the server refuses the requests with 403 as well.
 import { PermissionGuard } from '../../auth/PermissionGuard.jsx';
 import { RequisitionDetailPage, RequisitionListPage, RequisitionNewPage } from './pages/RequisitionPages.jsx';
+import { RfqDetailPage, RfqListPage, RfqNewPage } from './pages/RfqPages.jsx';
 import { SupplierDetailPage } from './pages/SupplierDetailPage.jsx';
 import { SupplierListPage } from './pages/SupplierListPage.jsx';
 
@@ -14,6 +15,9 @@ export const procurementRoutes = [
   guarded('/requisitions', 'procurement.requisition.read', <RequisitionListPage />),
   guarded('/requisitions/new', 'procurement.requisition.prepare', <RequisitionNewPage />),
   guarded('/requisitions/:id', 'procurement.requisition.read', <RequisitionDetailPage />),
+  guarded('/rfqs', 'procurement.rfq.read', <RfqListPage />),
+  guarded('/rfqs/new', 'procurement.rfq.manage', <RfqNewPage />),
+  guarded('/rfqs/:id', 'procurement.rfq.read', <RfqDetailPage />),
   {
     path: '/suppliers',
     element: (

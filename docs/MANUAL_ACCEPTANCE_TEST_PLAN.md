@@ -14,12 +14,12 @@ Tests a person performs on the running system. Since D114 the user does them whe
 
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
-| M1 | 20 | 0 | 0 | 3 | 23 |
+| M1 | 24 | 0 | 0 | 3 | 27 |
 | M2 | 15 | 0 | 0 | 2 | 17 |
 | M3 | 30 | 0 | 0 | 2 | 32 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 91 | 0 | 0 | 9 | 100 |
+| All | 95 | 0 | 0 | 9 | 104 |
 
 ## Test users and sample data
 
@@ -1492,6 +1492,75 @@ Tests a person performs on the running system. Since D114 the user does them whe
   3. Deactivate a material and try to submit a requisition with it
   4. Use a phone screen for the form
 - Expected: The refill is accepted. The other two are refused with a clear message. The form fits the phone and shows the available stock.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+## Requests for quotation (M1)
+
+### MT-RFQ-01: Ask suppliers for an approved requisition
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D127, D129, D130, D131, D132
+- Role: Procurement officer
+- Preconditions and data: An approved requisition with two lines; two active suppliers, one of another category.
+- Steps:
+  1. Open the requisition and press New request for quotation
+  2. Look at the lines and the suppliers, choose one supplier, then both
+  3. Try a past date, then a date from today, and save
+  4. Press Mark as sent
+  5. Use a phone screen for the form and the page
+- Expected: Each line has its full quantity. The supplier of another category is marked but can be chosen. With one supplier a reminder appears. The past date is refused. The dialog says that no email is sent. No price and no budget figure is shown.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-RFQ-02: One open request for a line; cancel before the requisition
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D127, D128
+- Role: Procurement officer, procurement manager
+- Preconditions and data: A requisition with a sent RFQ for one of its lines.
+- Steps:
+  1. Start another RFQ for the same requisition
+  2. As the manager, try to cancel the requisition
+  3. As the officer, cancel the RFQ, then start a new one for the line
+- Expected: The taken line cannot be chosen and the message names the RFQ. Cancelling the requisition is refused and names the open RFQ. After cancelling, the line can be chosen again.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-RFQ-03: Weights
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D25
+- Role: Procurement manager, procurement officer
+- Preconditions and data: A draft or sent RFQ.
+- Steps:
+  1. As the manager, save 60, 30, 20
+  2. Save 60, 20, 20
+  3. Open the same RFQ as the officer
+- Expected: 50, 30, 20 at first. The first change is refused, the second saved and shown in the history. The officer sees the weights but cannot change them.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-RFQ-04: Closed site request, hold and inactive records
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D58, D61, D62, D126
+- Role: Procurement officer
+- Preconditions and data: A draft RFQ of a site requisition.
+- Steps:
+  1. Put the project on hold and try to send; set it active again
+  2. Deactivate the invited supplier and try to send; activate again
+  3. Close the site request and try to send
+  4. Cancel the RFQ
+- Expected: Each send is refused with a clear message. Cancelling works. No new RFQ can be started for the closed request.
 - Actual result:
 - Status: Not Tested
 - Problems found:

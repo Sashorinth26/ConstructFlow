@@ -105,4 +105,33 @@ describe('requisition pages', () => {
       lines: [{ siteRequestLineId: LINE, quantity: '120' }],
     });
   });
+
+  it('saves a refill draft whose warehouse and material became inactive', async () => {
+    const warehouseId = '5'.repeat(24);
+    const materialId = '6'.repeat(24);
+    const draft = made(
+      { sourceType: 'REPLENISHMENT', siteRequestId: null, requestNumber: null, projectId: null, projectName: null, status: 'DRAFT', warehouseId },
+      { siteRequestLineId: null, shortage: null, materialId },
+    );
+    const requests = fakeServer({
+      'GET /auth/me': as(['PO']),
+      [PATH]: () => ok(draft),
+      // Only active ones are offered, so the draft's own are not among them.
+      'GET /warehouses?active=true&pageSize=100': () => ok([{ id: 'w2', code: 'WH-0002', name: 'North' }]),
+      'GET /materials?active=true&pageSize=100': () => ok([{ id: 'm2', name: 'Sand', unit: 'M3' }]),
+      [`GET /stock-balances?warehouseId=${warehouseId}&materialId=${materialId}`]: () => ok([]),
+      [`PATCH /requisitions/${ID}`]: () => ok(draft),
+    });
+    openApp(`/requisitions/${ID}?panel=edit`);
+    expect((await screen.findByLabelText('Delivery warehouse')).value).toBe(warehouseId);
+    expect(screen.getByLabelText('Material').value).toBe(materialId);
+    await press('Save requisition');
+    await waitFor(() => expect(requests.some((r) => r.method === 'PATCH')).toBe(true));
+    expect(requests.find((r) => r.method === 'PATCH').body).toEqual({
+      version: 2,
+      warehouseId,
+      requiredDate: '2027-01-20',
+      lines: [{ materialId, quantity: '120' }],
+    });
+  });
 });

@@ -1,5 +1,6 @@
 // A material plan and a site request from draft to closed in a real browser, on a computer
-// and at phone width, with the requisition of its shortage (M1.2). Owner: M3.
+// and at phone width, with the requisition of its shortage (M1.2) and its request for
+// quotation (M1.3). Owner: M3.
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
@@ -131,6 +132,47 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await expect(chief.getByRole('main')).not.toContainText('LKR');
   await picture(chief, testInfo, 'requisition-computer');
   const requisition = new URL(chief.url()).pathname;
+
+  // The officer asks a supplier for a price, on the phone.
+  await officer.reload();
+  await officer.getByRole('link', { name: 'New request for quotation' }).click();
+  await expect(officer.getByRole('checkbox', { name: new RegExp(material) })).toBeChecked();
+  await officer.getByRole('checkbox', { name: /Quarry Cement Traders/ }).check();
+  await expect(officer.getByText(/Only one supplier is invited/)).toBeVisible();
+  await officer.getByLabel('Answer by').fill('2030-01-10');
+  await fits(officer);
+  await picture(officer, testInfo, 'rfq-new-phone');
+  await button(officer, 'Save request').click();
+  await expect(officer.getByRole('heading', { name: /Request for quotation RFQ-/ })).toBeVisible();
+  await button(officer, 'Mark as sent').click();
+  await expect(officer.getByRole('dialog')).toContainText('sends no email');
+  await confirm(officer, 'Mark as sent');
+  await expect(officer.getByText('Recorded as sent.')).toBeVisible();
+  await fits(officer);
+  await picture(officer, testInfo, 'rfq-phone');
+  const rfq = new URL(officer.url()).pathname;
+
+  // The manager cannot cancel the requisition now, and changes the weights.
+  await chief.reload();
+  await button(chief, 'Cancel requisition').click();
+  await chief.getByRole('dialog').getByLabel('Reason').fill('Not needed');
+  await confirm(chief, 'Cancel requisition');
+  await expect(chief.getByRole('alert')).toContainText(/RFQ-.* is still open/);
+  await chief.goto(`${origin()}${rfq}`);
+  await chief.getByLabel('Price').fill('60');
+  await chief.getByLabel('Delivery').fill('20');
+  await button(chief, 'Save weights').click();
+  await expect(chief.getByText('Weights saved.')).toBeVisible();
+  await expect(chief.getByRole('main')).not.toContainText('LKR');
+  await fits(chief);
+  await picture(chief, testInfo, 'rfq-computer');
+  await chief.goto(`${origin()}/rfqs`);
+  await expect(chief.getByRole('row', { name: /RFQ-/ }).first()).toContainText('Sent');
+  await picture(chief, testInfo, 'rfqs-computer');
+  await chief.setViewportSize(PHONE);
+  await fits(chief);
+  await chief.setViewportSize(COMPUTER);
+  await chief.goto(`${origin()}${requisition}`);
 
   await lead.setViewportSize(COMPUTER);
   await lead.reload();

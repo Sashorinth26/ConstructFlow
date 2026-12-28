@@ -195,3 +195,21 @@ Problems that were fixed and tested. Newest first.
 - Files changed: `server/src/common/audit/AuditRedactor.js`, `server/src/modules/finance/reports/budgetAuditRule.js`, `server/src/common/auth/user.routes.js`
 - Test that proves it: `server/tests/api/budgets.test.js`, "budget amounts in the audit log and the history"
 
+
+## F084: A refill draft could not be saved after its warehouse or material became inactive
+
+- Fixed on: 2026-12-28
+- Module: M1 requisitions
+- Cause: the edit form offered only active warehouses and materials, so the draft's own were lost; the server also checked an unchanged warehouse as if it were newly chosen.
+- Fix: the form keeps the draft's own choices in the list; the server checks a warehouse only when it changes. A newly chosen one must be active (D61). Submit stays blocked.
+- Files changed: `client/src/modules/procurement/components/RequisitionForm.jsx`, `server/src/modules/procurement/actions/RequisitionActions.js`
+- Test that proves it: `server/tests/api/requisitions.test.js`, "keeps an unchanged inactive warehouse and material of a draft; a new one must be active (D61)"; `client/src/tests/requisitions.test.jsx`, "saves a refill draft whose warehouse and material became inactive". Both failed before the fix.
+
+## F085: The main GitHub job was close to its time limit
+
+- Fixed on: 2026-12-28
+- Module: Shared, checks
+- Cause: the job took about 7.5 of its 10 minutes.
+- Fix: the limit is 15 minutes. No check was removed or weakened.
+- Files changed: `.github/workflows/checks.yml`
+- Test that proves it: none; the GitHub checks of the pull request show the run time.

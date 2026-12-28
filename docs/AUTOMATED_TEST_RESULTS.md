@@ -6,6 +6,7 @@ Newest first. Each line says where the run happened.
 
 | Date | Commit | Where | Unit, integration and security tests | Browser tests | Other checks |
 |---|---|---|---|---|---|
+| 2026-12-28 | 7a0ef6a (`m1/rfqs`, RFQs) | One Windows laptop | 1205 passed, 2 skipped (before two history labels were added; website tests then 120 passed) | 30 passed, Chrome and Edge (also before the labels) | lint, docs:check, build, audit (0) passed. 21 rules switched off one at a time, each caught by a test. One full run was stopped by low memory during the browser tests; they were then run alone |
 | 2026-12-27 | 280cbf4 (`m1/requisitions`, requisitions) | One Windows laptop | 1159 passed, 2 skipped | 30 passed, Chrome and Edge | lint, docs:check, build, audit (0) passed. An earlier run of the same day had 2 failures in `docs:check` (F082 and one guide line number), fixed before this one |
 | 2026-12-27 | 3f15d6f (pull request 14, review fixes) | One Windows laptop | 1099 passed, 2 skipped | 30 passed, Chrome and Edge | lint, docs:check, build, audit (0) passed |
 | 2026-12-27 | 23bc4ca (`m3/plans-requests`) | One Windows laptop | 1081 passed, 2 skipped | 30 passed, Chrome and Edge | lint, docs:check, build, audit (0) passed |

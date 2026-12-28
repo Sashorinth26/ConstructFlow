@@ -13,7 +13,8 @@ jobs:
   checks:
     name: lint, tests, build, audit
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The run takes about 7.5 minutes; the limit leaves room for a slow runner.
+    timeout-minutes: 15
     steps:
       # Actions are fixed to a full commit ID. A tag can be moved, a commit cannot.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

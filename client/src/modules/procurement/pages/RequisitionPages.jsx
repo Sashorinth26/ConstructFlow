@@ -20,6 +20,7 @@ import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
 import { requisitionApi } from '../api/requisitionApi.js';
 import { RequisitionStatus } from '../components/badges.jsx';
 import { RefillRequisitionForm, SiteRequisitionForm } from '../components/RequisitionForm.jsx';
+import { RequisitionRfqs } from '../components/RequisitionRfqs.jsx';
 
 const forWhat = (r) => (r.sourceType === 'REPLENISHMENT' ? 'Refill' : r.projectName);
 const columns = [
@@ -237,8 +238,9 @@ export function RequisitionDetailPage() {
                 },
               ].filter(Boolean)}
             />
-            <p className="mt-3 text-sm text-muted">Asking suppliers and ordering are not built yet.</p>
+            <p className="mt-3 text-sm text-muted">Ordering is not built yet.</p>
           </section>
+          {can(user.roles, 'procurement.rfq.read') && <RequisitionRfqs requisition={made} user={user} />}
           <section className={card}>
             <HistoryList history={made.history} ownCard />
           </section>

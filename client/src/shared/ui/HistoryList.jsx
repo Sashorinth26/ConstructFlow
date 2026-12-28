@@ -19,6 +19,8 @@ const ACTIONS = {
   approve: 'Approved',
   reject: 'Returned',
   cancel: 'Cancelled',
+  send: 'Marked as sent',
+  setWeights: 'Weights changed',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 
