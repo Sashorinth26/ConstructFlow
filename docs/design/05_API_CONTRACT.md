@@ -105,12 +105,12 @@ The server adds the material, unit, warehouse, number and status by itself.
 |---|---|---|---|
 | `GET /quotations` | `procurement.quotation.read` |  | List, search, filter, page |
 | `GET /quotations/:id` | `procurement.quotation.read` |  | Details |
-| `POST /quotations` | `procurement.quotation.record` | rfqId, supplierId, validUntil, deliveryDays, deliveryCharge, lines[rfqLineId, unitPrice, discount] | Create draft |
+| `POST /quotations` | `procurement.quotation.record` | rfqId, supplierId, supplierReference, validUntil, deliveryDays, deliveryCharge, lines[rfqLineId, unitPrice, discount] | Create draft, only for a SENT RFQ. The server copies materials and quantities and calculates net prices and totals |
 | `PATCH /quotations/:id` | `procurement.quotation.record` | changed fields, version | Edit draft |
-| `DELETE /quotations/:id` | `procurement.quotation.record` | version | Delete a draft that was never submitted |
-| `POST /quotations/:id/record` | `procurement.quotation.record` |  | DRAFT to RECORDED |
-| `POST /quotations/:id/withdraw` | `procurement.quotation.record` | reason | RECORDED to WITHDRAWN |
-| `POST /quotations/:id/select` | `procurement.quotation.select` | reason, if not the top score | RECORDED to SELECTED |
+| `DELETE /quotations/:id` | `procurement.quotation.record` | version | Delete a draft that was never recorded |
+| `POST /quotations/:id/record` | `procurement.quotation.record` | version | DRAFT to RECORDED |
+| `POST /quotations/:id/withdraw` | `procurement.quotation.record` | version, reason | RECORDED to WITHDRAWN |
+| `POST /quotations/:id/select` | `procurement.quotation.select` | version, reason if not ranked first | RECORDED to SELECTED |
 
 **M1.5**
 

@@ -1,5 +1,5 @@
-// The statuses of a requisition and of a request for quotation. Owner: M1.
-import { REQUISITION_STATUSES, RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
+// The statuses of a requisition, a request for quotation and a quotation. Owner: M1.
+import { QUOTATION_STATUSES, REQUISITION_STATUSES, RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 
 import { StatusBadge } from '../../../shared/ui/StatusBadge.jsx';
 
@@ -19,3 +19,18 @@ export const RequisitionStatus = ({ status }) => (
 const RFQ_TONES = { DRAFT: 'muted', SENT: 'info', CLOSED: 'positive', CANCELLED: 'muted' };
 
 export const RfqStatus = ({ status }) => <StatusBadge label={RFQ_STATUSES[status]} tone={RFQ_TONES[status]} />;
+
+const QUOTATION_TONES = { DRAFT: 'muted', RECORDED: 'info', SELECTED: 'positive', NOT_SELECTED: 'muted', WITHDRAWN: 'muted' };
+
+export const QuotationStatus = ({ status }) => (
+  <StatusBadge label={QUOTATION_STATUSES[status]} tone={QUOTATION_TONES[status]} />
+);
+
+// "Late", "New" and "Expired", as words beside the offer.
+export const QuotationMarks = ({ quotation }) => (
+  <>
+    {quotation.late && <StatusBadge label="Late" tone="warning" />}
+    {quotation.rating === null && <StatusBadge label="New" tone="info" />}
+    {quotation.expired && <StatusBadge label="Expired" tone="warning" />}
+  </>
+);

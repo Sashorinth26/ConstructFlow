@@ -21,6 +21,8 @@ import { MaterialActions } from './modules/inventory/actions/MaterialActions.js'
 import { StockActions } from './modules/inventory/actions/StockActions.js';
 import { WarehouseActions } from './modules/inventory/actions/WarehouseActions.js';
 import { MaterialRecords, StockRecords } from './modules/inventory/index.js';
+import { QuotationActions } from './modules/procurement/actions/QuotationActions.js';
+import { quotationAuditRule } from './modules/procurement/reports/quotationAuditRule.js';
 import { RequisitionActions } from './modules/procurement/actions/RequisitionActions.js';
 import { RfqActions } from './modules/procurement/actions/RfqActions.js';
 import { SupplierActions } from './modules/procurement/actions/SupplierActions.js';
@@ -96,6 +98,16 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
     materialRecords,
     stockRecords,
   });
+  const quotationActions = new QuotationActions({
+    ...master,
+    scope,
+    now,
+    supplierRecords,
+    requestRecords,
+    projectRecords,
+    materialRecords,
+    stockRecords,
+  });
   const siteRequestActions = new SiteRequestActions({
     ...master,
     repeats,
@@ -107,12 +119,12 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
     budgetRecords,
     requisitionRecords,
   });
-  const auditRedactor = new AuditRedactor({ scope, rules: [budgetAuditRule(budgetRecords)] });
+  const auditRedactor = new AuditRedactor({ scope, rules: [budgetAuditRule(budgetRecords), quotationAuditRule()] });
   const services = {
     auditRedactor,
     transactions, repeats, numbers, audit, history, sessions, scope, userActions, authActions,
     materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions, supplierRecords, supplierActions, costing, stockActions, stockValueReport, budgetRecords, budgetActions,
-    requestRecords, materialPlanActions, siteRequestActions, requisitionRecords, requisitionActions, rfqActions,
+    requestRecords, materialPlanActions, siteRequestActions, requisitionRecords, requisitionActions, rfqActions, quotationActions,
   };
 
   return {
@@ -134,7 +146,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
             'Give each its own name in the database, then start again. Nothing was changed.',
         );
       }
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare(), budgetActions.prepare(), stockRecords.prepare(), materialPlanActions.prepare(), siteRequestActions.prepare(), requisitionActions.prepare(), rfqActions.prepare()]);
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare(), budgetActions.prepare(), stockRecords.prepare(), materialPlanActions.prepare(), siteRequestActions.prepare(), requisitionActions.prepare(), rfqActions.prepare(), quotationActions.prepare()]);
     },
   };
 }

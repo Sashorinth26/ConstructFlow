@@ -84,7 +84,7 @@ Weights are locked when the first quotation is recorded. A line is in at most on
 | RECORDED | withdraw | WITHDRAWN | `procurement.quotation.record` |
 | RECORDED | select | SELECTED | `procurement.quotation.select` |
 
-The other quotations become NOT_SELECTED. "Expired" is calculated from the date.
+The other RECORDED quotations become NOT_SELECTED and the RFQ is CLOSED, in the same transaction (D138). Selecting is possible from a SENT or CLOSED RFQ and has no undo (D139). Creating, editing and recording need a SENT RFQ (D137) and an invited, active supplier; withdrawing and deleting a draft stay possible. Selecting is new work: refused for a closed site request, an unapproved requisition, a project on hold, an inactive warehouse, material or supplier, or an expired offer. "Expired" and "Late" are calculated from dates.
 
 ### Purchase order
 

@@ -450,7 +450,8 @@ Unique and search indexes: number; status + warehouse.
 | supplierIds | list of → suppliers |
 | dueDate | date |
 | weights | price, delivery, quality |
-| weightsLockedAt | time. Set by quotations (M1.4), which are not built |
+| weightsLockedAt | time. Set when the first quotation is recorded |
+| quoteLock | counter, written by every change of its quotations |
 | status | status |
 | **lines** | requisitionLineId; materialId → materials; materialSnapshot code, name, unit; quantity |
 
@@ -462,18 +463,21 @@ Unique and search indexes: number; requisition; requisition line, unique among D
 |---|---|
 | number | text, **unique** |
 | rfqId | → rfqs |
+| requisitionId | → requisitions |
 | supplierId | → suppliers |
 | supplierReference | text |
 | validUntil | date |
 | deliveryDays | number |
-| ratingSnapshot | number |
+| ratingHundredths, ratingCount | the supplier rating on the day of recording |
+| submittedAt | time of recording |
+| withdrawal | by, at, reason |
 | deliveryChargeCents | money |
 | totalCents | money, calculated |
 | status | status |
-| selection | score, rank, by, reason |
-| **lines** | rfqLineId; materialId → materials; materialSnapshot code, name, unit; quantity; unitPriceCents; discountPercent, in hundredths; netUnitPriceCents, calculated |
+| selection | score, its parts, rank, number compared, by, at, reason |
+| **lines** | rfqLineId; requisitionLineId; materialId → materials; materialSnapshot code, name, unit; quantity; unitPriceCents; discountHundredths; netUnitPriceCents and lineTotalCents, calculated |
 
-Unique and search indexes: RFQ + supplier (active).
+Unique and search indexes: number; RFQ + supplier (not withdrawn); requisition line among SELECTED.
 
 **purchaseOrders**
 

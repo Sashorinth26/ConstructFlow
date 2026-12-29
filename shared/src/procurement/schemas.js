@@ -88,3 +88,36 @@ export const weightsSchema = z
     path: ['price'],
     message: 'The three weights must total 100.',
   });
+
+// Supplier quotations (M1.4). Prices travel as text. The server copies the materials and
+// quantities and calculates net prices, totals and scores; none of them is accepted here.
+const amount = z.string().trim().min(1, 'Enter the amount.').max(30, 'This is too long.');
+// Percent, from 0 to below 100, with at most two decimals (D140).
+const discount = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{1,2}(\.[0-9]{1,2})?$/, 'Enter a discount from 0 to 99.99 percent.');
+
+const quotationParts = {
+  supplierReference: z.string().trim().max(60, 'Use at most 60 characters.').optional(),
+  validUntil: day,
+  deliveryDays: z
+    .int('Enter whole days.')
+    .min(1, 'At least 1 day.')
+    .max(365, 'At most 365 days.'),
+  deliveryCharge: amount,
+  lines: lines(z.strictObject({ rfqLineId: chosen('Choose a line.'), unitPrice: amount, discount })),
+};
+export const quotationSchema = z.strictObject({
+  rfqId: chosen('Choose a request for quotation.'),
+  supplierId: chosen('Choose a supplier.'),
+  ...quotationParts,
+});
+// The request and the supplier of a quotation do not change.
+export const quotationChangeSchema = z.strictObject(quotationParts);
+
+// The discount text of a line as hundredths of a percent: "12.5" is 1250.
+export function discountHundredths(text) {
+  const [whole, fraction = ''] = text.split('.');
+  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+}

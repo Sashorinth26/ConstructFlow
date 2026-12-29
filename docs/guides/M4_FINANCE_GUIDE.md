@@ -85,7 +85,7 @@ const result = await transactions.run(async (session) => {
 
 ### 1.3 Money (step F7)
 
-**State:** Implemented (pull request 5) and tested. Tests: `shared/tests/money.test.js`, 26 tests.
+**State:** Implemented (pull request 5) and tested. Tests: `shared/tests/money.test.js`, 31 tests.
 
 Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers cannot store many decimal numbers exactly, so no decimals are used. **BigInt**, JavaScript's whole-number type without a size limit, does the multiplying.
 
@@ -93,8 +93,9 @@ Money is kept as whole **cents** and travels as text (`"1920.00"`). Computers ca
 |---|---|
 | Read typed text, refuse bad values | `Money.parse`, `shared/src/money.js:35`; `parseUnitPrice`, `shared/src/money.js:49` |
 | Price x quantity, half up to a cent | `times`, `shared/src/money.js:93` |
-| A share, for average cost or accepted and lost | `portion`, `shared/src/money.js:111` |
-| Partial receipt or invoice: round the running total | `valueStillToAdd`, `shared/src/money.js:130` |
+| A share, for average cost or accepted and lost | `portion`, `shared/src/money.js:120` |
+| Partial receipt or invoice: round the running total | `valueStillToAdd`, `shared/src/money.js:139` |
+| A price less a discount (added for M1.4 quotations) | `lessPercent`, `shared/src/money.js:102` |
 
 **Why the running total?** 8 deliveries of 0.125 at LKR 100.03: rounding each gives 100.00, rounding the total gives 100.03. **Limits (D72):** unit price up to LKR 10,000,000.00, any amount up to LKR 1,000,000,000,000.00.
 

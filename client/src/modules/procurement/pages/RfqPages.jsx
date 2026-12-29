@@ -1,5 +1,5 @@
 // Requests for quotation (M1.3; design/06): the list, a new one and one request. Sending
-// only records it. Quotations and their comparison are not built. Owner: M1.
+// only records it. A sent request takes quotations, compared below it. Owner: M1.
 import { MATERIAL_CATEGORIES } from '@constructflow/shared/src/inventory/categories.js';
 import { RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 import { can } from '@constructflow/shared/src/roles.js';
@@ -18,6 +18,7 @@ import { useSteps } from '../../../shared/ui/useSteps.jsx';
 import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
 import { rfqApi } from '../api/rfqApi.js';
 import { RfqStatus } from '../components/badges.jsx';
+import { Comparison } from '../components/Comparison.jsx';
 import { ONE_SUPPLIER, RfqForm } from '../components/RfqForm.jsx';
 import { WeightsCard } from '../components/WeightsCard.jsx';
 
@@ -27,6 +28,7 @@ const columns = [
   { key: 'requisitionNumber', label: 'Requisition' },
   { key: 'suppliers', label: 'Suppliers', render: names },
   { key: 'dueDate', label: 'Answer by', render: (r) => day(r.dueDate) },
+  { key: 'quotationsReceived', label: 'Quotations', numeric: true },
   { key: 'status', label: 'Status', render: (r) => <RfqStatus status={r.status} /> },
 ];
 const filters = [{ name: 'status', label: 'Status', options: Object.entries(RFQ_STATUSES) }];
@@ -89,7 +91,7 @@ export function RfqNewPage() {
 
 const STEPS = {
   send: { title: 'Mark this request as sent?', message: 'This only records it. The system sends no email: contact the suppliers yourself. It can no longer be edited.', label: 'Mark as sent', done: 'Recorded as sent.' },
-  close: { title: 'Close this request?', message: 'Its lines can then be asked for again.', label: 'Close', reason: true, done: 'Closed.' },
+  close: { title: 'Close this request?', message: 'No more quotations can be entered. Its lines can then be asked for again.', label: 'Close', reason: true, done: 'Closed.' },
   cancel: { title: 'Cancel this request?', message: 'It stays visible. Its lines can then be asked for again.', label: 'Cancel request', reason: true, done: 'Cancelled.' },
   remove: { title: 'Delete this draft?', message: 'It was never sent, so it is removed.', label: 'Delete', leave: true },
 };
@@ -210,8 +212,15 @@ export function RfqDetailPage() {
                 { key: 'active', label: 'State', render: (s) => (s.active ? 'Active' : 'Inactive') },
               ]}
             />
-            <p className="mt-3 text-sm text-muted">Recording and comparing quotations is not built yet.</p>
+            {status === 'SENT' && can(user.roles, 'procurement.quotation.record') && (
+              <p className="mt-3">
+                <Link to={`/quotations/new?rfq=${made.id}`} className={`${secondaryButton} inline-flex items-center`}>
+                  Add quotation
+                </Link>
+              </p>
+            )}
           </section>
+          {!draft && can(user.roles, 'procurement.quotation.read') && <Comparison rfqId={made.id} user={user} />}
           <WeightsCard
             key={made.version}
             record={made}

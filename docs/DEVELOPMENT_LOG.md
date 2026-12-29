@@ -389,3 +389,14 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Switch-off checks:** 21 rules, each caught by a test. Two first attempts were not real switch-offs (the database library still wrote the locked record; the version is checked twice), so they were repeated properly.
 - **Found while looking at the screens:** the history showed internal names for sending and weights; fixed.
 - **Checked (7a0ef6a):** see `AUTOMATED_TEST_RESULTS.md`.
+
+## 2026-12-28: Supplier quotations and comparison (M1.4)
+
+- **Phase:** 3 (request to purchase order). Pull request 16 was merged as `a5937b0` and the checks on `main` passed before this work.
+- **Member:** M1 (with a discount method in the shared `Money` helper, owned by M4; M2 and M3 services are only asked). Sashorinth Nimalanathan set the task and decided D133 to D140; Claude Code wrote the code, tests and documents.
+- **Done:** entering, editing, deleting, recording, withdrawing and selecting quotations; the weighted comparison as a pure function; the list, form and details pages and the comparison; quotation prices hidden in the audit log from readers without `procurement.quotation.read`.
+- **Choices made by Claude Code, not by the user:** a supplier's own reference number is an optional field (it is in the data model); a price that is under one cent after the discount is refused; a quotation can be withdrawn also after its RFQ is closed (as `design/02` allows); recording is possible for a project on hold or a closed site request, only selecting is new work; a "Quotations" list page and menu item, so that the finance manager can read them; a typed reason is hidden in the audit log together with the prices; the RFQ answer gives the number of quotations received.
+- **Found by the new tests before committing:** the comparison page read its answer wrongly and would have shown an error. Fixed.
+- **Switch-off checks:** 36 rules, each caught by a test. Three first attempts did not count: one test of the tie rule was too weak (corrected), and two switch-offs of the version check were not real (repeated properly).
+- **Not done:** purchase orders, export, file upload; no manual test. The pull request is not merged.
+- **Checked:** see `AUTOMATED_TEST_RESULTS.md`.

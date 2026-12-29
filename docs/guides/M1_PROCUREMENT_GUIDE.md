@@ -1,7 +1,7 @@
 # M1 Procurement guide
 
 **Owner:** M1, a module ownership code. One person, Sashorinth Nimalanathan, develops for now (D69)
-**State on 2026-12-26:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Requisitions (M1.2) are Implemented (pull request 15), without ordering. Requests for quotation (M1.3) are Tested on `m1/rfqs`, not merged. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
+**State on 2026-12-28:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Requisitions (M1.2, pull request 15) and requests for quotation (M1.3, pull request 16) are Implemented, without ordering. Supplier quotations and their comparison (M1.4) are Tested on `m1/quotations`, not merged. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -490,7 +490,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m1/rfqs`, not merged) | Yes, without quotations, comparison and export | 7a0ef6a, not merged |
+| Yes | Yes (pull request 16, `a5937b0`), without export | Yes | 7a0ef6a; changed by M1.4 on `m1/quotations` |
 
 An **RFQ** (request for quotation) asks suppliers for their prices.
 
@@ -533,7 +533,7 @@ An **RFQ** (request for quotation) asks suppliers for their prices.
 | Close (SENT to CLOSED) | `POST /api/v1/rfqs/:id/close` | version, reason | - |
 | Cancel (DRAFT, SENT to CANCELLED) | `POST /api/v1/rfqs/:id/cancel` | version, reason | - |
 
-There is no repeat key: a second click finds the status or the version changed. The comparison address comes with quotations (M1.4).
+There is no repeat key: a second click finds the status or the version changed. The comparison address `GET /api/v1/rfqs/:id/comparison` belongs to the quotations (M1.4). An RFQ answer holds the number of quotations received, never a price. A line with a selected quotation is never asked for again (D138).
 
 **Example request:** `POST /api/v1/rfqs`
 
@@ -563,7 +563,8 @@ There is no repeat key: a second click finds the status or the version changed. 
 | `supplierIds` | links to suppliers |
 | `dueDate` | date |
 | `weights` | price, delivery, quality |
-| `weightsLockedAt` | time; set by quotations, not built |
+| `weightsLockedAt` | time; set when the first quotation is recorded |
+| `quoteLock` | counter written by every change of its quotations |
 | `status` | status |
 | `lines` | 1 to 20 material lines: requisitionLineId; materialId and a copy of its code, name and unit; quantity |
 
@@ -603,93 +604,108 @@ These roles see all purchasing, so an RFQ has no place check.
 
 **Code walkthrough**
 
-**State:** Tested, not yet merged. Tests: `server/tests/api/rfqs.test.js`, `client/src/tests/rfqs.test.jsx`, `e2e/requests.spec.js`.
+**State:** Implemented (pull request 16) and Tested. Tests: `server/tests/api/rfqs.test.js`, `client/src/tests/rfqs.test.jsx`, `e2e/requests.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
 | The addresses | `rfqRoutes`, `server/src/modules/procurement/routes/rfq.routes.js:16` | Permission and input check |
-| Create | `create`, `server/src/modules/procurement/actions/RfqActions.js:192` | All checks and the record in one transaction |
-| The lock | `#lockRequisition`, `server/src/modules/procurement/actions/RfqActions.js:78` | Writes the requisition first |
-| May be asked | `#requireBuyable`, `server/src/modules/procurement/actions/RfqActions.js:87` | Approved and the site request open |
-| The lines | `#lines`, `server/src/modules/procurement/actions/RfqActions.js:108` | Full quantity; not in another open RFQ |
-| Send | `#requireSendable`, `server/src/modules/procurement/actions/RfqActions.js:257` | Date, hold and inactive records |
-| Weights | `setWeights`, `server/src/modules/procurement/actions/RfqActions.js:304` | Lock, version and audit |
+| Create | `create`, `server/src/modules/procurement/actions/RfqActions.js:213` | All checks and the record in one transaction |
+| The lock | `#lockRequisition`, `server/src/modules/procurement/actions/RfqActions.js:82` | Writes the requisition first |
+| May be asked | `#requireBuyable`, `server/src/modules/procurement/actions/RfqActions.js:91` | Approved and the site request open |
+| The lines | `#lines`, `server/src/modules/procurement/actions/RfqActions.js:112` | Full quantity; not in another open RFQ |
+| Send | `#requireSendable`, `server/src/modules/procurement/actions/RfqActions.js:278` | Date, hold and inactive records |
+| Weights | `setWeights`, `server/src/modules/procurement/actions/RfqActions.js:325` | Lock, version and audit |
 | Cancel of a requisition | `#requireNoOpenRfq`, `server/src/modules/procurement/actions/RequisitionActions.js:335` | Refused, naming the RFQ |
 
 ### M1.4 Quotations
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | No (on `m1/quotations`, not merged) | Yes, without export and uploads | 2119b56, not merged |
+
+A **quotation** is the price a supplier offers for the lines of a request for quotation.
 
 - **Problem:** Choosing a supplier only by price can bring late or poor materials.
 - **Why we need it:** The company needs a fair and visible reason for every choice.
-- **How to use it:** Open the RFQ. Add each supplier's prices. Open the comparison. Select one. Give a reason if it is not the top score.
+- **How to use it:** Open a sent RFQ. Press "Add quotation", choose the supplier, type the prices and "Save draft". Press "Record". The RFQ page then compares the offers. Press "Select"; an offer that is not first needs a reason.
 
-**Rules and calculations.** score = 50 x lowest price / price + 30 x fewest days / days + 20 x rating / 5. Price is the full total with delivery charge. Every line must have a price. The highest score is only a recommendation.
+**Rules and calculations.**
 
-> **Example:** Supplier C: 1,920, 3 days, rating 4.8. Lowest price is 1,900, fewest days is 3. Score = 49.48 + 30 + 19.2 = 98.7. A = 84.7, B = 78.9. Discount: 2,000 less 4% = 1,920 net.
+- Entered and recorded only while the RFQ is SENT. After the due date it is accepted and marked "Late" (D137).
+- Only an invited, active supplier. Every RFQ line has a price. One quotation for each supplier and RFQ; a recorded one is withdrawn with a reason before a new one (the database enforces it too).
+- Unit price above 0, discount from 0 to below 100 percent (two decimals), delivery 1 to 365 whole days, delivery charge 0 or more (D140). A price that is less than one cent after the discount is refused.
+- The server copies materials and quantities and calculates: net price = unit price less discount, rounded half up to a cent; line amount = net price x quantity; total = all line amounts plus the delivery charge. All in whole cents with `Money`.
+- Recording the first quotation locks the weights. Withdrawing it does not unlock them (D25).
+- The supplier's rating of the day of recording is kept. A supplier without a rating counts as 3.0 and shows "New" (D51).
+- score = price weight x lowest total / total + delivery weight x fewest days / days + quality weight x rating / 5. Only RECORDED offers that have not expired are ranked. Equal scores: lower total first, then supplier ID. The order is calculated with whole numbers, so nothing is rounded before ranking.
+- Selecting closes the RFQ and makes the other recorded offers NOT_SELECTED. A requisition line has at most one selected quotation, and is never asked again (D138). There is no undo (D139).
+- Selecting is new work: refused for a closed site request, a requisition that is not approved, a project on hold, an inactive warehouse, material or supplier, an expired offer, or a line that is in another open RFQ.
+
+> **Example:** 120 bags. Supplier C: 1,920 each, 3 days, rating 4.8. The lowest price is 1,900, the fewest days 3. Score = 49.48 + 30 + 19.2 = 98.7. A (1,950, 5 days, 4.5) = 84.7 and B (1,900, 7 days, 4.0) = 78.9. Discount: 2,000 less 4% = 1,920 net.
 
 **Screens**
 
 | Screen | Address | Type |
 |---|---|---|
-| RFQ details and quotation comparison | `/rfqs/:id` | Comparison |
-| Quotation form | `/quotations/new` | Multi-line form |
-| Quotation details | `/quotations/:id` | Details |
+| Quotations | `/quotations` | List; also how the finance manager reads them |
+| Quotation form | `/quotations/new?rfq=...` | Multi-line form with a preview of the total |
+| Quotation details | `/quotations/:id` | Details, record, withdraw, selection, history |
+| Comparison | part of `/rfqs/:id`; for readers without RFQ access, part of `/quotations/:id` | Table, cards on a phone |
 
 **What a user can do**
 
 | Action | Request | Input | Repeat key |
 |---|---|---|---|
-| List, search, filter, page | `GET /api/v1/quotations` | - | - |
+| List, filter, page | `GET /api/v1/quotations` | status, rfqId | - |
 | Details | `GET /api/v1/quotations/:id` | - | - |
-| Create draft | `POST /api/v1/quotations` | rfqId, supplierId, validUntil, deliveryDays, deliveryCharge, lines[rfqLineId, unitPrice, discount] | - |
+| Compare | `GET /api/v1/rfqs/:id/comparison` | - | - |
+| Create draft | `POST /api/v1/quotations` | rfqId, supplierId, supplierReference, validUntil, deliveryDays, deliveryCharge, lines[rfqLineId, unitPrice, discount] | - |
 | Edit draft | `PATCH /api/v1/quotations/:id` | changed fields, version | - |
-| Delete a draft that was never submitted | `DELETE /api/v1/quotations/:id` | version | - |
-| Record (DRAFT to RECORDED) | `POST /api/v1/quotations/:id/record` | - | - |
-| Withdraw (RECORDED to WITHDRAWN) | `POST /api/v1/quotations/:id/withdraw` | reason | - |
-| Select (RECORDED to SELECTED) | `POST /api/v1/quotations/:id/select` | reason, if not the top score | - |
+| Delete a draft that was never recorded | `DELETE /api/v1/quotations/:id` | version | - |
+| Record (DRAFT to RECORDED) | `POST /api/v1/quotations/:id/record` | version | - |
+| Withdraw (RECORDED to WITHDRAWN) | `POST /api/v1/quotations/:id/withdraw` | version, reason | - |
+| Select (RECORDED to SELECTED) | `POST /api/v1/quotations/:id/select` | version, reason if not ranked first | - |
+
+There is no repeat key: a second click finds the status or the version changed.
 
 **Example request:** `POST /api/v1/quotations`
 
 ```json
 { "rfqId": "...", "supplierId": "...", "validUntil": "2027-01-10", "deliveryDays": 3, "deliveryCharge": "0.00",
-  "lines": [{ "rfqLineId": "...", "unitPrice": "2000.00", "discount": "4.00" }] }
+  "lines": [{ "rfqLineId": "...", "unitPrice": "2000.00", "discount": "4" }] }
 ```
 
-**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
-
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
-| Pages | `client/src/modules/procurement/pages/` | The screens above |
-| Calls to the server | `client/src/modules/procurement/api/quotationApi.js` | Sends requests and refreshes lists |
+| Pages and parts | `client/src/modules/procurement/pages/QuotationPages.jsx`, `client/src/modules/procurement/components/QuotationForm.jsx`, `client/src/modules/procurement/components/Comparison.jsx` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/quotationApi.js` | Sends requests |
 | Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/procurement/routes/quotation.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/procurement/controllers/quotation.controller.js` | Reads the request and calls one action |
 | Action service | `server/src/modules/procurement/actions/QuotationActions.js` | Class `QuotationActions`. Runs each action in one transaction |
+| Calculation | `server/src/modules/procurement/domain/supplierScoring.js` | Pure ranking function |
+| Audit rule | `server/src/modules/procurement/reports/quotationAuditRule.js` | Hides prices from readers without permission |
 | Model | `server/src/modules/procurement/models/quotation.model.js` | Shape of the record in MongoDB |
 
 **Database**
 
-`quotations`: prices offered by a supplier. Must be unique or fast to find: RFQ + supplier (active).
+`quotations`. Unique: number; RFQ + supplier (not for withdrawn ones); a requisition line among SELECTED.
 
 | Field | Type |
 |---|---|
-| `number` | text, unique |
-| `rfqId` | link to rfqs |
-| `supplierId` | link to suppliers |
-| `supplierReference` | text |
+| `number` | text, unique (`QT-2026-0001`) |
+| `rfqId`, `requisitionId`, `supplierId` | links |
+| `supplierReference` | text, optional |
 | `validUntil` | date |
 | `deliveryDays` | number |
-| `ratingSnapshot` | number |
-| `deliveryChargeCents` | money |
-| `totalCents` | money, calculated |
-| `status` | status |
-| `selection` | score, rank, by, reason |
-| `lines` | 1 to 20 material lines: rfqLineId; materialId (link to materials) and a copy of its code, name and unit; quantity; unitPriceCents; discountPercent, in hundredths; netUnitPriceCents, calculated |
+| `deliveryChargeCents`, `totalCents` | money; total is calculated |
+| `lines` | 1 to 20: rfqLineId, requisitionLineId, materialId and a copy of its code, name and unit; quantity; unitPriceCents; discountHundredths; netUnitPriceCents and lineTotalCents, calculated |
+| `status` | DRAFT, RECORDED, SELECTED, NOT_SELECTED, WITHDRAWN |
+| `ratingHundredths`, `ratingCount` | the supplier's rating on the day of recording |
+| `submittedAt` | when it was recorded; decides "Late" |
+| `selection` | score, its three parts, rank, number compared, by, at, reason |
+| `withdrawal` | by, at, reason |
 
 **Security**
 
@@ -699,29 +715,46 @@ These roles see all purchasing, so an RFQ has no place check.
 | `procurement.quotation.record` | Procurement officer |
 | `procurement.quotation.select` | Procurement officer |
 
-Every request also needs login and, where it applies, an assigned project, site or warehouse.
+The finance manager may not read RFQs, so reads quotations from the list; no permission was added. The audit log keeps quotation prices; `AuditRedactor` removes them, and the typed reason, for a reader without `procurement.quotation.read`, such as the administrator.
 
 **Common errors**
 
 | Code | Meaning |
 |---|---|
-| `INVALID_INPUT` | A field is missing or wrong |
-| `WRONG_STATUS` | This step is not possible in the current status |
+| `INVALID_INPUT` | A field is missing or wrong, a line has no price, the supplier was not invited, or a reason is needed |
+| `WRONG_STATUS` | The RFQ is not sent, the offer expired, or something is inactive, closed or on hold |
+| `OLD_VERSION` | Somebody changed it after you opened it |
+| `HAS_DEPENDENT_RECORDS` | The supplier already has a quotation, or a line is in another open RFQ or already selected |
 
 **OOP.** **Single responsibility:** `supplierScoring.js` only calculates. It is a plain function, because it keeps no data. Not everything needs a class.
 
 **Other modules**
 
-- It calls: None outside M1.
+- It calls: `MaterialRecords.requireActive`, `StockRecords.lockWarehouse` (M2); `ProjectRecords.lockActiveSite`, `RequestRecords.getLine` (M3).
 - It is called by: None.
 
-**Transaction.** Selecting changes all quotations of the RFQ together. If one part fails, everything is cancelled.
+**Transaction.** Selecting changes the chosen offer, the other offers, the RFQ and the audit log together. If one part fails, everything is cancelled.
 
-**Test it alone.** Unit test `supplierScoring.js` with the three suppliers. No database is needed.
+**Why two people cannot pass each other.** Every change of a quotation first writes a counter, `quoteLock`, on its RFQ; closing, cancelling and weight changes write the same record. Selecting also writes `rfqLock` on the requisition, as a new RFQ, a cancellation and the closing of the site request do. The database makes one of the two start again, and it then sees what the other did.
+
+**Test it alone.** Unit test `supplierScoring.js` with the three suppliers: `server/tests/unit/supplierScoring.test.js`. No database is needed by the function itself.
 
 **Show it in the viva.** Show the comparison and explain why C wins although B is cheaper.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough**
+
+**State:** Tested, not yet merged. Tests: `server/tests/api/quotations.test.js`, `server/tests/unit/supplierScoring.test.js`, `client/src/tests/quotations.test.jsx`, `e2e/requests.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The addresses | `quotationRoutes`, `server/src/modules/procurement/routes/quotation.routes.js:16` | Permission and input check |
+| Create | `create`, `server/src/modules/procurement/actions/QuotationActions.js:349` | All checks and the record in one transaction |
+| The server's prices | `#priced`, `server/src/modules/procurement/actions/QuotationActions.js:148` | Every line once; net prices and totals in cents |
+| The lock | `#lockRfq`, `server/src/modules/procurement/actions/QuotationActions.js:125` | Writes the RFQ first |
+| Record | `#recordOffer`, `server/src/modules/procurement/actions/QuotationActions.js:449` | Checks again, keeps the rating, locks the weights |
+| Select | `#selectOffer`, `server/src/modules/procurement/actions/QuotationActions.js:477` | New-work checks, ranking again, closes the RFQ |
+| Compare | `comparison`, `server/src/modules/procurement/actions/QuotationActions.js:283` | Ranks the recorded, unexpired offers |
+| Ranking | `rankOffers`, `server/src/modules/procurement/domain/supplierScoring.js:17` | Exact order, ties |
 
 ### M1.5 Purchase orders
 
@@ -1023,7 +1056,7 @@ Try first, then open the answer.
 
 <details><summary>Which collection does quotations use, and which other collections does it point to?</summary>
 
-`quotations`. It points to: `rfqs`, `suppliers`, `materials`.
+`quotations`. It points to: `rfqs`, `requisitions`, `suppliers`, `materials`.
 
 </details>
 
@@ -1209,6 +1242,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F038 for projects and sites, F039, D92 (1.8) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 11 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M1.1 suppliers | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-27 | M1.2 requisitions | Owned by M1. Sashorinth Nimalanathan set the task, decided D122 and D123 and accepted D124 and D125; Claude Code wrote the code, tests and documents | 15 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-28 | M1.4 quotations and comparison | Owned by M1. Sashorinth Nimalanathan set the task and decided D137 to D140; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-28 | M1.3 requests for quotation, F084 | Owned by M1. Sashorinth Nimalanathan set the task, decided D126 to D130 and chose D131 and D132; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
@@ -1230,3 +1264,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Shared: every submit and decision needs the version the person saw (D112, `statusChange`). `GET /audit-logs` removes amounts the reader may not see (D113, `AuditRedactor`) |
 | 2026-12-26 | Shared: `actorNow` reads the user, session and permission again for a saved answer (D115); the route check and it use the same rule |
 | 2026-12-27 | M1.2 requisitions: code walkthrough; D122 to D125 |
+| 2026-12-28 | M1.4 quotations written from the code; M1.3 marked merged |
