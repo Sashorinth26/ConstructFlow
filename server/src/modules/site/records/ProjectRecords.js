@@ -95,13 +95,14 @@ export class ProjectRecords {
 
   // Call inside a transaction that adds or submits work for a site: it conflicts with a
   // closing of the site and a change of the project at the same moment (F059). Out: as
-  // getSite. allowPlanned: a plan may be made for a planned project (D119).
+  // getSite. allowPlanned: a plan may be made for a planned project (D119). allowOnHold:
+  // only for a dispatch that corrects a reversed one (D62).
   // Errors: NOT_FOUND, WRONG_STATUS (site not active, or project not open for new work).
-  async lockActiveSite(siteId, session, { allowPlanned = false } = {}) {
+  async lockActiveSite(siteId, session, { allowPlanned = false, allowOnHold = false } = {}) {
     if (!session?.inTransaction()) throw new Error('lockActiveSite needs the session of an open transaction.');
     const site = await this.getSite(siteId, session);
     const result = await this.#projects.updateOne(
-      { _id: site.projectId, status: { $in: allowPlanned ? ['PLANNED', 'ACTIVE'] : ['ACTIVE'] } },
+      { _id: site.projectId, status: { $in: ['ACTIVE', ...(allowPlanned ? ['PLANNED'] : []), ...(allowOnHold ? ['ON_HOLD'] : [])] } },
       { $inc: { activityVersion: 1 } },
       { session },
     );

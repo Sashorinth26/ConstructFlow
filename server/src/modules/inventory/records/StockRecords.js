@@ -1,6 +1,6 @@
 // What other code may ask about stock and warehouses (05_API_CONTRACT.md, section 5).
 // Owner: M2. Every change of a quantity goes through here.
-// NOT BUILT: dispatch, getReceiptFacts, getCheckFigures.
+// NOT BUILT: getReceiptFacts, getCheckFigures.
 // They come with the features that need them.
 import { isObjectIdOrHexString } from 'mongoose';
 
@@ -12,6 +12,7 @@ import { warehouseModel } from '../models/warehouse.model.js';
 
 // Which movement each kind of source document makes.
 const MOVEMENT_OF = { OPENING_STOCK: 'OPENING', GRN: 'GOODS_RECEIPT' };
+const notEnough = () => new ConflictError('INSUFFICIENT_STOCK', 'Not enough stock in this warehouse.');
 
 function requireSession(session) {
   if (!session?.inTransaction()) throw new Error('StockRecords needs the session of an open transaction.');
@@ -162,6 +163,99 @@ export class StockRecords {
       if (error.code === 11000) throw new ConflictError('DUPLICATE_NUMBER', 'This was already posted.');
       throw error;
     }
+    return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
+  }
+
+  // Stock leaves for a site. In: { sourceType, sourceId, sourceLineId, warehouseId,
+  // materialId, quantity (thousandths), siteRequestLineId, userId }. What is held for the
+  // request line is used first; stock held for others never is. Out: { onHandQuantity,
+  // reservedQuantity, releasedReservation }. Errors: INSUFFICIENT_STOCK, DUPLICATE_NUMBER.
+  async dispatch(event, session) {
+    requireSession(session);
+    const { warehouseId, materialId, quantity, siteRequestLineId } = event;
+    const balance = await this.#balance(event, session);
+    if (!balance) throw notEnough();
+    const line = { siteRequestLineId, stockBalanceId: balance._id };
+    const own = (await this.#reservations.findOne(line).session(session).lean())?.quantity ?? 0;
+    const used = Math.min(own, quantity);
+    const after = await this.#balances
+      .findOneAndUpdate(
+        {
+          warehouseId,
+          materialId,
+          onHandQuantity: { $gte: quantity },
+          $expr: { $gte: [{ $subtract: ['$onHandQuantity', '$reservedQuantity'] }, quantity - used] },
+        },
+        { $inc: { onHandQuantity: -quantity, reservedQuantity: -used, version: 1 } },
+        { returnDocument: 'after', session },
+      )
+      .lean();
+    if (!after) throw notEnough();
+    if (used > 0) await this.#reservations.updateOne(line, { $inc: { quantity: -used } }, { session });
+    try {
+      await this.#movements.create(
+        [
+          {
+            stockBalanceId: after._id,
+            type: 'ISSUE',
+            signedQuantity: -quantity,
+            quantityAfter: after.onHandQuantity,
+            sourceType: event.sourceType,
+            sourceId: event.sourceId,
+            sourceLineId: event.sourceLineId,
+            occurredAt: new Date(),
+            postedBy: event.userId,
+          },
+        ],
+        { session },
+      );
+    } catch (error) {
+      if (error.code === 11000) throw new ConflictError('DUPLICATE_NUMBER', 'This was already posted.');
+      throw error;
+    }
+    return {
+      onHandQuantity: after.onHandQuantity,
+      reservedQuantity: after.reservedQuantity,
+      releasedReservation: used,
+    };
+  }
+
+  // Brings a dispatched line back with a movement of its own (D10). The stock is free; the
+  // caller reserves it again when the request is still open. In: { sourceType, sourceId,
+  // sourceLineId, userId }. Out: the new balance { onHandQuantity, reservedQuantity }.
+  // Errors: NOT_FOUND, ALREADY_REVERSED.
+  async reverseDispatch({ sourceType, sourceId, sourceLineId, userId }, session) {
+    requireSession(session);
+    const source = { sourceType, sourceId, sourceLineId };
+    const sent = await this.#movements.findOne({ ...source, type: 'ISSUE' }).session(session).lean();
+    if (!sent) throw new NotFoundError();
+    if (!sent.active) throw new ConflictError('ALREADY_REVERSED', 'This dispatch is already reversed.');
+    const quantity = -sent.signedQuantity;
+    const balance = await this.#balances
+      .findOneAndUpdate(
+        { _id: sent.stockBalanceId },
+        { $inc: { onHandQuantity: quantity, version: 1 } },
+        { returnDocument: 'after', session },
+      )
+      .lean();
+    await this.#movements.updateOne({ _id: sent._id }, { active: false }, { session });
+    const [reversal] = await this.#movements.create(
+      [
+        {
+          ...source,
+          stockBalanceId: sent.stockBalanceId,
+          type: 'ISSUE_REVERSAL',
+          signedQuantity: quantity,
+          quantityAfter: balance.onHandQuantity,
+          occurredAt: new Date(),
+          postedBy: userId,
+          active: false,
+          reversesId: sent._id,
+        },
+      ],
+      { session },
+    );
+    await this.#movements.updateOne({ _id: sent._id }, { reversedById: reversal._id }, { session });
     return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
   }
 

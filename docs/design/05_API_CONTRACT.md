@@ -234,9 +234,12 @@ The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-
 | `POST /material-issues` | `inventory.issue.prepare` | siteRequestId, vehicleNumber, replacesDiscrepancyId, correctsId, lines[requestLineId, quantity] | Create draft |
 | `PATCH /material-issues/:id` | `inventory.issue.prepare` | changed fields, version | Edit draft |
 | `DELETE /material-issues/:id` | `inventory.issue.prepare` | version | Delete a draft that was never submitted |
-| `POST /material-issues/:id/dispatch` | `inventory.issue.dispatch` |  | DRAFT to DISPATCHED. Key |
-| `POST /material-issues/:id/reverse` | `inventory.issue.reverse` | reason | DISPATCHED to REVERSED. Key |
-| `GET /reservations` | `inventory.stock.read` |  |  |
+| `POST /material-issues/:id/dispatch` | `inventory.issue.dispatch` | version | DRAFT to DISPATCHED. Key |
+| `POST /material-issues/:id/reverse` | `inventory.issue.reverse` | version, reason | DISPATCHED to REVERSED. Key |
+| `GET /reservations/requests/:id` | `inventory.stock.read` |  | Each line of one request: free stock, reserved, being bought, unclaimed shortage, sent (D159) |
+| `POST /reservations` | `inventory.stock.reserve` | siteRequestLineId, quantity, version of the request | Reserves free stock for the unclaimed shortage (D159). Key |
+
+**M2.4** (built 2026-12-29): without export, `replacesDiscrepancyId` and `GET /reservations` as a list. `dispatch`, `reverse` and `POST /reservations` need the key; the first two answer with `id`, `status` and `version` only, the last with `siteRequestId`, `siteRequestLineId` and `version`. No answer of these addresses holds a cost.
 | `GET /transit-discrepancies` | `inventory.discrepancy.read` |  |  |
 | `GET /transit-discrepancies/:id` | `inventory.discrepancy.read` |  |  |
 | `POST /transit-discrepancies/:id/confirm-found` | `inventory.discrepancy.confirmFound` | note | OPEN to FOUND. Key |
@@ -544,7 +547,8 @@ Rules for all of them:
 | `StockRecords.reverseOpening(movementId, userId, session)` | What was reversed | `NOT_FOUND`, `ALREADY_REVERSED`, `HAS_DEPENDENT_RECORDS` | M2 |
 | `MaterialRecords.markUsed(materialId, session)` | The material. Locks unit and decimals (D14) | `WRONG_STATUS` | M2, later M1 and M3 |
 | `CostingService.getStockValues(places)` | Quantity and value of warehouse stock. Read only | | M4 |
-| `StockRecords.dispatch(event, session)` | New balance | `INSUFFICIENT_STOCK` | M2 |
+| `StockRecords.dispatch(event, session)` | New balance and `releasedReservation`. Uses the reservation of the request line first, then free stock | `INSUFFICIENT_STOCK`, `DUPLICATE_NUMBER` | M2 |
+| `StockRecords.reverseDispatch(source, session)` (added with M2.4) | New balance. Brings one dispatched line back as free stock | `NOT_FOUND`, `ALREADY_REVERSED` | M2 |
 | `TransitRecords.confirmIssue(issueId, lines, session)` | Discrepancies created | `WRONG_STATUS`, `EXCEEDS_REQUEST` | M3 |
 | `TransitRecords.undoConfirm(issueId, session)` | | `HAS_DEPENDENT_RECORDS` | M3 |
 
@@ -557,17 +561,18 @@ Rules for all of them:
 | `RequestRecords.getCheckFigures()`, `SiteStockRecords.getCheckFigures()` | Being bought and reserved for each request line. Quantity by site and material. Read only (D58) | | M4 |
 | `SiteApprovals.getWaitingApprovals(user)` | Read only, see below | | Shared page |
 | `ProjectRecords.getSite(siteId, session)` | Site, project and phases. Read only | `NOT_FOUND` | M3 |
-| `ProjectRecords.lockActiveSite(siteId, session, { allowPlanned })` | The same. Call before adding or submitting work for a site: it conflicts with closing the site (F059). `allowPlanned` for a material plan (D119) | `NOT_FOUND`, `WRONG_STATUS` | M3 |
+| `ProjectRecords.lockActiveSite(siteId, session, { allowPlanned, allowOnHold })` | The same. Call before adding or submitting work for a site: it conflicts with closing the site (F059). `allowPlanned` for a material plan (D119), `allowOnHold` for a correct dispatch (M2.4) | `NOT_FOUND`, `WRONG_STATUS` | M3 |
 | `ProjectRecords.requireAssignableProject(projectId)`, `requireAssignableSite(siteId)` | The project or site, when it may be given to a user (D94). Read only | `NOT_FOUND`, `WRONG_STATUS` | Shared users |
 | `ProjectRecords.sitesOfProjects(projectIds)`, `projectsOfSites(siteIds)` | IDs, for `ScopeService` (D92). Read only | | Shared scope |
-| `RequestRecords.getLine(lineId, session)` | All quantities, site, project | `NOT_FOUND` | M1, M2 |
+| `RequestRecords.getLine(lineId, session)` | All quantities, site, project, request version | `NOT_FOUND` | M1, M2 |
+| `RequestRecords.getLines(siteRequestId, session)` (added with M2.4) | Every line of one request, as `getLine` | `NOT_FOUND` | M2 |
 | `RequestRecords.addRequisitioned(lineId, quantity, session)`, `removeRequisitioned` | Open shortage. Remove gets `released`, add gets `restored` or the submitted quantity, never the original one (D57, D58) | `EXCEEDS_REQUEST`, `WRONG_STATUS` if the request is closed | M1, M2 |
 | `RequestRecords.addReserved(lineId, quantity, session)`, `removeReserved` | Open quantity. M2 reserves exactly `released`. Rejected goods and goods for a closed request are never reserved. Same transaction as `addAccepted` | `EXCEEDS_REQUEST` | M2 |
 | `RequestRecords.addDispatched(lineId, quantity, session)`, `removeDispatched` | Open quantity | `EXCEEDS_REQUEST`, `DISCREPANCY_OPEN` | M2 |
 | `RequestRecords.addReceived(lineId, quantity, session)`, `removeReceived` | Open quantity | `EXCEEDS_REQUEST` | M3 |
 | `RequestRecords.addLost(lineId, quantity, session)`, `removeLost`, `addBroughtBack`, `removeBroughtBack` | Open quantity. If the request is closed, a quantity that comes back is added to `closedQuantity` and never becomes a shortage (D58) | | M2 |
 | `RequestRecords.setExpectedPrice(lineId, cents, session)` | Not called today. Issuing an order does **not** call it: the budget position prices the ordered quantity from `OrderRecords.getOrderedPrices` (D154) | | |
-| `RequestRecords.getCommitted(projectId, session)` | Undelivered quantity x expected price | | M4 |
+| `RequestRecords.getCommitted(projectId, session)` | Undelivered quantity x expected price; of a closed request only what is still on the way | | M4 |
 | `SiteStockRecords.receive / use / waste / sendBack(event, session)` | New site balance | `INSUFFICIENT_STOCK` | M3 |
 | `SiteReturnRecords.markReceived(returnId, session)`, `undoReceived` | Return details | `WRONG_STATUS` | M2 |
 
@@ -624,6 +629,7 @@ Names: `...Id` is an ID, `...Quantity` and `quantity` are whole thousandths, `..
 | `StockRecords.reserve` | requestLine: siteRequestId, siteRequestLineId, warehouseId, materialId; quantity | reservedQuantity: what was reserved now |
 | `StockRecords.receive` | event: source, warehouseId, materialId, quantity, orderLineId (goods receipt) | onHandQuantity, reservedQuantity |
 | `StockRecords.dispatch` | event: source, warehouseId, materialId, quantity, siteRequestLineId | onHandQuantity, reservedQuantity, releasedReservation |
+| `StockRecords.reverseDispatch` | source: sourceType, sourceId, sourceLineId, userId | onHandQuantity, reservedQuantity |
 | `StockRecords.getCheckFigures` | | balances: warehouseId, materialId, onHandQuantity, reservedQuantity. acceptedLines: orderLineId, acceptedQuantity |
 | `TransitRecords.confirmIssue` | issueId; lines: issueLineId, acceptedQuantity, missingQuantity, missingReason. Every line of the issue, accepted + missing = dispatched | discrepancies: issueLineId, materialId, missingQuantity |
 | `TransitRecords.getCheckFigures` | | onTheWay: materialId, quantity |
@@ -631,7 +637,7 @@ Names: `...Id` is an ID, `...Quantity` and `quantity` are whole thousandths, `..
 | `ProjectRecords.requireActiveSite` | siteId, { allowCorrection, allowOnHold } | siteId, projectId, siteName, projectName |
 | `RequestRecords.getLine` | siteRequestLineId | the line's fields in `04_DATA_MODEL.md` with its material, siteRequestId, requestNumber, requestStatus, siteId, projectId, warehouseId, and shortageQuantity |
 | `RequestRecords.addRequisitioned`, `removeRequisitioned`, `addReserved`, `removeReserved` | siteRequestLineId, quantity | shortageQuantity |
-| `RequestRecords.addDispatched` | siteRequestLineId, quantity | openQuantity: still to be sent |
+| `RequestRecords.addDispatched`, `removeDispatched` | siteRequestLineId, quantity | openQuantity: still to be sent |
 | `RequestRecords.addReceived` | siteRequestLineId, quantity | openQuantity: still on the way |
 | `RequestRecords.setExpectedPrice` | siteRequestLineId, cents | nothing |
 | `RequestRecords.getCommitted` | projectId | committedCents |

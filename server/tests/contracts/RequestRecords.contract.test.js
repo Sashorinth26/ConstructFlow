@@ -98,6 +98,30 @@ describe.each(implementations)('RequestRecords (%s)', (_name, make) => {
     expect(await (await given({ requestStatus: 'SUBMITTED' })).service.getCommitted(PROJECT)).toEqual({ committedCents: 0 });
   });
 
+  it('getLines gives every line of one request', async () => {
+    const { service } = await given();
+    expect(await service.getLines(REQUEST)).toMatchObject([{ siteRequestLineId: LINE, requestVersion: 1 }]);
+    await expect(service.getLines(NOTHING)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('takes a reversed dispatch back, never what the site confirmed', async () => {
+    const { run, service } = await given({ reservedQuantity: 0 });
+    await run('addDispatched', 100_000);
+    await run('addReceived', 30_000);
+    await expect(run('removeDispatched', 71_000)).rejects.toMatchObject({ code: 'EXCEEDS_REQUEST' });
+    expect(await run('removeDispatched', 70_000)).toEqual({ openQuantity: 170_000 });
+    expect(await service.getLine(LINE)).toMatchObject({ dispatchedQuantity: 30_000, closedQuantity: 0 });
+  });
+
+  it('gives up what comes back to a closed request, and commits only what is on the way', async () => {
+    const closed = { requestStatus: 'CLOSED', reservedQuantity: 0, dispatchedQuantity: 50_000, closedQuantity: 150_000 };
+    const { run, service } = await given(closed);
+    expect(await service.getCommitted(PROJECT)).toEqual({ committedCents: 50 * 192_000 });
+    await run('removeDispatched', 50_000);
+    expect(await service.getLine(LINE)).toMatchObject({ closedQuantity: 200_000, shortageQuantity: 0 });
+    expect(await service.getCommitted(PROJECT)).toEqual({ committedCents: 0 });
+  });
+
   it('getCheckFigures gives being bought and reserved for each line', async () => {
     expect(await (await given({ requisitionedQuantity: 5000 })).service.getCheckFigures()).toEqual({
       requestLines: [{ siteRequestLineId: LINE, requisitionedQuantity: 5000, reservedQuantity: 80_000 }],
@@ -106,7 +130,7 @@ describe.each(implementations)('RequestRecords (%s)', (_name, make) => {
 
   it.each([
     'addRequisitioned', 'removeRequisitioned', 'addReserved', 'removeReserved',
-    'addDispatched', 'addReceived', 'setExpectedPrice',
+    'addDispatched', 'removeDispatched', 'addReceived', 'setExpectedPrice',
   ])('%s refuses to write without a session', async (method) => {
     const { service } = await given();
     await refusesWithoutSession((session) => service[method](LINE, 0, session));

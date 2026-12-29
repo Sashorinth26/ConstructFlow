@@ -494,12 +494,20 @@ The user requires learning guides that are maintained together with the code (20
 | D156 | May a delivery note number be used twice? | The same delivery could be entered twice | The number is required and is not used twice for one purchase order, ignoring upper and lower case and extra spaces, unless the earlier receipt was reversed. The database enforces it. Decided by the user | **ACCEPTED** |
 | D157 | Can a receipt where everything was rejected be posted? | The rejection must be on record | Yes. It saves quantities and reasons and changes no stock, cost, order quantity or allocation. Decided by the user | **ACCEPTED** |
 
-**Made while building, for the user to accept or change:**
+**Made while building:** shown to the user and accepted by them on 2026-12-29.
 
 1. A receipt is prepared and posted only for an order that is Issued or Partly received. Extra goods that arrive after an order is complete cannot be recorded.
 2. The person who prepared or edited a receipt can neither post nor reverse it, also with both roles (design/03, "another person").
 3. Goods accepted for a site request stay committed in the budget at the order price until they reach the site (design/08, section 13; F070).
 4. Post and reverse send the version the person is looking at, as every decision does (D112).
+
+## Accepted: material issues (user, 2026-12-29)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D158 | A goods receipt is reversed after some of its goods were sent. It reserved 70 bags for a request, only 50 are still reserved, and the warehouse has other free bags. May they be used? | Refusing would leave a wrong receipt on record although the stock is there | Yes. The bags still reserved are released and go back to "being bought". The rest is taken from free stock, at the current average cost, with a purchase correction difference (design/08, section 10). The bags that were sent stay sent, so they are not bought again; when the order delivers again they arrive as free stock. Refused when the free stock is not enough. Decided by the user | **ACCEPTED** |
+| D159 | How do free stock and the shortage of an approved request belong together (F081)? | The same need could be met from stock and bought as well | The warehouse manager of the request's warehouse can reserve free stock for an approved, open request, line by line, with the quantity, the version, a repeat key and an audit entry. At most the smaller of the free stock and the unclaimed shortage (design/09, section 4), both read inside the transaction. Every active requisition claim counts (submitted, approved, partly ordered, ordered); a draft claims nothing. Reserving never changes a claim or an order, and no cost or budget figure. Blocked when the project is on hold; allowed for an inactive material or warehouse. New permission for the warehouse manager only. The page says that the reservation ends only when the goods are sent or the request is closed, and shows free stock, reserved, being bought and unclaimed shortage beside each line. Decided by the user | **ACCEPTED** |
+| D160 | Is the vehicle number needed for a dispatch? | A delivery on the way must be traceable | It is required for every dispatch. Decided by the user | **ACCEPTED** |
 
 ## D. Only people outside this project can answer
 

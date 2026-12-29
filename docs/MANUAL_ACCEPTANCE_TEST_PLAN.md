@@ -15,11 +15,11 @@ Tests a person performs on the running system. Since D114 the user does them whe
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
 | M1 | 39 | 0 | 0 | 3 | 42 |
-| M2 | 20 | 0 | 0 | 2 | 22 |
+| M2 | 26 | 0 | 0 | 2 | 28 |
 | M3 | 30 | 0 | 0 | 2 | 32 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 115 | 0 | 0 | 9 | 124 |
+| All | 121 | 0 | 0 | 9 | 130 |
 
 ## Test users and sample data
 
@@ -1882,6 +1882,107 @@ Tests a person performs on the running system. Since D114 the user does them whe
   2. Post a receipt
   3. Look again, then reverse the receipt
 - Expected: The committed amount does not change.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+## Material issues (M2)
+
+### MT-ISS-01: Send part of a request
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D160, D52
+- Role: Storekeeper, then warehouse manager
+- Preconditions and data: An approved request with 80 bags reserved.
+- Steps:
+  1. As storekeeper open the request and press "Send goods"
+  2. Leave the vehicle number empty and save
+  3. Enter it, send 50 and save
+  4. As warehouse manager dispatch it
+  5. Open Stock, Stock movements and the request
+- Expected: The empty vehicle number is refused. After dispatch stock is 30 lower, the movement says "Sent to site", the request shows 50 sent and 30 reserved. No price anywhere.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-ISS-02: Only what is reserved
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: design/09
+- Role: Storekeeper, warehouse manager
+- Preconditions and data: A request with 30 bags still reserved; two drafts of 30.
+- Steps:
+  1. Enter a draft of 31
+  2. Save two drafts of 30
+  3. Dispatch both
+- Expected: 31 is refused. The first dispatch works, the second is refused because nothing is reserved any more.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-ISS-03: Reverse and correct
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D10, D62
+- Role: Two warehouse managers, project manager
+- Preconditions and data: A dispatched issue.
+- Steps:
+  1. As the manager who dispatched it, look for Reverse
+  2. As another manager reverse it with a reason
+  3. Put the project on hold
+  4. As storekeeper press "Enter the correct dispatch", save, and dispatch it
+- Expected: The dispatcher has no Reverse button. Stock and reservation are as before. The correct entry can be dispatched on hold; a new ordinary dispatch cannot.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-ISS-04: Reserve free stock
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D159
+- Role: Warehouse manager
+- Preconditions and data: A request for 200 with 80 reserved, then 50 free bags arrive; nothing requisitioned.
+- Steps:
+  1. Open the request and read the figures beside the line
+  2. Try to reserve 51
+  3. Reserve 50
+  4. Ask for a requisition of the rest
+- Expected: Free 50, reserved 80, being bought 0, unclaimed 120. 51 is refused. After reserving, only 70 can be requisitioned.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-ISS-05: Claimed quantities cannot be reserved
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D159
+- Role: Procurement officer, warehouse manager
+- Preconditions and data: The same request with a submitted requisition for all 120.
+- Steps:
+  1. As warehouse manager open the request
+- Expected: Unclaimed shortage is 0 and there is no reserve box.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-ISS-06: Closing while goods are on the way
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: F060, design/09
+- Role: Project manager, warehouse manager
+- Preconditions and data: A dispatched issue for an open request.
+- Steps:
+  1. Close the request
+  2. Try to close the site
+  3. Reverse the dispatch as another warehouse manager
+  4. Close the site
+- Expected: The site cannot close while goods are on the way. After the reversal they are free stock and the site can close.
 - Actual result:
 - Status: Not Tested
 - Problems found:

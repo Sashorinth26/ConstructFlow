@@ -425,9 +425,12 @@ export class ProjectActions {
       if (action === 'openForCorrection') this.#requireNotCompleted(project);
       const site = await this.#readSite(actor, id, session);
       // A submit or a new request at the same moment conflicts with the #touch above.
-      if (action === 'close') await this.#requireNoOpenRequests(site._id, session);
-      // NOT CHECKED YET (D97, F058, F060 to F062): material on the site, deliveries on the
-      // way, missing quantities and returns. Each feature adds its check here before it
+      if (action === 'close') {
+        await this.#requireNoOpenRequests(site._id, session);
+        await this.#requireNothingOnTheWay(site._id, session);
+      }
+      // NOT CHECKED YET (D97, F058, F061, F062): material on the site, missing quantities
+      // and returns. Each feature adds its check here before it
       // counts as complete.
       await this.#siteStatus.apply({
         action,
@@ -440,6 +443,18 @@ export class ProjectActions {
       });
       return siteView(await this.#sites.findById(id).session(session).lean());
     });
+  }
+
+  // Nothing may be on its way to the site (D58, F060). A closed request can still have
+  // goods on the way: they were sent before it was closed.
+  async #requireNothingOnTheWay(siteId, session) {
+    const requests = await this.#requests.find({ siteId }).sort('number').session(session).lean();
+    const onTheWay = (line) => line.dispatchedQuantity - line.lostQuantity - line.receivedQuantity > 0;
+    const numbers = requests.filter((request) => request.lines.some(onTheWay)).map((request) => request.number);
+    if (numbers.length > 0) {
+      const message = `A delivery is still on the way for these requests: ${numbers.join(', ')}.`;
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', message);
+    }
   }
 
   // Every request of the site must be finished (D58, F059).

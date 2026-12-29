@@ -1,4 +1,5 @@
 // Contract of CostingService: the fake and the real service must both pass (T-A06).
+import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
 import { CostingService } from '../../src/modules/finance/index.js';
@@ -109,6 +110,32 @@ const both = [
 ];
 
 describe.each(both)('CostingService, what is built (%s)', (_name, make) => {
+  it('sends at the average cost, and the last units take all the value', async () => {
+    const { service, write } = await make();
+    const to = (id) => place('IN_TRANSIT', id);
+    const warehouse = place('WAREHOUSE', WAREHOUSE);
+    const at = { sourceId: SOURCE, materialId: MATERIAL };
+    await write((session) =>
+      service.record(
+        event('OPENING_STOCK', 'OPENING', place('OPENING', WAREHOUSE), warehouse, {
+          ...at, sourceLineId: LINE, quantity: 3000, unitCostCents: 10_000,
+        }),
+        session,
+      ),
+    );
+    const send = (sourceLineId, quantity) =>
+      write((session) =>
+        service.record(
+          event('ISSUE_SENT', 'ISS', warehouse, to(sourceLineId), { ...at, sourceLineId, quantity, projectId: PROJECT }),
+          session,
+        ),
+      );
+    await expect(send(PROJECT, 3001)).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+    await send(PROJECT, 1000);
+    await send(WAREHOUSE, 2000);
+    expect((await service.getProjectFigures(PROJECT)).projectTotalCostCents).toBe(0);
+  });
+
   it('gives the opening cost as the expected price until something is bought (D119)', async () => {
     const { service, write } = await make();
     expect(await service.getExpectedPrice(MATERIAL)).toBeNull();
@@ -186,5 +213,50 @@ describe('CostingService, goods receipts (real)', () => {
     // The last unit takes all that is left, but never more than the material is worth.
     await expect(reverse(SECOND)).rejects.toMatchObject({ code: 'HAS_DEPENDENT_RECORDS' });
     price = 10_001;
+  });
+});
+
+describe('CostingService, issues and their reversal (real)', () => {
+  const [TRANSIT, OTHER] = ['6', '7'].map((digit) => digit.repeat(24));
+
+  it('moves the value into transit and back, exactly, once', async () => {
+    for (const name of ['costEntries', 'materialCostBalances']) {
+      await database.connection.db.collection(name).deleteMany({});
+    }
+    const service = new CostingService({ connection: database.connection, numbers: { nextEntry: async () => (number += 1) } });
+    await service.prepare();
+    const { write } = database.real(service);
+    const warehouse = place('WAREHOUSE', WAREHOUSE);
+    const at = { sourceId: SOURCE, materialId: MATERIAL };
+    // 3 units worth LKR 100.00 in all: the average is not a whole number of cents.
+    await database.connection.db.collection('materialCostBalances').insertOne({
+      locationType: 'WAREHOUSE', locationId: new mongoose.Types.ObjectId(WAREHOUSE),
+      materialId: new mongoose.Types.ObjectId(MATERIAL), quantity: 3000, valueCents: 10_000,
+    });
+    const send = (sourceLineId, quantity) =>
+      write((session) =>
+        service.record(
+          event('ISSUE_SENT', 'ISS', warehouse, place('IN_TRANSIT', sourceLineId), { ...at, sourceLineId, quantity }),
+          session,
+        ),
+      );
+    const back = (sourceLineId) =>
+      write((session) => service.reverse({ sourceType: 'ISS', sourceId: SOURCE, sourceLineId }, session));
+    const held = async () =>
+      (await database.connection.db.collection('materialCostBalances').find().sort({ locationType: -1 }).toArray()).map(
+        (found) => [found.locationType, found.quantity, found.valueCents],
+      );
+
+    await send(TRANSIT, 1000);
+    await send(OTHER, 2000);
+    expect((await held()).filter(([type]) => type === 'WAREHOUSE')).toEqual([['WAREHOUSE', 0, 0]]);
+    await back(TRANSIT);
+    expect((await held()).filter(([type]) => type === 'WAREHOUSE')).toEqual([['WAREHOUSE', 1000, 3333]]);
+    await expect(back(TRANSIT)).rejects.toMatchObject({ code: 'ALREADY_REVERSED' });
+    // As a site receipt would: the goods are no longer in transit.
+    await database.connection.db
+      .collection('materialCostBalances')
+      .updateOne({ locationId: new mongoose.Types.ObjectId(OTHER) }, { $set: { quantity: 0, valueCents: 0 } });
+    await expect(back(OTHER)).rejects.toMatchObject({ code: 'HAS_DEPENDENT_RECORDS' });
   });
 });

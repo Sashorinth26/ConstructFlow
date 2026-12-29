@@ -33,6 +33,8 @@ const ACTIONS = {
   releaseRest: 'Lines released',
   post: 'Posted',
   reverse: 'Reversed',
+  dispatch: 'Dispatched',
+  reserve: 'Free stock reserved',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 

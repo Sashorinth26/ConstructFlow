@@ -5,7 +5,7 @@ const { ObjectId } = mongoose.Schema.Types;
 
 const schema = new mongoose.Schema(
   {
-    locationType: { type: String, enum: ['WAREHOUSE', 'SITE'], required: true },
+    locationType: { type: String, enum: ['WAREHOUSE', 'IN_TRANSIT', 'SITE'], required: true },
     locationId: { type: ObjectId, required: true },
     materialId: { type: ObjectId, required: true },
     quantity: { type: Number, default: 0, min: 0 },

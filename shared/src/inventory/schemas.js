@@ -67,3 +67,26 @@ export const receiptChangeSchema = z.strictObject({
   receivedDate: receiptDay,
   lines: receiptLineList,
 });
+
+// Material issues (M2.4). The warehouse and the materials come from the site request.
+const vehicle = text(20, 'Enter the vehicle number.');
+const issueLines = z
+  .array(z.strictObject({ requestLineId: id, quantity: amountText('Enter the quantity.') }))
+  .min(1, 'Add at least one line.')
+  .max(20, 'At most 20 lines.');
+
+export const issueSchema = z.strictObject({
+  siteRequestId: id,
+  vehicleNumber: vehicle,
+  correctsId: id.optional(),
+  lines: issueLines,
+});
+export const issueChangeSchema = z.strictObject({ vehicleNumber: vehicle, lines: issueLines });
+
+// Reserving free stock for one line of a site request (D159).
+export const reserveSchema = z.strictObject({
+  siteRequestLineId: id,
+  quantity: amountText('Enter the quantity.'),
+  // The request the person was looking at (D112).
+  version: z.int().positive(),
+});

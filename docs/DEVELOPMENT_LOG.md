@@ -2,6 +2,15 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-29: M2.4 material issues
+
+- **Phase:** 4
+- **Member:** Sashorinth Nimalanathan, task M2.4 (owned by M2). Sashorinth set the task and decided D158 to D160; Claude Code wrote the code, tests and documents. Claude Code merged pull request 19 with Sashorinth's approval.
+- **Done, on `m2/material-issues`, not merged:** list, new, edit, details, delete of a draft, dispatch and reverse with several lines; value into transit and back; reserving free stock (F081); closing a site refuses a delivery on the way (F060); reversing a goods receipt after its goods were sent (D158).
+- **Files of other owners changed** (the user approves them, D69): M3 `RequestRecords.js`, `ProjectRecords.js`, `ProjectActions.js`, request page, new `StockForRequest.jsx`; M4 `CostingService.js`, cost entry and cost balance models; M1 none; shared `HistoryList.jsx`, `app.js`, `container.js`, test setup.
+- **Tests changed because the behaviour changed:** three menu tests gained "Material issues"; one browser check now names the request's "Lines" table, because the page has a second table.
+- **Not done:** export, site receipts, missing deliveries, replacements, transfers.
+
 ## 2026-12-29: M2.3 goods receipts
 
 - **Phase:** 3

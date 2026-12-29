@@ -154,3 +154,35 @@ describe.each(movable)('StockRecords.reverseReceipt (%s)', (_name, make) => {
     await refusesWithoutSession((session) => service.reverseReceipt(goods, session));
   });
 });
+
+describe.each(movable)('StockRecords.dispatch and reverseDispatch (%s)', (_name, make) => {
+  const goods = { sourceType: 'GRN', sourceId: GOODS, sourceLineId: GOODS_LINE };
+  const issue = { sourceType: 'ISS', sourceId: GOODS_MATERIAL, sourceLineId: GOODS_LINE };
+  const request = { siteRequestId: GOODS, siteRequestLineId: GOODS_LINE, warehouseId: W1, materialId: GOODS_MATERIAL };
+  const other = GOODS_MATERIAL;
+
+  it('uses the line\'s own reservation, never that of another, and comes back free, once', async () => {
+    const { service, write } = await make();
+    await write((session) =>
+      service.receive({ ...goods, warehouseId: W1, materialId: GOODS_MATERIAL, quantity: 80_000, userId: GOODS }, session),
+    );
+    await write((session) => service.reserve(request, 50_000, session));
+    const send = (quantity, line = GOODS_LINE) =>
+      write((session) =>
+        service.dispatch(
+          { ...issue, warehouseId: W1, materialId: GOODS_MATERIAL, quantity, siteRequestLineId: line, userId: GOODS },
+          session,
+        ),
+      );
+    await expect(send(31_000, other)).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+    await expect(send(81_000)).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+    expect(await send(40_000)).toEqual({ onHandQuantity: 40_000, reservedQuantity: 10_000, releasedReservation: 40_000 });
+    const back = () => write((session) => service.reverseDispatch(issue, session));
+    expect(await back()).toEqual({ onHandQuantity: 80_000, reservedQuantity: 10_000 });
+    await expect(back()).rejects.toMatchObject({ code: 'ALREADY_REVERSED' });
+    await expect(
+      write((session) => service.reverseDispatch({ ...issue, sourceLineId: GOODS }, session)),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await refusesWithoutSession((session) => service.reverseDispatch(issue, session));
+  });
+});

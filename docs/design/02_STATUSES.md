@@ -119,7 +119,7 @@ Finalizing recalculates the supplier rating.
 | DRAFT | post | POSTED | `inventory.receipt.post` |
 | POSTED | reverse | REVERSED | `inventory.receipt.reverse` |
 
-Posting needs an order that is Issued or Partly received, and a received date from the day of issue to today (D155). Neither posting nor reversing is done by somebody who prepared or edited the receipt, and reversing is not done by the person who posted it (D52). A delivery note number is used once for an order until its receipt is reversed (D156). A receipt where everything was rejected changes no stock, cost, order quantity or allocation (D157). Reversing is refused when the goods are billed, or when the stock that is not reserved, after releasing what this receipt reserved, is less than it added.
+Posting needs an order that is Issued or Partly received, and a received date from the day of issue to today (D155). Neither posting nor reversing is done by somebody who prepared or edited the receipt, and reversing is not done by the person who posted it (D52). A delivery note number is used once for an order until its receipt is reversed (D156). A receipt where everything was rejected changes no stock, cost, order quantity or allocation (D157). Reversing is refused when the goods are billed, or when the stock that is not reserved, after releasing what this receipt reserved, is less than it added. Where some of the reserved goods were already sent to the site, only what is still reserved goes back to "being bought"; the rest is taken from free stock (D158).
 
 ### Material issue
 
@@ -128,7 +128,11 @@ Posting needs an order that is Issued or Partly received, and a received date fr
 | DRAFT | dispatch | DISPATCHED | `inventory.issue.dispatch` |
 | DISPATCHED | reverse | REVERSED | `inventory.issue.reverse` |
 
-Becomes CONFIRMED when the site receipt is confirmed.
+Becomes CONFIRMED when the site receipt is confirmed (not built yet).
+
+A draft changes nothing and can be deleted. It asks for no more than is reserved for the request line, and the dispatch checks again. The vehicle number is required (D160). The storekeeper prepares, a warehouse manager dispatches, and another one reverses (D52). The goods are then on the way: not in the warehouse, not at the site, not a project cost. Reversing is only possible before the site confirmed; the goods of an open request are reserved again, those of a closed request become free stock and are given back to the material plan. A draft that names a reversed dispatch in `correctsId` may be dispatched while the project is on hold.
+
+**Reserving free stock** (D159) is a decision on a site request line, not a status: a warehouse manager, an approved or partly delivered request, at most the smaller of the free stock and the unclaimed shortage. Blocked while the project is on hold.
 
 ### Warehouse transfer
 

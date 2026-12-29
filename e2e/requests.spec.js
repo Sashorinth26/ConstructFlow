@@ -1,6 +1,7 @@
 // A material plan and a site request from draft to closed in a real browser, on a computer
 // and at phone width, with the requisition of its shortage (M1.2) and its request for
-// quotation (M1.3), the comparison of its quotations (M1.4) and its purchase order (M1.5).
+// quotation (M1.3), the comparison of its quotations (M1.4), its purchase order (M1.5), a goods
+// receipt (M2.3) and a material issue (M2.4).
 // Owner: M3.
 import path from 'node:path';
 
@@ -90,7 +91,7 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await button(lead, 'Approve').click();
   await confirm(lead, 'Approve');
   await expect(lead.getByText('Approved.')).toBeVisible();
-  const row = lead.getByRole('row', { name: new RegExp(material) });
+  const row = lead.getByRole('table', { name: 'Lines', exact: true }).getByRole('row', { name: new RegExp(material) });
   await expect(row).toContainText('80 BAG');
   await expect(row).toContainText('120 BAG');
   await picture(lead, testInfo, 'request-computer');
@@ -313,6 +314,43 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await finance.setViewportSize(PHONE);
   await fits(finance);
   await finance.context().close();
+
+  // The storekeeper sends 50 of the reserved bags to the site, on a phone (M2.4).
+  const sender = await open(browser, 'keeper', address, PHONE);
+  await expect(sender.getByRole('table', { name: 'Stock for each line' })).toContainText('80 BAG');
+  await expect(sender.getByText(/ends only when the goods are sent or the request is closed/)).toBeVisible();
+  await fits(sender);
+  await picture(sender, testInfo, 'request-stock-phone');
+  await sender.getByRole('link', { name: 'Send goods' }).click();
+  await sender.getByLabel('Vehicle number').fill('WP LA-4821');
+  await sender.getByLabel(`Send (${material})`, { exact: true }).fill('50');
+  await fits(sender);
+  await picture(sender, testInfo, 'issue-new-phone');
+  await button(sender, 'Save draft').click();
+  await expect(sender.getByRole('heading', { name: /Material issue ISS-/ })).toBeVisible();
+  await expect(button(sender, 'Dispatch')).toHaveCount(0);
+  await fits(sender);
+  const issue = new URL(sender.url()).pathname;
+  await sender.context().close();
+
+  const dispatcher = await open(browser, 'manager', issue);
+  await button(dispatcher, 'Dispatch').click();
+  await button(dispatcher.getByRole('dialog'), 'Dispatch').dblclick();
+  await expect(dispatcher.getByText('Dispatched.', { exact: true })).toBeVisible();
+  await expect(dispatcher.getByRole('row', { name: new RegExp(material) })).toContainText('50 BAG on the way to the site');
+  await expect(dispatcher.getByRole('main')).not.toContainText(/LKR|price|1900/i);
+  await picture(dispatcher, testInfo, 'issue-computer');
+  await dispatcher.context().close();
+
+  const returner = await open(browser, 'checker', issue);
+  await button(returner, 'Reverse').click();
+  await returner.getByRole('dialog').getByLabel('Reason').fill('Lorry broke down');
+  await confirm(returner, 'Reverse');
+  await expect(returner.getByText('Reversed.', { exact: true }).first()).toBeVisible();
+  await returner.setViewportSize(PHONE);
+  await fits(returner);
+  await picture(returner, testInfo, 'issue-reversed-phone');
+  await returner.context().close();
 
   await chief.goto(`${origin()}${requisition}`);
 

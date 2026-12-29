@@ -1,8 +1,8 @@
 // The value of stock (05_API_CONTRACT.md, section 5; design/08). Owner: M4.
 // Finance owns the value; it never changes a quantity of another module.
-// BUILT: opening stock, goods receipts, their reversals, the expected price and the
-// project figures. NOT BUILT: costing of an issue, site receipt, use, waste, transfer,
-// return, count and loss.
+// BUILT: opening stock, goods receipts, issues sent to a site, their reversals, the
+// expected price and the project figures. NOT BUILT: costing of a site receipt, use,
+// waste, transfer, return, count and loss.
 import { Money } from '@constructflow/shared/src/money.js';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
@@ -45,6 +45,7 @@ export class CostingService {
   // Out: { costEntryId }. Errors: DUPLICATE_NUMBER, INVALID_INPUT, NOT_FOUND.
   async record(event, session) {
     requireSession(session);
+    if (event.type === 'ISSUE_SENT') return this.#send(event, session);
     const opening = event.type === 'OPENING_STOCK';
     if (PRICES.some((name) => name in event) || 'unitCostCents' in event !== opening) throw refuse();
     if (!opening && event.type !== 'GOODS_RECEIPT') throw refuse('This costing event is not built yet.');
@@ -81,6 +82,87 @@ export class CostingService {
     return { costEntryId: String(entry._id) };
   }
 
+  // Sent to a site: the value leaves the warehouse at its average and is in transit, under
+  // the issue line, until the site confirms. It is no project cost yet (design/08).
+  async #send(event, session) {
+    if (PRICES.some((name) => name in event) || 'unitCostCents' in event) throw refuse();
+    if (!Number.isSafeInteger(event.quantity) || event.quantity <= 0) throw refuse();
+    const place = { locationType: 'WAREHOUSE', locationId: event.from.id, materialId: event.materialId };
+    const balance = await this.#balances.findOne(place).session(session).lean();
+    if (!balance || balance.quantity < event.quantity) {
+      throw new ConflictError('INSUFFICIENT_STOCK', 'Not enough stock in this warehouse.');
+    }
+    // Rounded half up; taking everything takes all the value (design/08, section 9).
+    const value = Money.fromCents(balance.valueCents).portion(amount(event.quantity), amount(balance.quantity));
+    const entry = await this.#add(
+      {
+        type: event.type,
+        sourceType: event.sourceType,
+        sourceId: event.sourceId,
+        sourceLineId: event.sourceLineId,
+        materialId: event.materialId,
+        from: event.from,
+        to: event.to,
+        quantity: event.quantity,
+        valueCents: value.cents,
+        projectId: event.projectId,
+      },
+      session,
+    );
+    await this.#move(place, balance, -event.quantity, -value.cents, { lastOutNumber: entry.entryNumber }, session);
+    await this.#balances.updateOne(
+      { locationType: 'IN_TRANSIT', locationId: event.to.id, materialId: event.materialId },
+      { $inc: { quantity: event.quantity, valueCents: value.cents } },
+      { upsert: true, session },
+    );
+    return { costEntryId: String(entry._id) };
+  }
+
+  // Changes a balance only if nobody changed it since it was read.
+  async #move(place, balance, quantity, cents, more, session) {
+    const result = await this.#balances.updateOne(
+      { ...place, quantity: balance.quantity, valueCents: balance.valueCents },
+      { $set: { quantity: balance.quantity + quantity, valueCents: balance.valueCents + cents, ...more } },
+      { session },
+    );
+    if (result.matchedCount !== 1) {
+      throw new ConflictError('TRY_AGAIN', 'Someone else changed this at the same time. Try again.');
+    }
+  }
+
+  // A dispatch is reversed: exactly the value that was sent comes back, only while the
+  // site has not confirmed it (design/08, section 10).
+  async #comeBack(original, session) {
+    const transit = { locationType: 'IN_TRANSIT', locationId: original.to.id, materialId: original.materialId };
+    const held = await this.#balances.findOne(transit).session(session).lean();
+    if (!held || held.quantity < original.quantity || held.valueCents < original.valueCents) {
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', 'The site already confirmed this delivery.');
+    }
+    await this.#move(transit, held, -original.quantity, -original.valueCents, {}, session);
+    await this.#balances.updateOne(
+      { locationType: 'WAREHOUSE', locationId: original.from.id, materialId: original.materialId },
+      { $inc: { quantity: original.quantity, valueCents: original.valueCents } },
+      { upsert: true, session },
+    );
+    const entry = await this.#add(
+      {
+        type: 'ISSUE_SENT_REVERSAL',
+        sourceType: original.sourceType,
+        sourceId: original.sourceId,
+        sourceLineId: original.sourceLineId,
+        materialId: original.materialId,
+        from: original.to,
+        to: original.from,
+        quantity: original.quantity,
+        valueCents: original.valueCents,
+        projectId: original.projectId,
+        reversesId: original._id,
+      },
+      session,
+    );
+    return { costEntryId: String(entry._id) };
+  }
+
   // Partial receipts (design/08, section 9): round(price x all accepted so far) less what is
   // recorded already, so that the parts always end at the value of the whole.
   async #receiptValue(event, price, session) {
@@ -111,13 +193,14 @@ export class CostingService {
   async reverse({ sourceType, sourceId, sourceLineId }, session) {
     requireSession(session);
     const original = await this.#entries
-      .findOne({ sourceType, sourceId, sourceLineId, type: { $in: ['OPENING_STOCK', 'GOODS_RECEIPT'] } })
+      .findOne({ sourceType, sourceId, sourceLineId, type: { $in: ['OPENING_STOCK', 'GOODS_RECEIPT', 'ISSUE_SENT'] } })
       .session(session)
       .lean();
     if (!original) throw new NotFoundError();
     if (await this.#entries.exists({ reversesId: original._id }).session(session)) {
       throw new ConflictError('ALREADY_REVERSED', 'This value is already reversed.');
     }
+    if (original.type === 'ISSUE_SENT') return this.#comeBack(original, session);
     const place = { locationType: 'WAREHOUSE', locationId: original.to.id, materialId: original.materialId };
     const balance = await this.#balances.findOne(place).session(session).lean();
     const dependent = () =>

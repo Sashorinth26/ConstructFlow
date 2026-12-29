@@ -1,6 +1,7 @@
 // The pages of the inventory module. Owner: M2.
 // The guard only hides: the server refuses the requests with 403 as well.
 import { PermissionGuard } from '../../auth/PermissionGuard.jsx';
+import { IssueDetailPage, IssueListPage, IssueNewPage } from './pages/IssuePages.jsx';
 import { MaterialListPage } from './pages/MaterialListPage.jsx';
 import { ReceiptDetailPage, ReceiptListPage, ReceiptNewPage } from './pages/ReceiptPages.jsx';
 import { StockMovementsPage } from './pages/StockMovementsPage.jsx';
@@ -29,6 +30,30 @@ export const inventoryRoutes = [
     element: (
       <PermissionGuard permission="inventory.receipt.read">
         <ReceiptDetailPage />
+      </PermissionGuard>
+    ),
+  },
+  {
+    path: '/material-issues',
+    element: (
+      <PermissionGuard permission="inventory.issue.read">
+        <IssueListPage />
+      </PermissionGuard>
+    ),
+  },
+  {
+    path: '/material-issues/new',
+    element: (
+      <PermissionGuard permission="inventory.issue.prepare">
+        <IssueNewPage />
+      </PermissionGuard>
+    ),
+  },
+  {
+    path: '/material-issues/:id',
+    element: (
+      <PermissionGuard permission="inventory.issue.read">
+        <IssueDetailPage />
       </PermissionGuard>
     ),
   },

@@ -5,9 +5,12 @@ import { Quantity } from '@constructflow/shared/src/quantity.js';
 import { isObjectIdOrHexString } from 'mongoose';
 
 import { ConflictError, NotFoundError } from '../../../common/errors/errors.js';
+import { materialPlanModel } from '../models/materialPlan.model.js';
 import { siteRequestModel } from '../models/siteRequest.model.js';
 
-const COMMITTED = ['APPROVED', 'PARTLY_DELIVERED'];
+const OPEN = ['APPROVED', 'PARTLY_DELIVERED'];
+// A closed request commits only what is still on the way to its site.
+const COMMITTED = [...OPEN, 'CLOSED'];
 // Any unit with three decimals: the value depends only on the thousandths.
 const amount = (thousandths) => Quantity.fromThousandths(thousandths, { unit: 'KG' });
 
@@ -24,9 +27,11 @@ const requireOpen = (request) => {
 
 export class RequestRecords {
   #requests;
+  #plans;
 
   constructor({ connection }) {
     this.#requests = siteRequestModel(connection);
+    this.#plans = materialPlanModel(connection);
   }
 
   async #find(lineId, session) {
@@ -79,6 +84,7 @@ export class RequestRecords {
       siteRequestLineId: String(_id),
       siteRequestId: String(request._id),
       requestStatus: request.status,
+      requestVersion: request.version,
       siteId: String(request.siteId),
       projectId: String(request.projectId),
       warehouseId: String(request.warehouseId),
@@ -86,6 +92,16 @@ export class RequestRecords {
       planLineId: String(line.planLineId),
       shortageQuantity: shortageOf(line),
     };
+  }
+
+  // Every line of one request, each as getLine gives it. Read only. Errors: NOT_FOUND.
+  async getLines(siteRequestId, session) {
+    const request =
+      isObjectIdOrHexString(siteRequestId) && (await this.#requests.findById(siteRequestId).session(session ?? null).lean());
+    if (!request) throw new NotFoundError();
+    const lines = [];
+    for (const line of request.lines) lines.push(await this.getLine(String(line._id), session));
+    return lines;
   }
 
   // Goods are now being bought. In: line, thousandths. Out: { shortageQuantity } left.
@@ -130,11 +146,46 @@ export class RequestRecords {
     return { openQuantity: toSend(line) };
   }
 
+  // A dispatch is reversed: only what the site has not confirmed. Of a closed request the
+  // quantity is given up, not short again (design/09, section 4), and returns to the plan.
+  // Out: { openQuantity } that can still be sent. Errors: EXCEEDS_REQUEST (more than is on
+  // the way).
+  async removeDispatched(lineId, quantity, session) {
+    let givenUp = false;
+    const line = await this.#change(lineId, session, (found, request) => {
+      if (quantity > onTheWay(found)) throw new ConflictError('EXCEEDS_REQUEST', 'More than is on the way.');
+      found.dispatchedQuantity -= quantity;
+      if (request.status === 'CLOSED') {
+        found.closedQuantity += quantity;
+        givenUp = true;
+      }
+    });
+    if (givenUp) await this.#giveBackToPlan(lineId, quantity, session);
+    return { openQuantity: toSend(line) };
+  }
+
+  // What a closed request no longer needs leaves the plan, once (D117).
+  async #giveBackToPlan(lineId, quantity, session) {
+    const { request, line } = await this.#find(lineId, session);
+    const back = Math.min(line.planHeldQuantity ?? 0, quantity);
+    if (back === 0) return;
+    const plan = await this.#plans.findById(request.materialPlanId).session(session).lean();
+    plan.lines.find((entry) => String(entry._id) === String(line.planLineId)).requestedQuantity -= back;
+    line.planHeldQuantity -= back;
+    await this.#requests.updateOne({ _id: request._id }, { $set: { lines: request.lines } }, { session });
+    const result = await this.#plans.updateOne(
+      { _id: plan._id, version: plan.version },
+      { $set: { lines: plan.lines } },
+      { session },
+    );
+    if (result.matchedCount !== 1) throw new ConflictError('OLD_VERSION', 'The plan changed. Try again.');
+  }
+
   // Confirmed at the site: the request becomes partly delivered or delivered by itself.
   // Out: { openQuantity } still on the way. Errors: EXCEEDS_REQUEST.
   async addReceived(lineId, quantity, session) {
     const status = (request) => {
-      if (!COMMITTED.includes(request.status)) return request.status;
+      if (!OPEN.includes(request.status)) return request.status;
       const all = request.lines.every((line) => line.receivedQuantity >= line.requestedQuantity - line.closedQuantity);
       return all ? 'DELIVERED' : 'PARTLY_DELIVERED';
     };

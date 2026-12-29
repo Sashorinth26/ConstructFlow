@@ -422,7 +422,7 @@ sequenceDiagram
 
 | Question | Answer |
 |---|---|
-| State | Built on `m2/goods-receipts`, not merged |
+| State | Built (pull request 19) |
 | Who starts it? | M2, `GoodsReceiptActions.post` |
 | Who owns the requested data? | M1, M3, M4 |
 | Which methods are called? | `OrderRecords.lockForReceipt`, `addAccepted` (M1), `RequestRecords.getLine` (M3), `RequestRecords.removeRequisitioned` (M3), `RequestRecords.addReserved` (M3), `CostingService.record` (M4) |
@@ -460,18 +460,18 @@ sequenceDiagram
 | What is passed? | Order line, quantity, the `releasedQuantity` saved on the receipt. To M3: exactly the `restored` quantity |
 | What comes back? | New accepted total, `restored`, reversing cost entry |
 | Which records change? | Same as I4 |
-| Which checks run? | Login, permission. Not billed, other person, reason. The goods must still be there: in the reservation of the request, or in free stock if the request is closed (D58) |
+| Which checks run? | Login, permission. Not billed, other person, reason. The goods must still be there: in the reservation of the request, or in free stock if the request is closed (D58) or the goods were already sent (D158) |
 | What if it fails? | Refused with `HAS_DEPENDENT_RECORDS` |
 
 ### I6 Dispatch material to a site
 
 ```mermaid
 sequenceDiagram
-  participant A as MaterialIssueActions (M2)
+  participant A as IssueActions (M2)
   participant RequestRecords as RequestRecords (M3)
   participant CostingService as CostingService (M4)
   Note over A: open transaction
-  A->>RequestRecords: addDispatched
+  A->>RequestRecords: removeReserved, addDispatched
   RequestRecords-->>A: result
   A->>CostingService: record
   CostingService-->>A: result
@@ -480,14 +480,15 @@ sequenceDiagram
 
 | Question | Answer |
 |---|---|
-| Who starts it? | M2, `MaterialIssueActions.dispatch` |
-| Who owns the requested data? | M3, M4 |
-| Which methods are called? | `RequestRecords.addDispatched` (M3), `CostingService.record` (M4) |
-| What is passed? | Request line, quantity, cost event |
-| What comes back? | Open request quantity, cost entry ID |
-| Which records change? | materialIssues, stockBalances, reservations, stockMovements, siteRequests, materialCostBalances, costEntries |
-| Which checks run? | Login, permission. Warehouse scope, other person, enough stock, no open discrepancy for the replacement |
-| What if it fails? | Material stays in the warehouse |
+| State | Built on `m2/material-issues`, not merged |
+| Who starts it? | M2, `IssueActions.dispatch` |
+| Who owns the requested data? | M3, M4 (stock is M2's own) |
+| Which methods are called? | `ProjectRecords.lockActiveSite`, `RequestRecords.getLine`, `removeReserved`, `addDispatched` (M3), `StockRecords.dispatch` (M2), `CostingService.record` (M4) |
+| What is passed? | Request line, warehouse, material, quantity. To M4: from the warehouse to in transit |
+| What comes back? | New stock balance and how much of the reservation was used; cost entry ID |
+| Which records change? | materialIssues, siteRequests, stockBalances, stockMovements, reservations, materialCostBalances, costEntries |
+| Which checks run? | Login, permission, warehouse scope, other person, project not on hold, no more than reserved |
+| What if it fails? | Nothing is saved |
 
 ### I7 Confirm a delivery at the site
 
@@ -1015,7 +1016,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 56): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 58): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1310,12 +1311,12 @@ Update this table when a feature changes state. Details are in the member guides
 | M1.2 Requisitions | Yes | Yes, without ordering | Yes, automated |
 | M1.3 RFQs | Yes | Yes (pull request 16) | Yes, automated |
 | M1.4 Quotations | Yes | Yes (pull request 17) | Yes, automated |
-| M1.5 Purchase orders | Yes | No (on `m1/purchase-orders`, not merged) | Yes, automated |
+| M1.5 Purchase orders | Yes | Yes (pull request 18) | Yes, automated |
 | M1.6 Supplier evaluations | Yes | No | No |
 | M2.1 Materials | Yes | Yes | Yes |
 | M2.2 Warehouses and stock levels | Yes | Yes | Yes |
-| M2.3 Goods receipts | Yes | No | Yes |
-| M2.4 Material issues | Yes | No | No |
+| M2.3 Goods receipts | Yes | Yes (pull request 19) | Yes, automated |
+| M2.4 Material issues | Yes | No (on `m2/material-issues`, not merged) | Yes, automated |
 | M2.5 Warehouse transfers | Yes | No | No |
 | M2.6 Stock adjustments | Yes | No | No |
 | M2.7 Return receipts | Yes | No | No |
@@ -1360,3 +1361,4 @@ Update this table when a feature changes state. Details are in the member guides
 | Version check | `apply`, `server/src/common/auth/statusChange.js:58` | After the status, before "another person" |
 | Amounts removed from the answer | `forReader`, `server/src/common/audit/AuditRedactor.js:56` | A module gives a rule: permission, fields to keep, place of the record |
 | 2026-12-26 | Repeated requests check access again before a saved answer is given (D115, M4 guide, 1.4) |
+| 2026-12-29 | I6 as built (M2.4, on `m2/material-issues`); I5: when reserved goods were already sent, the rest comes from free stock (D158); free stock can be reserved for a request (D159) |
