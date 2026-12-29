@@ -943,16 +943,32 @@ describe('two changes at the same moment', () => {
   it.each([
     ['at once', false],
     ['in the middle of posting', true],
-  ])('posts while the site request is closed, %s: the goods end as free stock', async (_name, inside) => {
+    ['just after posting, from a page opened before it', 'after'],
+  ])('posts while the site request is closed, %s: the goods end as free stock', async (_name, when) => {
     const { request, requisition, order } = await siteOrder();
     const receipt = await draft(order, [typed(order.lines[0], '70')]);
-    if (inside) {
+    let closing;
+    if (when === true) {
       const meanwhile = during(OrderRecords.prototype, 'addAccepted', () => true, () => closeRequest(request));
       await done(post(receipt));
-      if (meanwhile.answer.status !== 200) expect((await closeRequest(request)).status).toBe(200);
+      closing = meanwhile.answer;
+    } else if (when === 'after') {
+      const { version } = await one('siteRequests', request.id);
+      await done(post(receipt));
+      closing = await send('POST', `/site-requests/${request.id}/close`, users.PJ, { version, reason: 'Stopped' }, {
+        'idempotency-key': newKey(),
+      });
+      expect(closing.error?.code, closing.text).toBe('OLD_VERSION');
     } else {
-      const [posting, closing] = await Promise.all([post(receipt), closeRequest(request)]);
-      expect([posting.status, closing.status], `${posting.text} ${closing.text}`).toEqual([200, 200]);
+      const [posting, answer] = await Promise.all([post(receipt), closeRequest(request)]);
+      expect(posting.status, posting.text).toBe(200);
+      closing = answer;
+    }
+    // Posting changes the request. A close that meets it is refused once, as changed
+    // (D112) or busy, and then closes with what the person sees now.
+    if (closing.status !== 200) {
+      expect(['OLD_VERSION', 'TRY_AGAIN'], closing.text).toContain(closing.error?.code);
+      expect((await closeRequest(request)).status).toBe(200);
     }
     expect(await balance()).toEqual({ onHand: 150_000, reserved: 0 });
     expect(await requestFigures(request)).toEqual({ reserved: 0, buying: 0 });
