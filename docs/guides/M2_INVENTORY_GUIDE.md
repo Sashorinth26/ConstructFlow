@@ -514,7 +514,7 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m2/goods-receipts`, not merged) | Yes | See the development log |
+| Yes | No (pull request 19, not merged) | Yes | 1d71671 |
 
 - **Problem:** Deliveries are signed without checking, and damaged goods enter stock.
 - **Why we need it:** Only good material that was ordered should become stock.
@@ -1344,7 +1344,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F15: inventory fakes and contract tests (1.4) | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M2.1 materials and the warehouse records of M2.2 | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M2.2 stock, levels, movements and opening stock | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
-| 2026-12-29 | M2.3 goods receipts | Owned by M2. Sashorinth Nimalanathan set the task and decided D155 to D157; Claude Code wrote the code and tests | Not opened yet | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-29 | M2.3 goods receipts | Owned by M2. Sashorinth Nimalanathan set the task and decided D155 to D157; Claude Code wrote the code and tests | 19 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
