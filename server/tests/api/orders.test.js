@@ -624,16 +624,16 @@ describe('cancelling and closing short', () => {
     expect((await again('50')).status).toBe(201);
   });
 
-  // Accepted goods stay at the expected price until goods receipts exist (F070, open).
+  // What was accepted for the request stays at the order price until it reaches the site (F070).
   it('prices exactly what is still on order at the order price, through close short and a new order', async () => {
     const { request, quotation } = await siteOrderable();
     const made = await issued(quotation);
     const committed = async () => (await position()).committedCents;
     await accept(made, 70_000);
-    expect(await committed()).toBe(150 * 190_000 + 50 * 192_000 + CHARGE);
+    expect(await committed()).toBe(80 * 190_000 + 120 * 192_000 + CHARGE);
     expect((await closeShort(made)).status).toBe(200);
     // The 50 are short again. The charge stays: the 70 accepted can still be billed.
-    expect(await committed()).toBe(200 * 190_000 + CHARGE);
+    expect(await committed()).toBe(130 * 190_000 + 70 * 192_000 + CHARGE);
     const again = await approveRequisition(
       await must(201, 'POST', '/requisitions', users.PO, {
         sourceType: 'SITE_REQUEST', siteRequestId: request.id, requiredDate: LATER,
@@ -641,7 +641,7 @@ describe('cancelling and closing short', () => {
       }),
     );
     await issued(await selected(again));
-    expect(await committed()).toBe(150 * 190_000 + 50 * 192_000 + 2 * CHARGE);
+    expect(await committed()).toBe(80 * 190_000 + 120 * 192_000 + 2 * CHARGE);
   });
 
   it('drops the charge when everything is closed short and nothing was accepted', async () => {

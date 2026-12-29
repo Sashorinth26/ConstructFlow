@@ -119,6 +119,8 @@ Finalizing recalculates the supplier rating.
 | DRAFT | post | POSTED | `inventory.receipt.post` |
 | POSTED | reverse | REVERSED | `inventory.receipt.reverse` |
 
+Posting needs an order that is Issued or Partly received, and a received date from the day of issue to today (D155). Neither posting nor reversing is done by somebody who prepared or edited the receipt, and reversing is not done by the person who posted it (D52). A delivery note number is used once for an order until its receipt is reversed (D156). A receipt where everything was rejected changes no stock, cost, order quantity or allocation (D157). Reversing is refused when the goods are billed, or when the stock that is not reserved, after releasing what this receipt reserved, is less than it added.
+
 ### Material issue
 
 | From | Action | To | Permission |

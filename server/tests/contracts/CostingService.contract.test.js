@@ -87,7 +87,7 @@ describe.each(implementations)('CostingService (%s)', (_name, make) => {
   });
 });
 
-// The real service costs only opening stock so far, so only these run on both.
+// The real service costs opening stock and goods receipts, so these run on both.
 const [SOURCE, LINE, MATERIAL, WAREHOUSE, PROJECT] = ['1', '2', '3', '4', '5'].map((digit) => digit.repeat(24));
 const database = contractDatabase();
 let number = 0;
@@ -127,3 +127,64 @@ describe.each(both)('CostingService, what is built (%s)', (_name, make) => {
   });
 });
 
+// Goods receipts and their reversal: the real service only (the fake has no reversal).
+describe('CostingService, goods receipts (real)', () => {
+  const [ORDER_LINE, FIRST, SECOND, THIRD] = ['6', '7', '8', '9'].map((digit) => digit.repeat(24));
+  let price = 10_001;
+  const make = async () => {
+    for (const name of ['costEntries', 'materialCostBalances']) {
+      await database.connection.db.collection(name).deleteMany({});
+    }
+    const numbers = { nextEntry: async () => (number += 1) };
+    const orderRecords = { getLine: async () => ({ netUnitPriceCents: price }) };
+    const service = new CostingService({ connection: database.connection, numbers, orderRecords });
+    await service.prepare();
+    const made = database.real(service);
+    const receive = (sourceId, quantity) =>
+      made.write((session) =>
+        service.record(
+          event('GOODS_RECEIPT', 'GRN', place('SUPPLIER', SOURCE), place('WAREHOUSE', WAREHOUSE), {
+            sourceId, sourceLineId: LINE, materialId: MATERIAL, quantity, orderLineId: ORDER_LINE,
+          }),
+          session,
+        ),
+      );
+    const reverse = (sourceId) =>
+      made.write((session) => service.reverse({ sourceType: 'GRN', sourceId, sourceLineId: LINE }, session));
+    const worth = async () => {
+      const found = await database.connection.db.collection('materialCostBalances').findOne({});
+      return [found.quantity, found.valueCents];
+    };
+    return { ...made, receive, reverse, worth };
+  };
+
+  it('rounds the running total, so parts end at the value of the whole', async () => {
+    const { receive, reverse, worth } = await make();
+    await receive(FIRST, 330);
+    await receive(SECOND, 330);
+    await reverse(SECOND);
+    await receive(SECOND.replace('8', 'a'), 330);
+    await receive(THIRD, 340);
+    expect(await worth()).toEqual([1000, 10_001]);
+    await expect(reverse(SECOND)).rejects.toMatchObject({ code: 'ALREADY_REVERSED' });
+  });
+
+  it('takes the current average back once some of the material left, and keeps the difference', async () => {
+    price = 100;
+    const { receive, reverse, worth } = await make();
+    await receive(FIRST, 1000);
+    price = 300;
+    await receive(SECOND, 1000);
+    // As an issue would: material left the warehouse after these receipts.
+    await database.connection.db
+      .collection('materialCostBalances')
+      .updateOne({}, { $set: { quantity: 1500, valueCents: 300, lastOutNumber: number + 1 } });
+    await reverse(FIRST);
+    expect(await worth()).toEqual([500, 100]);
+    const entry = await database.connection.db.collection('costEntries').findOne({ type: 'GOODS_RECEIPT_REVERSAL' });
+    expect([entry.valueCents, entry.differenceCents]).toEqual([200, 100]);
+    // The last unit takes all that is left, but never more than the material is worth.
+    await expect(reverse(SECOND)).rejects.toMatchObject({ code: 'HAS_DEPENDENT_RECORDS' });
+    price = 10_001;
+  });
+});

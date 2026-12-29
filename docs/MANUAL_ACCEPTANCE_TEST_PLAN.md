@@ -15,11 +15,11 @@ Tests a person performs on the running system. Since D114 the user does them whe
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
 | M1 | 39 | 0 | 0 | 3 | 42 |
-| M2 | 15 | 0 | 0 | 2 | 17 |
+| M2 | 20 | 0 | 0 | 2 | 22 |
 | M3 | 30 | 0 | 0 | 2 | 32 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 110 | 0 | 0 | 9 | 119 |
+| All | 115 | 0 | 0 | 9 | 124 |
 
 ## Test users and sample data
 
@@ -1800,6 +1800,88 @@ Tests a person performs on the running system. Since D114 the user does them whe
   2. Try to ask for the released line in a new RFQ
   3. Cancel the order and open the requisition
 - Expected: The shortage gets the quantity back. The released line is shown with date and reason, cannot be asked for, and stays released after the cancel.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+## Goods receipts (M2)
+
+### MT-GRN-01: Receive part of an order
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D18, D57
+- Role: Storekeeper, then warehouse manager
+- Preconditions and data: An issued order for 120 bags for a site request.
+- Steps:
+  1. As storekeeper press "Receive goods", enter delivered 75, accepted 70, rejected 5 with a reason, and save
+  2. As warehouse manager post it
+  3. Open Stock, the order and the site request
+- Expected: Stock rises by 70, all reserved for the request; order Partly received, 50 outstanding; no price on any of these pages.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-GRN-02: Date and delivery note rules
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D155, D156
+- Role: Storekeeper
+- Preconditions and data: An issued order with one receipt.
+- Steps:
+  1. Enter tomorrow as the received date
+  2. Enter a date before the order was issued
+  3. Enter the delivery note of the first receipt with other case and extra spaces
+- Expected: Each is refused with a clear message.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-GRN-03: Everything rejected
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D157
+- Role: Storekeeper, warehouse manager
+- Preconditions and data: An issued order.
+- Steps:
+  1. Receive with accepted 0 and a reason
+  2. Post it
+  3. Check stock and the order
+- Expected: Posted and on record; stock and order unchanged.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-GRN-04: Reverse a receipt
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D10, D52
+- Role: Two warehouse managers
+- Preconditions and data: A posted receipt.
+- Steps:
+  1. As the manager who posted it, look for Reverse
+  2. As another manager reverse it with a reason
+  3. Check stock and the order
+- Expected: The poster has no Reverse button. After reversing, stock and order are as before and the receipt stays visible.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-GRN-05: Budget after receiving
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: F070
+- Role: Finance manager
+- Preconditions and data: A project with an issued order.
+- Steps:
+  1. Note the committed amount of the budget
+  2. Post a receipt
+  3. Look again, then reverse the receipt
+- Expected: The committed amount does not change.
 - Actual result:
 - Status: Not Tested
 - Problems found:

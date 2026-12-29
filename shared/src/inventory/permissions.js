@@ -6,4 +6,8 @@ export const INVENTORY_PERMISSIONS = Object.freeze({
   'inventory.warehouse.manage': Object.freeze(['AD']),
   'inventory.stock.read': Object.freeze(['PO', 'PM', 'SK', 'WM', 'PJ', 'FM', 'AU']),
   'inventory.stock.configure': Object.freeze(['WM']),
+  'inventory.receipt.read': Object.freeze(['PO', 'PM', 'SK', 'WM', 'FO', 'FM', 'AU']),
+  'inventory.receipt.prepare': Object.freeze(['SK']),
+  'inventory.receipt.post': Object.freeze(['WM']),
+  'inventory.receipt.reverse': Object.freeze(['WM']),
 });

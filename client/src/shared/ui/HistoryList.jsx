@@ -31,6 +31,8 @@ const ACTIONS = {
   closeReceivingLines: 'Lines closed short',
   release: 'Lines released',
   releaseRest: 'Lines released',
+  post: 'Posted',
+  reverse: 'Reversed',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 

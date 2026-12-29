@@ -166,16 +166,16 @@ Reservation is per request line: `dispatch` uses the reservation of its line fir
 
 ## 2. What happens when you click a button
 
-Example: the user presses **"Post receipt"**. *(Planned journey. Real code and line numbers are added after implementation.)*
+Example: the user presses **"Post receipt"**. *(Built on `m2/goods-receipts`. The walkthrough with real files and line numbers is in section 4, M2.3.)*
 
 | Step | Where | What happens |
 |---|---|---|
-| 1 | React page | The button asks for confirmation, then calls `goodsReceiptApi.js` |
-| 2 | `goodsReceiptApi.js` | Sends `POST /api/v1/goods-receipts/:id/post` with the security token and a key that stops repeats |
+| 1 | React page | The button asks for confirmation, then calls `receiptApi.js` |
+| 2 | `receiptApi.js` | Sends `POST /api/v1/goods-receipts/:id/post` with the security token and a key that stops repeats |
 | 3 | Middleware | Checks: logged in? Token correct? Permission? Input valid? |
-| 4 | Controller | Reads the input and the user, then calls `GoodsReceiptActions.post` |
+| 4 | Route handler | Reads the input, the user and the repeat key, then calls `GoodsReceiptActions.post` |
 | 5 | Action service | Checks assignment, status and "different person". Opens one transaction |
-| 6 | Inside the transaction | Asks `OrderRecords.addAccepted` of M1. Adds stock with `StockRecords.receive`. Asks `CostingService.record` of M4. Changes the status to POSTED |
+| 6 | Inside the transaction | Asks `OrderRecords.lockForReceipt` and `addAccepted` of M1. Adds stock with `StockRecords.receive`. Asks `CostingService.record` of M4. Reserves the goods for an open site request. Changes the status to POSTED |
 | 7 | Models | Mongoose saves the changes in MongoDB |
 | 8 | Audit log | "Who did what" is saved in the same transaction |
 | 9 | Commit | Everything becomes permanent together. On any error, nothing is saved |
@@ -499,7 +499,7 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 |---|---|---|
 | The stock page | `StockPage`, `client/src/modules/inventory/pages/StockPage.jsx:35` | List, filters, panel; one key for each posting |
 | The forms | `OpeningForm`, `client/src/modules/inventory/components/StockForms.jsx:71` | Warehouse, material, quantity, unit cost |
-| Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:30` | Every change, newest first |
+| Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:35` | Every change, newest first |
 | The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
 | Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |
 | The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:125` | Balance and movement; the same source counts once |
@@ -514,15 +514,21 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | No (on `m2/goods-receipts`, not merged) | Yes | See the development log |
 
 - **Problem:** Deliveries are signed without checking, and damaged goods enter stock.
 - **Why we need it:** Only good material that was ordered should become stock.
 - **How to use it:** The storekeeper opens the order, presses "Receive goods", and enters delivered, accepted and rejected. The warehouse manager checks and posts.
 
-**Rules and calculations.** delivered = accepted + rejected. Accepted <= open order quantity (D18). Only accepted enters stock. Goods bought for an open request are reserved for it, and lower what is still being bought by the same number, in the same transaction (D57). If the request was closed, they become free stock (D58).
+**Rules and calculations.** delivered = accepted + rejected. A rejected quantity needs a reason. Accepted <= open order quantity (D18). Only accepted enters stock. Goods bought for an open request are reserved for it, and lower what is still being bought by the same number, in the same transaction (D57). If the request was closed, they become free stock (D58).
 
 > **Example:** Ordered 120. Delivered 120, accepted 118, rejected 2. Stock rises by 118. Value rises by 118 x 1,920 = 226,560. Two bags are still open.
+
+- The received date is today or earlier, and not before the order was issued (D155).
+- One delivery note number for each order, ignoring case and extra spaces, until its receipt is reversed (D156).
+- A receipt where everything was rejected can be posted. It changes nothing else (D157).
+- Receiving is allowed for a project on hold and for inactive records, because it finishes existing work.
+- Reversing gives back exactly what that receipt added, once. It is refused when the goods are billed or the stock is used or held for someone else.
 
 **Screens**
 
@@ -541,27 +547,28 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 | Create draft | `POST /api/v1/goods-receipts` | purchaseOrderId, deliveryNoteNumber, receivedDate, lines[orderLineId, delivered, accepted, rejected, reason] | - |
 | Edit draft | `PATCH /api/v1/goods-receipts/:id` | changed fields, version | - |
 | Delete a draft that was never submitted | `DELETE /api/v1/goods-receipts/:id` | version | - |
-| Post (DRAFT to POSTED) | `POST /api/v1/goods-receipts/:id/post` | - | Yes |
-| Reverse (POSTED to REVERSED) | `POST /api/v1/goods-receipts/:id/reverse` | reason | Yes |
+| Post (DRAFT to POSTED) | `POST /api/v1/goods-receipts/:id/post` | version | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/goods-receipts/:id/reverse` | version, reason | Yes |
 
 **Example request:** `POST /api/v1/goods-receipts`
 
 ```json
 { "purchaseOrderId": "...", "deliveryNoteNumber": "DN-5521", "receivedDate": "2026-12-25",
-  "lines": [{ "orderLineId": "...", "delivered": "120", "accepted": "118", "rejected": "2", "reason": "TORN_BAGS" }] }
+  "lines": [{ "orderLineId": "...", "delivered": "120", "accepted": "118", "rejected": "2", "reason": "Torn bags" }] }
 ```
 
 **Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
-| Pages | `client/src/modules/inventory/pages/` | The screens above |
-| Calls to the server | `client/src/modules/inventory/api/goodsReceiptApi.js` | Sends requests and refreshes lists |
+| Pages | `client/src/modules/inventory/pages/ReceiptPages.jsx` | List, new and details |
+| Form | `client/src/modules/inventory/components/ReceiptForm.jsx` | Delivery note, date and lines |
+| Calls to the server | `client/src/modules/inventory/api/receiptApi.js` | Sends requests |
 | Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
-| Route | `server/src/modules/inventory/routes/goodsReceipt.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/inventory/controllers/goodsReceipt.controller.js` | Reads the request and calls one action |
+| Route | `server/src/modules/inventory/routes/receipt.routes.js` | Login, permission and validation for each address |
+| Line rules | `server/src/modules/inventory/domain/receiptLines.js` | Delivered, accepted, rejected; no database |
 | Action service | `server/src/modules/inventory/actions/GoodsReceiptActions.js` | Class `GoodsReceiptActions`. Runs each action in one transaction |
 | Model | `server/src/modules/inventory/models/goodsReceipt.model.js` | Shape of the record in MongoDB |
 
@@ -578,6 +585,7 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 | `receivedDate` | date |
 | `status` | status |
 | `lines` | 1 to 20 material lines: orderLineId; materialId (link to materials) and a copy of its code, name and unit; deliveredQuantity; acceptedQuantity; releasedQuantity, accepted for the site request (D58); rejectedQuantity; rejectReason |
+| `noteKey`, `noteActive` | the delivery note without case and spaces; false once reversed |
 
 **Security**
 
@@ -595,6 +603,9 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Code | Meaning |
 |---|---|
 | `EXCEEDS_ORDER` | More than the order allows |
+| `DUPLICATE_NUMBER` | This delivery note is already on a receipt of the order |
+| `INSUFFICIENT_STOCK` | The received stock is used or reserved, so it cannot be taken back |
+| `WRONG_STATUS` | The order is not open, or the status changed |
 | `SAME_PERSON` | You cannot approve your own work |
 | `HAS_DEPENDENT_RECORDS` | Later records depend on this one |
 
@@ -602,16 +613,31 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Other modules**
 
-- It calls: `OrderRecords.addAccepted`, `RequestRecords.removeRequisitioned`, `RequestRecords.addReserved`, `CostingService.record`.
-- It is called by: M1 uses `StockRecords.getReceiptFacts`. M4 checks the order totals that this creates.
+- Posting calls: `OrderRecords.lockForReceipt` and `addAccepted` (M1), `CostingService.record` (M4), `RequestRecords.getLine`, `removeRequisitioned`, `addReserved` (M3).
+- Reversing calls: `RequestRecords.removeReserved`, `addRequisitioned` (M3), `OrderRecords.removeAccepted` (M1), `CostingService.reverse` (M4).
+- M1's order page lists the receipts of an order through `GET /api/v1/goods-receipts`.
 
 **Transaction.** Order total, stock, movement, reservation, value and audit are saved together, or none. If one part fails, everything is cancelled.
 
-**Test it alone.** Use fake `OrderRecords` and `CostingService`. Make costing fail: stock must not change.
+**Test it.** `server/tests/api/receipts.test.js` (with the real services, needs Docker) and `client/src/tests/receipts.test.jsx`.
 
-**Show it in the viva.** Post a receipt, then show stock, movement and order total.
+**Show it in the viva.** Receive 70 of 120 bags, then show that stock rose by 70 and is reserved for the request, the movement, the order (Partly received) and the site request.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough: posting**
+
+1. The route gets `POST /goods-receipts/:id/post` and checks login, permission and input (`server/src/modules/inventory/routes/receipt.routes.js`).
+2. `post`, `server/src/modules/inventory/actions/GoodsReceiptActions.js` line 294. It runs inside `#decide` (line 263): access check, repeat key, status step (other person, version), then the work, all in one transaction.
+3. `lockForReceipt`, `server/src/modules/procurement/records/OrderRecords.js` line 118, checks that the order is open and writes it, so that a cancel at the same moment cannot also pass.
+4. `#receive`, `server/src/modules/inventory/actions/GoodsReceiptActions.js` line 306, does one line. A line with nothing accepted stops here.
+5. `addAccepted` (`server/src/modules/procurement/records/OrderRecords.js` line 156) raises the accepted total and says how much was `released` for the site request.
+6. `receive` (`server/src/modules/inventory/records/StockRecords.js` line 125) adds the stock and writes the movement.
+7. `record` (`server/src/modules/finance/records/CostingService.js` line 46) reads the order price itself and writes the value. M2 never sees a price.
+8. For a site request: what is being bought goes down, the stock is reserved, the request line goes up, all by the same number.
+9. `receiptLines`, `server/src/modules/inventory/domain/receiptLines.js` line 13, holds the rules of the lines of a draft.
+
+**Code walkthrough: reversing.** `#giveBack`, `server/src/modules/inventory/actions/GoodsReceiptActions.js` line 350: release the reservation, take the stock back (`reverseReceipt`, `server/src/modules/inventory/records/StockRecords.js` line 173), lower the accepted total, restore what is being bought, take the value back.
+
+> **Ask yourself:** why does a reversal use the saved `releasedQuantity` and not the accepted quantity? Because the request may have needed less than was accepted, and only what was really reserved may be given back.
 
 ### M2.4 Material issues
 
@@ -1318,6 +1344,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F15: inventory fakes and contract tests (1.4) | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 9 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M2.1 materials and the warehouse records of M2.2 | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M2.2 stock, levels, movements and opening stock | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-29 | M2.3 goods receipts | Owned by M2. Sashorinth Nimalanathan set the task and decided D155 to D157; Claude Code wrote the code and tests | Not opened yet | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1330,3 +1357,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Unique names of materials and warehouses (D89) |
 | 2026-12-26 | M2.2: stock and opening stock |
 | 2026-12-26 | Opening stock and its reversal give their access check to `repeats.run` (D115); the active material and warehouse are now checked inside the work, so an honest repeat gets its first answer |
+| 2026-12-29 | M2.3 goods receipts: as built, with walkthroughs (on `m2/goods-receipts`) |

@@ -17,6 +17,7 @@ import { BudgetActions } from './modules/finance/actions/BudgetActions.js';
 import { BudgetRecords, CostingService } from './modules/finance/index.js';
 import { budgetAuditRule } from './modules/finance/reports/budgetAuditRule.js';
 import { StockValueReport } from './modules/finance/reports/StockValueReport.js';
+import { GoodsReceiptActions } from './modules/inventory/actions/GoodsReceiptActions.js';
 import { MaterialActions } from './modules/inventory/actions/MaterialActions.js';
 import { StockActions } from './modules/inventory/actions/StockActions.js';
 import { WarehouseActions } from './modules/inventory/actions/WarehouseActions.js';
@@ -65,7 +66,8 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
   const projectActions = new ProjectActions({ ...master, scope });
   const supplierRecords = new SupplierRecords({ connection });
   const supplierActions = new SupplierActions(master);
-  const costing = new CostingService({ connection, numbers });
+  const orderRecords = new OrderRecords({ connection });
+  const costing = new CostingService({ connection, numbers, orderRecords });
   const stockActions = new StockActions({
     ...master,
     repeats,
@@ -76,7 +78,6 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
   });
   const stockValueReport = new StockValueReport({ costing, stockRecords, materialRecords, scope });
   const requestRecords = new RequestRecords({ connection });
-  const orderRecords = new OrderRecords({ connection });
   const budgetRecords = new BudgetRecords({ connection, costing, requestRecords, orderRecords });
   const budgetActions = new BudgetActions({ ...master, scope, projectRecords, budgetRecords });
   const materialPlanActions = new MaterialPlanActions({ ...master, scope, projectRecords, materialRecords });
@@ -134,12 +135,22 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
     budgetRecords,
     requisitionRecords,
   });
+  const receiptActions = new GoodsReceiptActions({
+    ...master,
+    repeats,
+    scope,
+    now,
+    orderRecords,
+    requestRecords,
+    stockRecords,
+    costing,
+  });
   const auditRedactor = new AuditRedactor({ scope, rules: [budgetAuditRule(budgetRecords), quotationAuditRule(), orderAuditRule(orderRecords)] });
   const services = {
     auditRedactor,
     transactions, repeats, numbers, audit, history, sessions, scope, userActions, authActions,
     materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions, supplierRecords, supplierActions, costing, stockActions, stockValueReport, budgetRecords, budgetActions,
-    requestRecords, materialPlanActions, siteRequestActions, requisitionRecords, requisitionActions, rfqActions, quotationActions, orderRecords, orderActions,
+    requestRecords, materialPlanActions, siteRequestActions, requisitionRecords, requisitionActions, rfqActions, quotationActions, orderRecords, orderActions, receiptActions,
   };
 
   return {
@@ -161,7 +172,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
             'Give each its own name in the database, then start again. Nothing was changed.',
         );
       }
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare(), budgetActions.prepare(), stockRecords.prepare(), materialPlanActions.prepare(), siteRequestActions.prepare(), requisitionActions.prepare(), rfqActions.prepare(), quotationActions.prepare(), orderActions.prepare()]);
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare(), budgetActions.prepare(), stockRecords.prepare(), materialPlanActions.prepare(), siteRequestActions.prepare(), requisitionActions.prepare(), rfqActions.prepare(), quotationActions.prepare(), orderActions.prepare(), receiptActions.prepare()]);
     },
   };
 }

@@ -43,6 +43,33 @@ export class FakeOrderRecords {
     };
   }
 
+  // In: order. Out: number, status, warehouse, day of issue, supplier and lines with their
+  // quantities, for a goods receipt. No price. Read only. Errors: NOT_FOUND.
+  async getForReceipt(orderId) {
+    const order = find(this.orders, 'orderId', orderId);
+    return {
+      orderId: order.orderId,
+      status: order.status,
+      warehouseId: order.warehouseId,
+      lines: this.#linesOf(order).map((line) => ({
+        orderLineId: line.orderLineId,
+        materialId: line.materialId,
+        orderedQuantity: line.orderedQuantity,
+        acceptedQuantity: line.acceptedQuantity,
+        closedQuantity: line.closedQuantity,
+        outstandingQuantity: outstanding(line),
+      })),
+    };
+  }
+
+  // The same, inside the posting of a receipt. Errors: NOT_FOUND, WRONG_STATUS (not open).
+  async lockForReceipt(orderId, session) {
+    requireSession(session);
+    const found = await this.getForReceipt(orderId);
+    if (!OPEN.includes(found.status)) throw new ConflictError('WRONG_STATUS', 'The order is not open for receiving.');
+    return found;
+  }
+
   // In: order line, accepted thousandths. Out: { acceptedQuantity, released }, where
   // released is how much active allocation of a site request ended with it (0 for refill,
   // or when the request is closed, D58). Errors: NOT_FOUND, EXCEEDS_ORDER, WRONG_STATUS.
@@ -55,6 +82,7 @@ export class FakeOrderRecords {
     const released = Math.min(quantity, line.claimedQuantity);
     line.claimedQuantity -= released;
     line.acceptedQuantity += quantity;
+    line.receivedForRequestQuantity = (line.receivedForRequestQuantity ?? 0) + released;
     order.status = this.#receivedStatus(order);
     return { acceptedQuantity: line.acceptedQuantity, released };
   }
@@ -70,6 +98,7 @@ export class FakeOrderRecords {
       throw new ConflictError('HAS_DEPENDENT_RECORDS', 'This quantity is already billed.');
     }
     line.acceptedQuantity -= quantity;
+    line.receivedForRequestQuantity = Math.max(0, (line.receivedForRequestQuantity ?? 0) - released);
     const closed = line.closedQuantity > 0;
     if (closed) line.closedQuantity += quantity;
     order.status = this.#receivedStatus(order);
@@ -134,16 +163,17 @@ export class FakeOrderRecords {
     return { unbilledCents };
   }
 
-  // In: project. Out: { lines } that issued orders still have to deliver for a site
-  // request, with their order price. Read only.
+  // In: project. Out: { lines }: what was bought for a site request and has not reached
+  // the site, with its order price: still to be delivered, or accepted for it. Read only.
   async getOrderedPrices(projectId) {
     const lines = this.orders
-      .filter((order) => order.projectId === projectId && OPEN.includes(order.status))
-      .flatMap((order) => this.#linesOf(order))
-      .filter((line) => line.siteRequestLineId)
-      .map((line) => ({
+      .filter((order) => order.projectId === projectId && BILLABLE.includes(order.status))
+      .flatMap((order) => this.#linesOf(order).map((line) => ({ line, open: OPEN.includes(order.status) })))
+      .filter(({ line }) => line.siteRequestLineId)
+      .map(({ line, open }) => ({
         siteRequestLineId: line.siteRequestLineId,
-        quantity: Math.min(line.claimedQuantity, outstanding(line)),
+        quantity:
+          (line.receivedForRequestQuantity ?? 0) + (open ? Math.min(line.claimedQuantity, outstanding(line)) : 0),
         netUnitPriceCents: line.netUnitPriceCents,
       }))
       .filter((line) => line.quantity > 0);

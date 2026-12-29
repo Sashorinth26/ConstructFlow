@@ -22,6 +22,9 @@ const line = new mongoose.Schema(
     acceptedQuantity: running,
     billedQuantity: running,
     closedQuantity: running,
+    // Of what was accepted, how much went to the site request (D58). The budget keeps it
+    // at the order price until it reaches the site. Changed with acceptedQuantity.
+    receivedForRequestQuantity: running,
   },
   { strict: 'throw' },
 );
@@ -47,6 +50,9 @@ const schema = new mongoose.Schema(
     // Typed at issue when the quotation had expired: the supplier confirmed the price.
     priceConfirmation: { by: ObjectId, at: Date, note: String },
     version: { type: Number, default: 1 },
+    // Raised by every goods receipt that is posted, also one that accepts nothing, so that
+    // it cannot pass at the same moment as cancelling or closing short.
+    receiptLock: Number,
     createdBy: ObjectId,
     updatedBy: ObjectId,
     editedBy: [ObjectId],

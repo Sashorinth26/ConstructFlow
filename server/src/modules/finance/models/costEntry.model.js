@@ -9,7 +9,7 @@ const place = new mongoose.Schema({ type: { type: String }, id: ObjectId }, { _i
 const schema = new mongoose.Schema(
   {
     entryNumber: { type: Number, required: true, unique: true },
-    type: { type: String, enum: ['OPENING_STOCK', 'OPENING_REVERSAL'], required: true },
+    type: { type: String, enum: ['OPENING_STOCK', 'OPENING_REVERSAL', 'GOODS_RECEIPT', 'GOODS_RECEIPT_REVERSAL'], required: true },
     sourceType: { type: String, required: true },
     sourceId: { type: ObjectId, required: true },
     sourceLineId: { type: ObjectId, required: true },
@@ -28,6 +28,7 @@ const schema = new mongoose.Schema(
   { collection: 'costEntries', timestamps: true, versionKey: false, strict: 'throw' },
 );
 schema.index({ sourceType: 1, sourceId: 1, sourceLineId: 1, type: 1 }, { unique: true });
+schema.index({ orderLineId: 1 });
 schema.index({ reversesId: 1 }, { unique: true, partialFilterExpression: { reversesId: { $exists: true } } });
 
 export const costEntryModel = (connection) => connection.model('CostEntry', schema);

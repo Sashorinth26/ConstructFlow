@@ -409,7 +409,7 @@ sequenceDiagram
   participant RequestRecords as RequestRecords (M3)
   participant CostingService as CostingService (M4)
   Note over A: open transaction
-  A->>OrderRecords: addAccepted
+  A->>OrderRecords: lockForReceipt, addAccepted
   OrderRecords-->>A: result
   A->>RequestRecords: removeRequisitioned
   RequestRecords-->>A: result
@@ -422,9 +422,10 @@ sequenceDiagram
 
 | Question | Answer |
 |---|---|
+| State | Built on `m2/goods-receipts`, not merged |
 | Who starts it? | M2, `GoodsReceiptActions.post` |
 | Who owns the requested data? | M1, M3, M4 |
-| Which methods are called? | `OrderRecords.addAccepted` (M1), `RequestRecords.removeRequisitioned` (M3), `RequestRecords.addReserved` (M3), `CostingService.record` (M4) |
+| Which methods are called? | `OrderRecords.lockForReceipt`, `addAccepted` (M1), `RequestRecords.getLine` (M3), `RequestRecords.removeRequisitioned` (M3), `RequestRecords.addReserved` (M3), `CostingService.record` (M4) |
 | What is passed? | Order line and accepted quantity. To M3: exactly the `released` quantity that M1 gave back. Cost event |
 | What comes back? | New accepted total, `released`, open request quantity, cost entry ID |
 | Which records change? | goodsReceipts, purchaseOrders, requisitions, siteRequests, stockBalances, stockMovements, reservations, materialCostBalances, costEntries |
@@ -1014,7 +1015,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 54): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 56): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1313,7 +1314,7 @@ Update this table when a feature changes state. Details are in the member guides
 | M1.6 Supplier evaluations | Yes | No | No |
 | M2.1 Materials | Yes | Yes | Yes |
 | M2.2 Warehouses and stock levels | Yes | Yes | Yes |
-| M2.3 Goods receipts | Yes | No | No |
+| M2.3 Goods receipts | Yes | No | Yes |
 | M2.4 Material issues | Yes | No | No |
 | M2.5 Warehouse transfers | Yes | No | No |
 | M2.6 Stock adjustments | Yes | No | No |

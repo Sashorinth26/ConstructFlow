@@ -486,6 +486,21 @@ The user requires learning guides that are maintained together with the code (20
 | D153 | Can lines of a partly ordered requisition be given up? | Lines that will not be bought kept their claim on the shortage | Yes. The procurement manager releases lines without an order that is not cancelled and without an open RFQ, with a reason, the version and a repeat key. Lines of one selected quotation are released together. Only what is still claimed goes back, once. A released line is never asked for, selected or ordered again from that requisition. The requisition becomes ORDERED when all other lines are ordered. Allowed on hold and with inactive records. Decided by the user | **ACCEPTED** |
 | D154 | Are the choices made while building purchase orders accepted? | They were made without a decision | Yes, all four above. Also: an order may be cancelled even if that raises the commitment above the budget. Decided by the user | **ACCEPTED** |
 
+## Accepted: goods receipts (user, 2026-12-29)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D155 | Which received date is allowed? | A wrong date falsifies delivery records and supplier performance | Today or earlier in Sri Lanka, and not before the day the order was issued. Checked when the draft is created, changed and posted. Decided by the user | **ACCEPTED** |
+| D156 | May a delivery note number be used twice? | The same delivery could be entered twice | The number is required and is not used twice for one purchase order, ignoring upper and lower case and extra spaces, unless the earlier receipt was reversed. The database enforces it. Decided by the user | **ACCEPTED** |
+| D157 | Can a receipt where everything was rejected be posted? | The rejection must be on record | Yes. It saves quantities and reasons and changes no stock, cost, order quantity or allocation. Decided by the user | **ACCEPTED** |
+
+**Made while building, for the user to accept or change:**
+
+1. A receipt is prepared and posted only for an order that is Issued or Partly received. Extra goods that arrive after an order is complete cannot be recorded.
+2. The person who prepared or edited a receipt can neither post nor reverse it, also with both roles (design/03, "another person").
+3. Goods accepted for a site request stay committed in the budget at the order price until they reach the site (design/08, section 13; F070).
+4. Post and reverse send the version the person is looking at, as every decision does (D112).
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

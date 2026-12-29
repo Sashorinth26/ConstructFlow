@@ -115,3 +115,42 @@ describe.each(reservations)('StockRecords reservations (%s)', (_name, make) => {
     await refusesWithoutSession((session) => service[method](held, 1000, session));
   });
 });
+
+// Receiving and taking it back run on the fake and on the real service.
+const [GOODS, GOODS_LINE, GOODS_MATERIAL] = ['4', '5', '6'].map((digit) => digit.repeat(24));
+const movable = [
+  ['fake', async () => asFake(new FakeStockRecords({ warehouses, balances: [] }))],
+  [
+    'real',
+    async () => {
+      for (const name of ['stockBalances', 'stockMovements', 'reservations']) {
+        await database.connection.db.collection(name).deleteMany({});
+      }
+      const service = new StockRecords({ connection: database.connection });
+      await service.prepare();
+      return database.real(service);
+    },
+  ],
+];
+
+describe.each(movable)('StockRecords.reverseReceipt (%s)', (_name, make) => {
+  const goods = { sourceType: 'GRN', sourceId: GOODS, sourceLineId: GOODS_LINE };
+  const request = { siteRequestId: GOODS, siteRequestLineId: GOODS_LINE, warehouseId: W1, materialId: GOODS_MATERIAL };
+
+  it('takes back what came in, once, and never stock that is reserved', async () => {
+    const { service, write } = await make();
+    const reverse = () => write((session) => service.reverseReceipt(goods, session));
+    await write((session) =>
+      service.receive({ ...goods, warehouseId: W1, materialId: GOODS_MATERIAL, quantity: 70_000, userId: GOODS }, session),
+    );
+    await write((session) => service.reserve(request, 1000, session));
+    await expect(reverse()).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+    await write((session) => service.release(request, 1000, session));
+    expect(await reverse()).toEqual({ onHandQuantity: 0, reservedQuantity: 0 });
+    await expect(reverse()).rejects.toMatchObject({ code: 'ALREADY_REVERSED' });
+    await expect(
+      write((session) => service.reverseReceipt({ ...goods, sourceLineId: GOODS }, session)),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await refusesWithoutSession((session) => service.reverseReceipt(goods, session));
+  });
+});

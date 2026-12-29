@@ -887,7 +887,7 @@ A **repeat key** (`Idempotency-Key`) lets the server recognise a second copy of 
 **Other modules**
 
 - It calls: `BudgetRecords.checkAndHold` and `getPosition` (M4); `RequestRecords.getLine`, `getCommitted`, `removeRequisitioned` (M3); `ProjectRecords.lockActiveSite` (M3); `StockRecords.lockWarehouse`, `MaterialRecords.requireActive` (M2).
-- It is called by: `BudgetRecords` uses `getUnbilledDelivery` and `getOrderedPrices`. Goods receipts (M2) and invoices (M4) will use `addAccepted` and `addBilled`; they are not built.
+- It is called by: `BudgetRecords` uses `getUnbilledDelivery` and `getOrderedPrices`. Goods receipts (M2) use `getForReceipt`, `lockForReceipt`, `addAccepted` and `removeAccepted`; invoices (M4) will use `addBilled`; they are not built.
 
 **Transaction.** Issue changes the order, the requisition, the budget counter and the audit log together. If one part fails, everything is cancelled.
 
@@ -909,8 +909,8 @@ A **repeat key** (`Idempotency-Key`) lets the server recognise a second copy of 
 | Added commitment | `#extraCents`, `server/src/modules/procurement/actions/OrderActions.js:225` | Price difference and delivery charge |
 | Cancel | `cancel`, `server/src/modules/procurement/actions/OrderActions.js:533` | Takes the ordered quantity back once |
 | Close short | `closeShort`, `server/src/modules/procurement/actions/OrderActions.js:556` | Releases what is still claimed |
-| Accept (for M2 later) | `addAccepted`, `server/src/modules/procurement/records/OrderRecords.js:102` | Never more than outstanding |
-| Order prices (for M4) | `getOrderedPrices`, `server/src/modules/procurement/records/OrderRecords.js:214` | What the budget prices anew |
+| Accept (for M2 later) | `addAccepted`, `server/src/modules/procurement/records/OrderRecords.js:156` | Never more than outstanding |
+| Order prices (for M4) | `getOrderedPrices`, `server/src/modules/procurement/records/OrderRecords.js:271` | What the budget prices anew |
 
 ### M1.6 Supplier evaluations
 
@@ -1308,3 +1308,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-28 | M1.4 quotations written from the code; M1.3 marked merged |
 | 2026-12-29 | M1.5 purchase orders written from the code; M1.4 marked merged |
 | 2026-12-29 | After review: no cancel after a close short (D152), releasing lines (D153) |
+| 2026-12-29 | Goods receipts (M2.3): the order keeps what arrived for its site request, which the budget counts at the order price until it reaches the site (F070); the order page lists its receipts |

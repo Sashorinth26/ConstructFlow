@@ -590,12 +590,12 @@ Unique and search indexes: source + line + type + balance; balance + time; one a
 | number | text, **unique** |
 | purchaseOrderId | → purchaseOrders |
 | warehouseId | → warehouses |
-| deliveryNoteNumber | text |
+| deliveryNoteNumber | text. noteKey (without case and extra spaces) is unique with the order while noteActive, which is false once reversed (D156) |
 | receivedDate | date |
 | status | status |
 | **lines** | orderLineId; materialId → materials; materialSnapshot code, name, unit; deliveredQuantity; acceptedQuantity; releasedQuantity, accepted for the site request (D58); rejectedQuantity; rejectReason |
 
-Unique and search indexes: number; order.
+Unique and search indexes: number; order and delivery note.
 
 **materialIssues**
 
