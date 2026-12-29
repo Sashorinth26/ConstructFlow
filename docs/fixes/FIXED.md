@@ -175,6 +175,24 @@ Problems that were fixed and tested. Newest first.
 - Files changed: `docs/design/08_MATERIAL_COSTING.md`, `docs/DECISIONS.md`
 - Test that proves it: none needed for the documents. The behaviour is tested by `server/tests/api/stock.test.js`, "takes quantity and value back, keeps both records, and allows a new opening".
 
+## F086: A selected quotation of a cancelled requisition must never become an order
+
+- Fixed on: 2026-12-29 (on `m1/purchase-orders`)
+- Module: M1 orders
+- Cause: a condition set for purchase orders (D139); nothing created orders before.
+- Fix: creating, submitting, approving and issuing an order lock the requisition and require it APPROVED or PARTLY_ORDERED. A requisition with an order cannot be cancelled (D151).
+- Files changed: `server/src/modules/procurement/actions/OrderActions.js`, `server/src/modules/procurement/actions/RequisitionActions.js`
+- Test that proves it: `server/tests/api/orders.test.js`, "never orders a selected quotation of a cancelled requisition (D139, F086)" and "an order against cancelling its requisition: never both"
+
+## F080: The budget shortfall could be read by somebody who may not see costs
+
+- Fixed on: 2026-12-29 (on `m1/purchase-orders`)
+- Module: M1 orders, M4 budget
+- Cause: the `BUDGET_EXCEEDED` message held the shortfall in LKR for every caller.
+- Fix: the message of `BudgetRecords` holds no amount. The caller adds it only for a reader with `finance.cost.read` for the project.
+- Files changed: `server/src/modules/finance/records/BudgetRecords.js`, `server/src/modules/procurement/actions/OrderActions.js`, `server/src/modules/site/actions/SiteRequestActions.js`
+- Test that proves it: `server/tests/api/orders.test.js`, "tells the shortfall only to who may see the costs of the project (F080)"
+
 ## Entry format
 
 ```

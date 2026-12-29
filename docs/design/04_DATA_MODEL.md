@@ -492,10 +492,12 @@ Unique and search indexes: number; RFQ + supplier (not withdrawn); requisition l
 | promisedDate | date |
 | deliveryChargeCents | money |
 | billedDeliveryCents | money |
+| totalCents | money, copied from the quotation |
+| priceConfirmation | by, at, note; only when issued from an expired quotation (D148) |
 | status | status |
 | approval | by, time, reason |
 | issuedAt | time |
-| **lines** | quotationLineId; requisitionLineId; siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; orderedQuantity; netUnitPriceCents; acceptedQuantity; billedQuantity; closedQuantity |
+| **lines** | quotationLineId; requisitionLineId; siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; orderedQuantity; netUnitPriceCents; lineTotalCents; acceptedQuantity; billedQuantity; closedQuantity |
 
 Unique and search indexes: number; quotation (active); supplier + status.
 

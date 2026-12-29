@@ -99,6 +99,8 @@ The server adds the material, unit, warehouse, number and status by itself.
 | `POST /rfqs/:id/cancel` | `procurement.rfq.manage` | reason | DRAFT, SENT to CANCELLED |
 | `GET /rfqs/:id/comparison` | `procurement.quotation.read` |  | Scores and ranking, calculated |
 
+**M1.5** (built 2026-12-29): the addresses without PDF. `issue` also takes `priceNote`, needed when the quotation has expired (D148). `issue`, `close-short` and `cancel` need the key and answer with `id`, `status` and `version` only. Prices and typed reasons are sent only to readers of D149.
+
 **M1.4**
 
 | Endpoint | Permission | Sends | Notes |
@@ -173,7 +175,7 @@ The server adds the material, unit, warehouse, number and status by itself.
 
 | Endpoint | Permission | Sends | Notes |
 |---|---|---|---|
-| `GET /audit-logs` | `shared.audit.read` |  | Amounts of a budget only for who may read that budget; otherwise removed, with `amountsHidden` (D113) |
+| `GET /audit-logs` | `shared.audit.read` |  | Amounts of a budget only for who may read that budget; otherwise removed, with `amountsHidden` (D113). A hidden typed reason of a quotation or order leaves `reasonHidden` (D146) |
 | `GET /approvals/mine` | logged in |  | Waiting for my approval |
 | `POST /attachments` | logged in | recordType, recordId, file | Stage C. Uses the permission of the record |
 | `GET /attachments/:id` | logged in |  | Stage C |
@@ -509,6 +511,9 @@ Rules for all of them:
 | `OrderRecords.addBilled(lineId, quantity, session)`, `removeBilled` | New billed total | `EXCEEDS_ACCEPTED` | M4 |
 | `OrderRecords.addBilledDelivery(orderId, cents, session)`, `removeBilledDelivery` | Unbilled charge | `MATCH_FAILED` | M4 |
 | `OrderRecords.getUnbilledDelivery(projectId, session)` | Cents for the orders of this project, also when their site request is closed (D63). An order counts from issue until it is cancelled, or until nothing more can be billed: nothing outstanding and everything accepted is billed | | M4 |
+| `OrderRecords.getOrderedPrices(projectId, session)` (added with M1.5) | `lines`: request line, quantity and order price of what issued orders still have to deliver for site requests. Read only | | M4 |
+| `OrderRecords.projectOf(orderId)` (added with M1.5) | Project ID, or null. Read only | | Audit log |
+| `RequestRecords.getCommitted` | Its third argument `ordered` (added with M1.5) is the answer of `getOrderedPrices`: that quantity counts at the order price | | M4 |
 | `OrderRecords.getOpenRefill(warehouseId, materialId)` | Outstanding on issued orders **minus** the active allocation of site requests | | M2 |
 | `RequisitionRecords.endClaims(requestLineIds, session)` | For each line, the active allocation that ended. A second call gives 0 (D58) | | M3 |
 | `OrderRecords.getCheckFigures()`, `RequisitionRecords.getCheckFigures()` | Accepted and billed for each order line, claimed for each request line. Read only | | M4 |

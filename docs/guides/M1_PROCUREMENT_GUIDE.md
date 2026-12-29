@@ -1,7 +1,7 @@
 # M1 Procurement guide
 
 **Owner:** M1, a module ownership code. One person, Sashorinth Nimalanathan, develops for now (D69)
-**State on 2026-12-28:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Requisitions (M1.2, pull request 15) and requests for quotation (M1.3, pull request 16) are Implemented, without ordering. Supplier quotations and their comparison (M1.4) are Tested on `m1/quotations`, not merged. Every other procurement feature is PLANNED. M1's shared work is in sections 1.1 to 1.8
+**State on 2026-12-29:** suppliers (M1.1) are Implemented (pull request 12), without performance and evaluations. Requisitions (M1.2, pull request 15), requests for quotation (M1.3, pull request 16) and quotations with their comparison (M1.4, pull request 17, merged as `c6dea89`) are Implemented. Purchase orders (M1.5) are built and Tested on `m1/purchase-orders`, not merged. Supplier evaluations are PLANNED. M1's shared work is in sections 1.1 to 1.8
 Read `MASTER_SYSTEM_GUIDE.md` first. It explains words such as API, transaction and scope.
 
 ## How to read this guide
@@ -474,12 +474,12 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Step | Code | What happens |
 |---|---|---|
-| Where it comes from | `#source`, `server/src/modules/procurement/actions/RequisitionActions.js:209` | The first request line gives the project and the supply warehouse. Scope is checked before anything is told |
-| The lines | `#lines`, `server/src/modules/procurement/actions/RequisitionActions.js:161` | 1 to 20, each material once, never more than is short |
-| New work only | `#newWork`, `server/src/modules/procurement/actions/RequisitionActions.js:296` | Submit and approve are refused on hold, for an inactive warehouse or material and for a closed request |
-| Claim | `#claim`, `server/src/modules/procurement/actions/RequisitionActions.js:308` | At submit, from the open shortage of the request line |
-| Release | `#release`, `server/src/modules/procurement/actions/RequisitionActions.js:326` | Return and cancel give back only what is still claimed |
-| One step | `#step`, `server/src/modules/procurement/actions/RequisitionActions.js:346` | Status, claim or release and audit entry in one transaction |
+| Where it comes from | `#source`, `server/src/modules/procurement/actions/RequisitionActions.js:213` | The first request line gives the project and the supply warehouse. Scope is checked before anything is told |
+| The lines | `#lines`, `server/src/modules/procurement/actions/RequisitionActions.js:165` | 1 to 20, each material once, never more than is short |
+| New work only | `#newWork`, `server/src/modules/procurement/actions/RequisitionActions.js:300` | Submit and approve are refused on hold, for an inactive warehouse or material and for a closed request |
+| Claim | `#claim`, `server/src/modules/procurement/actions/RequisitionActions.js:312` | At submit, from the open shortage of the request line |
+| Release | `#release`, `server/src/modules/procurement/actions/RequisitionActions.js:330` | Return and cancel give back only what is still claimed |
+| One step | `#step`, `server/src/modules/procurement/actions/RequisitionActions.js:365` | Status, claim or release and audit entry in one transaction |
 | Approve | `approve`, `server/src/modules/procurement/actions/RequisitionActions.js:378` | Another person; no budget check |
 | Request closed | `endClaims`, `server/src/modules/procurement/records/RequisitionRecords.js:18` | M3 calls it; a second call gives 0 |
 | Refill not ordered | `getUnorderedRefill`, `server/src/modules/procurement/records/RequisitionRecords.js:48` | For the replenishment calculation |
@@ -615,13 +615,13 @@ These roles see all purchasing, so an RFQ has no place check.
 | The lines | `#lines`, `server/src/modules/procurement/actions/RfqActions.js:112` | Full quantity; not in another open RFQ |
 | Send | `#requireSendable`, `server/src/modules/procurement/actions/RfqActions.js:278` | Date, hold and inactive records |
 | Weights | `setWeights`, `server/src/modules/procurement/actions/RfqActions.js:325` | Lock, version and audit |
-| Cancel of a requisition | `#requireNoOpenRfq`, `server/src/modules/procurement/actions/RequisitionActions.js:335` | Refused, naming the RFQ |
+| Cancel of a requisition | `#requireNoOpenRfq`, `server/src/modules/procurement/actions/RequisitionActions.js:339` | Refused, naming the RFQ |
 
 ### M1.4 Quotations
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m1/quotations`, not merged) | Yes, without export and uploads | 2119b56, not merged |
+| Yes | Yes (pull request 17, `c6dea89`), without export and uploads | Yes | c6dea89 |
 
 A **quotation** is the price a supplier offers for the lines of a request for quotation.
 
@@ -743,99 +743,107 @@ The finance manager may not read RFQs, so reads quotations from the list; no per
 
 **Code walkthrough**
 
-**State:** Tested, not yet merged. Tests: `server/tests/api/quotations.test.js`, `server/tests/unit/supplierScoring.test.js`, `client/src/tests/quotations.test.jsx`, `e2e/requests.spec.js`.
+**State:** Implemented (pull request 17). Tests: `server/tests/api/quotations.test.js`, `server/tests/unit/supplierScoring.test.js`, `client/src/tests/quotations.test.jsx`, `e2e/requests.spec.js`.
 
 | Step | Code | What happens |
 |---|---|---|
 | The addresses | `quotationRoutes`, `server/src/modules/procurement/routes/quotation.routes.js:16` | Permission and input check |
-| Create | `create`, `server/src/modules/procurement/actions/QuotationActions.js:349` | All checks and the record in one transaction |
-| The server's prices | `#priced`, `server/src/modules/procurement/actions/QuotationActions.js:148` | Every line once; net prices and totals in cents |
-| The lock | `#lockRfq`, `server/src/modules/procurement/actions/QuotationActions.js:125` | Writes the RFQ first |
-| Record | `#recordOffer`, `server/src/modules/procurement/actions/QuotationActions.js:449` | Checks again, keeps the rating, locks the weights |
-| Select | `#selectOffer`, `server/src/modules/procurement/actions/QuotationActions.js:477` | New-work checks, ranking again, closes the RFQ |
-| Compare | `comparison`, `server/src/modules/procurement/actions/QuotationActions.js:283` | Ranks the recorded, unexpired offers |
+| Create | `create`, `server/src/modules/procurement/actions/QuotationActions.js:350` | All checks and the record in one transaction |
+| The server's prices | `#priced`, `server/src/modules/procurement/actions/QuotationActions.js:149` | Every line once; net prices and totals in cents |
+| The lock | `#lockRfq`, `server/src/modules/procurement/actions/QuotationActions.js:126` | Writes the RFQ first |
+| Record | `#recordOffer`, `server/src/modules/procurement/actions/QuotationActions.js:450` | Checks again, keeps the rating, locks the weights |
+| Select | `#selectOffer`, `server/src/modules/procurement/actions/QuotationActions.js:478` | New-work checks, ranking again, closes the RFQ |
+| Compare | `comparison`, `server/src/modules/procurement/actions/QuotationActions.js:284` | Ranks the recorded, unexpired offers |
 | Ranking | `rankOffers`, `server/src/modules/procurement/domain/supplierScoring.js:17` | Exact order, ties |
 
 ### M1.5 Purchase orders
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | No (on `m1/purchase-orders`, not merged) | Yes, without PDF and export | not merged |
+
+A **purchase order** is the company's official promise to buy.
 
 - **Problem:** Orders by phone lead to wrong prices and disputes.
-- **Why we need it:** The order is the official promise. Receipts and bills are checked against it.
-- **How to use it:** Open the selected quotation. Press "Create order". Submit. A manager approves. Press "Issue".
+- **Why we need it:** Goods receipts and supplier bills will be checked against the order.
+- **How to use it:** Open a selected quotation. Press "Create purchase order", choose the promised date and save. Submit. A procurement manager approves. Press "Issue". The system sends no email.
 
-**Rules and calculations.** Prices are copied from the quotation by the server. After issue, price and quantity never change. Issue checks the budget. Accepted <= ordered, billed <= accepted.
+**Rules and calculations.**
 
-> **Example:** 120 bags x LKR 1,920 = LKR 230,400. If 70 arrive, status is PARTLY_RECEIVED and 50 are open.
+- The order comes from a SELECTED quotation. The server copies supplier, project, delivery warehouse, lines, quantities, prices and delivery charge. The client sends only the quotation and the promised date. Prices never change.
+- One order that is not cancelled for each quotation; the database enforces it too. After a cancel the quotation can be ordered again.
+- The promised date is today or later in Sri Lanka at create, change and submit, not at approval or issue (D150).
+- An expired quotation can be ordered; issuing it needs a note that the supplier confirmed the price (D148). Who, when and the note are saved.
+- Approval is by another person.
+- Issue adds the quantity to `orderedQuantity` of the requisition lines once, and the requisition becomes ORDERED or PARTLY_ORDERED.
+- **Budget at issue.** A project order adds only the price difference of the ordered quantity and the delivery charge; the quantity is committed already. No approved budget, or not enough, refuses the issue. A refill order uses no project budget. There is no override.
+- Cancel takes the ordered quantity back once. It is refused once something is accepted.
+- Close short closes only what is outstanding, and releases only what is still claimed for the site request, once (D57, D58).
+- Submit, approve and issue are new work: refused for a requisition that is not approved, a closed site request, a project on hold, or an inactive material, warehouse or supplier. Return, cancel and close stay possible.
+- A requisition with an order that is not cancelled cannot be cancelled (D151).
+
+> **Example (IC3):** 200 bags asked, 80 reserved from stock at an expected LKR 1,900, 120 ordered at LKR 1,920, delivery LKR 1,500. Order total = 120 x 1,920 + 1,500 = LKR 231,900. The project had 200 x 1,900 = 380,000 committed. Issue adds 120 x 20 + 1,500 = 3,900, so 383,900.
 
 **Screens**
 
 | Screen | Address | Type |
 |---|---|---|
-| Purchase orders | `/purchase-orders` | List |
-| Purchase order form | `/purchase-orders/new` | Form |
-| Purchase order details | `/purchase-orders/:id` | Details + approval |
+| Purchase orders | `/purchase-orders` | List with a status filter |
+| New purchase order | `/purchase-orders/new?quotation=...` | Fixed lines and the promised date |
+| Purchase order details | `/purchase-orders/:id` | Details, steps, close short, history |
 
 **What a user can do**
 
 | Action | Request | Input | Repeat key |
 |---|---|---|---|
-| List, search, filter, page | `GET /api/v1/purchase-orders` | - | - |
+| List, filter, page | `GET /api/v1/purchase-orders` | status, requisitionId, quotationId | - |
 | Details | `GET /api/v1/purchase-orders/:id` | - | - |
-| Create draft. Prices are copied by the server | `POST /api/v1/purchase-orders` | quotationId, promisedDate | - |
-| Edit draft | `PATCH /api/v1/purchase-orders/:id` | changed fields, version | - |
+| Create draft | `POST /api/v1/purchase-orders` | quotationId, promisedDate | - |
+| Edit draft | `PATCH /api/v1/purchase-orders/:id` | promisedDate, version | - |
 | Delete a draft that was never submitted | `DELETE /api/v1/purchase-orders/:id` | version | - |
-| Submit (DRAFT to SUBMITTED) | `POST /api/v1/purchase-orders/:id/submit` | - | - |
-| Approve (SUBMITTED to APPROVED) | `POST /api/v1/purchase-orders/:id/approve` | - | - |
-| Reject (SUBMITTED to DRAFT) | `POST /api/v1/purchase-orders/:id/reject` | reason | - |
-| Issue (APPROVED to ISSUED) | `POST /api/v1/purchase-orders/:id/issue` | - | Yes |
-| Close short (ISSUED, PARTLY_RECEIVED to CLOSED_SHORT) | `POST /api/v1/purchase-orders/:id/close-short` | lineIds, reason | Yes |
-| Cancel (DRAFT, APPROVED, ISSUED to CANCELLED) | `POST /api/v1/purchase-orders/:id/cancel` | reason | Yes |
-| Pdf (print) | `GET /api/v1/purchase-orders/:id/pdf` | - | - |
+| Submit (DRAFT to SUBMITTED) | `POST /api/v1/purchase-orders/:id/submit` | version | - |
+| Approve (SUBMITTED to APPROVED) | `POST /api/v1/purchase-orders/:id/approve` | version | - |
+| Return to draft | `POST /api/v1/purchase-orders/:id/reject` | version, reason | - |
+| Issue | `POST /api/v1/purchase-orders/:id/issue` | version, priceNote if expired | Yes |
+| Close short | `POST /api/v1/purchase-orders/:id/close-short` | version, lineIds, reason | Yes |
+| Cancel | `POST /api/v1/purchase-orders/:id/cancel` | version, reason | Yes |
 
-**If it is rejected.** The record becomes a draft again and shows "Returned" with the person, time and reason. Correct it and submit again, or cancel it with a reason. It can never be deleted, because it was already submitted. The history keeps a copy of every submission.
+A **repeat key** (`Idempotency-Key`) lets the server recognise a second copy of one request: it gives the first answer again and does nothing twice.
 
 **Example request:** `POST /api/v1/purchase-orders`
 
 ```json
-{ "quotationId": "...", "promisedDate": "2026-12-29" }
+{ "quotationId": "...", "promisedDate": "2027-01-10" }
 ```
 
-**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
-
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
-| Pages | `client/src/modules/procurement/pages/` | The screens above |
-| Calls to the server | `client/src/modules/procurement/api/purchaseOrderApi.js` | Sends requests and refreshes lists |
-| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input, in the browser and on the server |
-| Route | `server/src/modules/procurement/routes/purchaseOrder.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/procurement/controllers/purchaseOrder.controller.js` | Reads the request and calls one action |
-| Action service | `server/src/modules/procurement/actions/PurchaseOrderActions.js` | Class `PurchaseOrderActions`. Runs each action in one transaction |
-| Model | `server/src/modules/procurement/models/purchaseOrder.model.js` | Shape of the record in MongoDB |
+| Pages and parts | `client/src/modules/procurement/pages/OrderPages.jsx`, `client/src/modules/procurement/components/OrderForm.jsx`, `client/src/modules/procurement/components/OrderLines.jsx` | The screens above |
+| Calls to the server | `client/src/modules/procurement/api/orderApi.js` | Sends requests |
+| Input rules | `shared/src/procurement/schemas.js` | Refuses wrong input |
+| Route | `server/src/modules/procurement/routes/order.routes.js` | Login, permission and validation |
+| Action service | `server/src/modules/procurement/actions/OrderActions.js` | Class `OrderActions`. Runs each action in one transaction |
+| Record service | `server/src/modules/procurement/records/OrderRecords.js` | Class `OrderRecords`. What other modules ask and tell |
+| Audit rule | `server/src/modules/procurement/reports/orderAuditRule.js` | Hides prices and typed reasons |
+| Model | `server/src/modules/procurement/models/purchaseOrder.model.js` | Shape of the record |
 
 **Database**
 
-`purchaseOrders`: official orders. Must be unique or fast to find: number; quotation (active); supplier + status.
+`purchaseOrders`. Unique: number; quotation among orders that are not cancelled.
 
 | Field | Type |
 |---|---|
-| `number` | text, unique |
-| `quotationId` | link to quotations |
-| `requisitionId` | link to requisitions |
-| `supplierId` | link to suppliers |
-| `projectId` | link to (optional) projects |
-| `warehouseId` | link to warehouses |
+| `number` | text, unique (`PO-2026-0001`) |
+| `quotationId`, `requisitionId`, `supplierId`, `warehouseId` | links |
+| `projectId` | link, empty for a refill |
 | `promisedDate` | date |
-| `deliveryChargeCents` | money |
-| `billedDeliveryCents` | money |
-| `status` | status |
-| `approval` | by, time, reason |
-| `issuedAt` | time |
-| `lines` | 1 to 20 material lines: quotationLineId; requisitionLineId; siteRequestLineId, only for a site request; materialId (link to materials) and a copy of its code, name and unit; orderedQuantity; netUnitPriceCents; acceptedQuantity; billedQuantity; closedQuantity |
+| `deliveryChargeCents`, `billedDeliveryCents`, `totalCents` | money |
+| `status` | DRAFT, SUBMITTED, APPROVED, ISSUED, PARTLY_RECEIVED, RECEIVED, CLOSED_SHORT, CANCELLED |
+| `issuedAt`, `issuedBy` | time, person |
+| `priceConfirmation` | by, at, note (expired quotation only) |
+| `lines` | 1 to 20: quotationLineId, requisitionLineId, siteRequestLineId, material, orderedQuantity, netUnitPriceCents, lineTotalCents, acceptedQuantity, billedQuantity, closedQuantity |
 
 **Security**
 
@@ -843,34 +851,52 @@ The finance manager may not read RFQs, so reads quotations from the list; no per
 |---|---|
 | `procurement.order.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Project manager, Finance officer, Finance manager, Owner / auditor |
 | `procurement.order.prepare` | Procurement officer |
-| `procurement.order.approve` | Procurement manager. Not the person who did the previous step |
+| `procurement.order.approve` | Procurement manager, not the person who prepared it |
 | `procurement.order.issue` | Procurement officer, Procurement manager |
 | `procurement.order.close` | Procurement manager |
 
-Every request also needs login and, where it applies, an assigned project, site or warehouse.
+**Who sees a price (D149).** Only `procurement.quotation.read`, or `finance.cost.read` for the project of the order. Others get no price, total, delivery charge or typed reason in the list, the details, the history or the audit log. The server leaves the fields out; the screen cannot show what it never got. Where a reason or note was typed, the page and the audit log say that it was given, without its text. The budget shortfall is told only with `finance.cost.read`.
 
 **Common errors**
 
 | Code | Meaning |
 |---|---|
-| `BUDGET_EXCEEDED` | Not enough budget |
+| `INVALID_INPUT` | A wrong date, a missing price note or reason, or a wrong line |
+| `WRONG_STATUS` | The step is not allowed now, or something is closed, on hold or inactive, or there is no approved budget |
+| `BUDGET_EXCEEDED` | The project budget does not have enough left |
 | `SAME_PERSON` | You cannot approve your own work |
-| `EXCEEDS_ORDER` | More than the order allows |
+| `OLD_VERSION` | Somebody changed it after you opened it |
+| `HAS_DEPENDENT_RECORDS` | Already ordered, or something was accepted |
 
-**OOP.** **Encapsulation:** other modules cannot set accepted or billed totals. They must ask `OrderRecords`.
+**OOP.** **Encapsulation:** other modules cannot set accepted or billed totals. They ask `OrderRecords`, which keeps the rules (never above ordered, never above accepted).
 
 **Other modules**
 
-- It calls: `BudgetRecords.checkAndHold`, `RequestRecords.setExpectedPrice`, `RequestRecords.removeRequisitioned`, `StockRecords.requireActiveWarehouse`, `ProjectRecords.requireActiveProject`.
-- It is called by: M2 and M4 use `OrderRecords.addAccepted`, `OrderRecords.addBilled`, `OrderRecords.getLine`.
+- It calls: `BudgetRecords.checkAndHold` and `getPosition` (M4); `RequestRecords.getLine`, `getCommitted`, `removeRequisitioned` (M3); `ProjectRecords.lockActiveSite` (M3); `StockRecords.lockWarehouse`, `MaterialRecords.requireActive` (M2).
+- It is called by: `BudgetRecords` uses `getUnbilledDelivery` and `getOrderedPrices`. Goods receipts (M2) and invoices (M4) will use `addAccepted` and `addBilled`; they are not built.
 
-**Transaction.** Issue saves the order, requisition total, expected price and budget check together. If one part fails, everything is cancelled.
+**Transaction.** Issue changes the order, the requisition, the budget counter and the audit log together. If one part fails, everything is cancelled.
 
-**Test it alone.** Use a fake `BudgetRecords` that refuses: the order must stay APPROVED.
+**Why two people cannot pass each other.** Each change first writes a counter on the requisition, and the budget check writes a counter on the budget. The database makes one of two changes start again, and it then sees what the other did.
 
-**Show it in the viva.** Issue the 120-bag order and show that the price cannot be edited.
+**Show it in the viva.** Issue the 120-bag order, show that the price cannot be edited, then open it as a warehouse manager: no price.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough**
+
+**State:** Tested, not yet merged. Tests: `server/tests/api/orders.test.js`, `server/tests/contracts/OrderRecords.contract.test.js`, `client/src/tests/orders.test.jsx`, `e2e/requests.spec.js`.
+
+| Step | Code | What happens |
+|---|---|---|
+| The addresses | `orderRoutes`, `server/src/modules/procurement/routes/order.routes.js:17` | Permission and input check |
+| Create | `create`, `server/src/modules/procurement/actions/OrderActions.js:303` | Lock, checks, prices copied from the quotation |
+| Who sees prices | `#seesPrices`, `server/src/modules/procurement/actions/OrderActions.js:128` | D149 |
+| New work | `#newWork`, `server/src/modules/procurement/actions/OrderActions.js:292` | Requisition, site, warehouse, material, supplier |
+| Issue | `issue`, `server/src/modules/procurement/actions/OrderActions.js:470` | Price note, budget, ordered quantity |
+| Added commitment | `#extraCents`, `server/src/modules/procurement/actions/OrderActions.js:224` | Price difference and delivery charge |
+| Cancel | `cancel`, `server/src/modules/procurement/actions/OrderActions.js:512` | Takes the ordered quantity back once |
+| Close short | `closeShort`, `server/src/modules/procurement/actions/OrderActions.js:527` | Releases what is still claimed |
+| Accept (for M2 later) | `addAccepted`, `server/src/modules/procurement/records/OrderRecords.js:102` | Never more than outstanding |
+| Order prices (for M4) | `getOrderedPrices`, `server/src/modules/procurement/records/OrderRecords.js:214` | What the budget prices anew |
 
 ### M1.6 Supplier evaluations
 
@@ -1242,8 +1268,9 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | F038 for projects and sites, F039, D92 (1.8) | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 11 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M1.1 suppliers | Owned by M1. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-27 | M1.2 requisitions | Owned by M1. Sashorinth Nimalanathan set the task, decided D122 and D123 and accepted D124 and D125; Claude Code wrote the code, tests and documents | 15 | Claude Code: code, tests and this text | Not checked yet |
-| 2026-12-28 | M1.4 quotations and comparison | Owned by M1. Sashorinth Nimalanathan set the task and decided D137 to D140; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
-| 2026-12-28 | M1.3 requests for quotation, F084 | Owned by M1. Sashorinth Nimalanathan set the task, decided D126 to D130 and chose D131 and D132; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-28 | M1.4 quotations and comparison | Owned by M1. Sashorinth Nimalanathan set the task and decided D137 to D140; Claude Code wrote the code, tests and documents | 17 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-29 | M1.5 purchase orders | Owned by M1. Sashorinth Nimalanathan set the task and decided D148 to D151; Claude Code wrote the code, tests and documents | not merged | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-28 | M1.3 requests for quotation, F084 | Owned by M1. Sashorinth Nimalanathan set the task, decided D126 to D130 and chose D131 and D132; Claude Code wrote the code, tests and documents | 16 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1265,3 +1292,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Shared: `actorNow` reads the user, session and permission again for a saved answer (D115); the route check and it use the same rule |
 | 2026-12-27 | M1.2 requisitions: code walkthrough; D122 to D125 |
 | 2026-12-28 | M1.4 quotations written from the code; M1.3 marked merged |
+| 2026-12-29 | M1.5 purchase orders written from the code; M1.4 marked merged |

@@ -6,7 +6,9 @@
 //     keep: ['status'],          the fields of "changes" and "submittedContent" that stay
 //     kinds: ['project'],        the kinds of place its records belong to
 //     places: async (entry) => ({ project }) or null when it cannot be told,
-//     hideReason: true when a typed reason of a successful action may quote an amount }
+//     or: a second permission that also lets the reader see it, for the places above,
+//     hideReason: true when a typed reason of a successful action may quote an amount.
+//     The reader then gets reasonHidden: true in its place }
 // Everything not in "keep" is removed, so a new field of a record is hidden until named.
 import { PERMISSIONS } from '@constructflow/shared/src/roles.js';
 
@@ -24,7 +26,12 @@ export class AuditRedactor {
   // The same check as every other figure: ScopeService.allows.
   async #maySee(user, rule, entry) {
     const places = await rule.places(entry);
-    if (places) return this.#scope.allows(user, rule.permission, places, this.#permissions);
+    if (places) {
+      return (
+        (await this.#scope.allows(user, rule.permission, places, this.#permissions)) ||
+        (rule.or !== undefined && this.#scope.allows(user, rule.or, places, this.#permissions))
+      );
+    }
     // The place is unknown: only somebody who sees every place.
     const reader = this.#scope.holding(user, rule.permission, this.#permissions);
     const every = await this.#scope.filter(reader, Object.fromEntries(rule.kinds.map((kind) => [kind, kind])));
@@ -52,6 +59,7 @@ export class AuditRedactor {
     };
     if (rule.hideReason && entry.result === 'SUCCESS' && answer.reason) {
       delete answer.reason;
+      answer.reasonHidden = true;
       hidden = true;
     }
     return hidden ? { ...answer, amountsHidden: true } : answer;

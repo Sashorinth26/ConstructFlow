@@ -1,4 +1,5 @@
 // The requests for quotation of one requisition, on its page (design/06). Owner: M1.
+import { BUYABLE_REQUISITION_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 import { can } from '@constructflow/shared/src/roles.js';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -11,7 +12,9 @@ import { RfqStatus } from './badges.jsx';
 export function RequisitionRfqs({ requisition, user }) {
   const found = useQuery({ queryKey: ['rfqs', 'list', requisition.id], queryFn: () => rfqsOf(requisition.id) });
   const mayAsk =
-    can(user.roles, 'procurement.rfq.manage') && requisition.status === 'APPROVED' && !requisition.requestClosed;
+    can(user.roles, 'procurement.rfq.manage') &&
+    BUYABLE_REQUISITION_STATUSES.includes(requisition.status) &&
+    !requisition.requestClosed;
   return (
     <section className={card} aria-label="Requests for quotation">
       <h2 className="mb-2 font-bold">Requests for quotation</h2>

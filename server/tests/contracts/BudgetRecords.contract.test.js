@@ -13,7 +13,10 @@ import { asFake, refusesWithoutSession } from './harness.js';
 const position = {
   costingService: { getProjectFigures: async () => ({ projectTotalCostCents: 300_000 }) },
   requestRecords: { getCommitted: async () => ({ committedCents: 200_000 }) },
-  orderRecords: { getUnbilledDelivery: async () => ({ unbilledCents: 100_000 }) },
+  orderRecords: {
+    getUnbilledDelivery: async () => ({ unbilledCents: 100_000 }),
+    getOrderedPrices: async () => ({ lines: [] }),
+  },
 };
 const [PROJECT, OTHER, BUDGET] = ['1', '2', '3'].map((digit) => digit.repeat(24));
 const database = contractDatabase();

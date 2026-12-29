@@ -22,8 +22,8 @@ const labels = (roles) => visibleItems(roles).map((item) => item.label);
 describe('menu and permissions', () => {
   it.each([
     ['SE', ['Materials', 'Warehouses', 'Projects', 'Material plans', 'Site requests']],
-    ['WM', ['Requisitions', 'Suppliers', 'Materials', 'Warehouses', 'Stock', 'Stock movements', 'Projects', 'Site requests']],
-    ['FO', ['Suppliers', 'Materials', 'Projects', 'Budgets', 'Stock value']],
+    ['WM', ['Requisitions', 'Purchase orders', 'Suppliers', 'Materials', 'Warehouses', 'Stock', 'Stock movements', 'Projects', 'Site requests']],
+    ['FO', ['Purchase orders', 'Suppliers', 'Materials', 'Projects', 'Budgets', 'Stock value']],
     ['AD', ['Warehouses', 'Projects', 'Users']],
   ])('shows %s only the pages it may open', (role, pages) => {
     expect(labels([role])).toEqual(['Overview', 'My profile', ...pages]);

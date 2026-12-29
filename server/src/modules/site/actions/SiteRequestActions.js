@@ -425,7 +425,7 @@ export class SiteRequestActions {
           await this.#budgets.requireApprovedBudget(projectId, session);
           const value = await this.#priceLines(record, estimates, session);
           // Before the status changes: this request is not yet one of the commitments.
-          await this.#budgets.checkAndHold(projectId, value, { sourceType: 'SITE_REQUEST', sourceId: id }, session);
+          await this.#holdBudget(actor, record, value, session);
           for (const line of record.lines) {
             const held = await this.#stock.reserve(this.#stockLine(record, line), line.requestedQuantity, session);
             line.reservedQuantity = held.reservedQuantity;
@@ -434,6 +434,20 @@ export class SiteRequestActions {
         return brief(after);
       }),
     );
+  }
+
+  // The shortfall is told only to who may see costs of this project (D121, F080).
+  async #holdBudget(actor, record, value, session) {
+    const source = { sourceType: 'SITE_REQUEST', sourceId: String(record._id) };
+    try {
+      await this.#budgets.checkAndHold(String(record.projectId), value, source, session);
+    } catch (error) {
+      if (error.code !== 'BUDGET_EXCEEDED' || !(await this.#scope.allows(actor, 'finance.cost.read', placesOf(record)))) {
+        throw error;
+      }
+      const short = Money.fromCents(error.shortfallCents).toText();
+      throw new ConflictError('BUDGET_EXCEEDED', `${error.message} Short by LKR ${short}.`);
+    }
   }
 
   #stockLine(record, line) {

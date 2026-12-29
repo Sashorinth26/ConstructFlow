@@ -43,6 +43,7 @@ describe('request for quotation pages', () => {
     const requests = fakeServer({
       'GET /auth/me': as(['PO']),
       'GET /requisitions?status=APPROVED&pageSize=100': () => ok([requisition]),
+      'GET /requisitions?status=PARTLY_ORDERED&pageSize=100': () => ok([]),
       [`GET /requisitions/${REQUISITION}`]: () => ok(requisition),
       [`GET /rfqs?requisitionId=${REQUISITION}&pageSize=100`]: () => ok([taken]),
       'GET /suppliers?active=true&pageSize=100': () =>

@@ -150,16 +150,23 @@ export class RequestRecords {
     return {};
   }
 
-  // In: project. Out: { committedCents }: undelivered quantity x expected price, of
-  // approved requests (design/08, section 13). Read only.
-  async getCommitted(projectId, session) {
+  // In: project, and ordered: [{ siteRequestLineId, quantity, netUnitPriceCents }] of
+  // issued orders (M1). Out: { committedCents }: undelivered quantity of approved requests,
+  // the ordered part at its order price and the rest at the expected price, each quantity
+  // once (design/08, section 13). Read only.
+  async getCommitted(projectId, session, ordered = []) {
     const requests = await this.#requests
       .find({ projectId, status: { $in: COMMITTED } })
       .session(session ?? null)
       .lean();
     let total = Money.zero();
     for (const line of requests.flatMap((request) => request.lines)) {
-      const open = Math.max(0, line.requestedQuantity - line.closedQuantity - line.receivedQuantity);
+      let open = Math.max(0, line.requestedQuantity - line.closedQuantity - line.receivedQuantity);
+      for (const order of ordered.filter((entry) => entry.siteRequestLineId === String(line._id))) {
+        const quantity = Math.min(order.quantity, open);
+        total = total.add(Money.fromCents(order.netUnitPriceCents).times(amount(quantity)));
+        open -= quantity;
+      }
       total = total.add(Money.fromCents(line.expectedUnitPriceCents).times(amount(open)));
     }
     return { committedCents: total.cents };

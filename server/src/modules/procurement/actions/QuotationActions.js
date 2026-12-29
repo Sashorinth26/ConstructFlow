@@ -8,6 +8,7 @@ import { Money } from '@constructflow/shared/src/money.js';
 import { discountHundredths } from '@constructflow/shared/src/procurement/schemas.js';
 import {
   ACTIVE_QUOTATION_STATUSES,
+  BUYABLE_REQUISITION_STATUSES,
   NEUTRAL_RATING_HUNDREDTHS,
   OPEN_RFQ_STATUSES,
 } from '@constructflow/shared/src/procurement/statuses.js';
@@ -482,7 +483,7 @@ export class QuotationActions {
     if (!['SENT', 'CLOSED'].includes(rfq.status)) {
       throw new ConflictError('WRONG_STATUS', 'This request for quotation is cancelled.');
     }
-    if (requisition.status !== 'APPROVED') {
+    if (!BUYABLE_REQUISITION_STATUSES.includes(requisition.status)) {
       throw new ConflictError('WRONG_STATUS', 'The requisition is not approved.');
     }
     if (requisition.lines.some((line) => line.allocationEnded)) {

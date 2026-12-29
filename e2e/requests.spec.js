@@ -1,6 +1,7 @@
 // A material plan and a site request from draft to closed in a real browser, on a computer
 // and at phone width, with the requisition of its shortage (M1.2) and its request for
-// quotation (M1.3) and the comparison of its quotations (M1.4). Owner: M3.
+// quotation (M1.3), the comparison of its quotations (M1.4) and its purchase order (M1.5).
+// Owner: M3.
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
@@ -216,6 +217,54 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await picture(officer, testInfo, 'comparison-selected');
   await officer.setViewportSize(PHONE);
   await fits(officer);
+
+  // The officer orders the selected offer on the phone, and the manager approves it.
+  await officer.goto(`${origin()}/quotations`);
+  await officer.getByRole('button', { name: /QT-/ }).first().click();
+  await officer.getByRole('link', { name: 'Create purchase order' }).click();
+  await expect(officer.getByRole('region', { name: 'Fixed lines and prices' })).toContainText('1950.00');
+  await officer.getByLabel('Promised delivery date').fill('2030-01-10');
+  await fits(officer);
+  await picture(officer, testInfo, 'order-new-phone');
+  await button(officer, 'Save order').click();
+  await expect(officer.getByRole('heading', { name: /Purchase order PO-/ })).toBeVisible();
+  const order = new URL(officer.url()).pathname;
+  await button(officer, 'Submit').click();
+  await confirm(officer, 'Submit');
+  await expect(officer.getByText('Submitted.')).toBeVisible();
+  await chief.goto(`${origin()}${order}`);
+  await button(chief, 'Approve').click();
+  await confirm(chief, 'Approve');
+  await expect(chief.getByText('Approved.')).toBeVisible();
+  await officer.reload();
+  await expect(officer.getByText('Within the budget of the project.')).toBeVisible();
+  await button(officer, 'Issue').click();
+  await confirm(officer, 'Issue');
+  await expect(officer.getByText('Issued.', { exact: true })).toBeVisible();
+  await fits(officer);
+  await picture(officer, testInfo, 'order-phone');
+  await officer.goto(`${origin()}/purchase-orders`);
+  await expect(officer.getByRole('row', { name: /PO-/ }).first()).toContainText('Issued');
+  await fits(officer);
+  await picture(officer, testInfo, 'orders-phone');
+
+  // The warehouse manager sees what is coming, and no price.
+  const store = await open(browser, 'manager', order);
+  await expect(store.getByRole('table', { name: 'Order lines' })).toContainText('120 BAG');
+  await expect(store.getByRole('main')).not.toContainText(/LKR|price|1950/i);
+  await picture(store, testInfo, 'order-warehouse-computer');
+  await store.setViewportSize(PHONE);
+  await fits(store);
+  await store.context().close();
+
+  // The manager cancels it again, so the rest of this journey starts from an approved requisition.
+  await chief.reload();
+  await expect(button(chief, 'Cancel order')).toBeVisible();
+  await picture(chief, testInfo, 'order-computer');
+  await button(chief, 'Cancel order').click();
+  await chief.getByRole('dialog').getByLabel('Reason').fill('Ordered by mistake');
+  await confirm(chief, 'Cancel order');
+  await expect(chief.getByText('Cancelled.', { exact: true })).toBeVisible();
 
   // The finance manager reads the quotations, without the requests for quotation.
   const finance = await open(browser, 'finance', '/quotations');

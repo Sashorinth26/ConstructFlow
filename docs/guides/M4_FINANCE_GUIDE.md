@@ -252,7 +252,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 | Step | Code | What happens |
 |---|---|---|
 | The figures | `getPosition`, `server/src/modules/finance/records/BudgetRecords.js:45` | Total less cost, commitments and delivery charges |
-| The check | `checkAndHold`, `server/src/modules/finance/records/BudgetRecords.js:57` | Writes `checkNumber` first, so two approvals cannot use the same money |
+| The check | `checkAndHold`, `server/src/modules/finance/records/BudgetRecords.js:60` | Writes `checkNumber` first, so two approvals cannot use the same money |
 | Expected price | `getExpectedPrice`, `server/src/modules/finance/records/CostingService.js:133` | Latest purchase price, else opening stock cost (D119) |
 | Project cost | `getProjectFigures`, `server/src/modules/finance/records/CostingService.js:155` | Cost of site receipts; 0 until they are built |
 
@@ -339,6 +339,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 - It calls: `ProjectRecords.get` and `lockOpenProject`, `AuditService.write`. Later: `RequestRecords.getCommitted`, `OrderRecords.getUnbilledDelivery`.
 - It is called by: M3 uses `requireApprovedBudget`, `checkAndHold` and `getPosition` when a site request is approved. M1 will use them for purchase orders.
+- With purchase orders (M1.5, on `m1/purchase-orders`): M1 calls `checkAndHold` when a project order is issued (cancel and close short need no budget call: the position is calculated anew each time). `getPosition` counts the unbilled delivery charge and prices what is on order at the order price (`OrderRecords.getOrderedPrices`). The `BUDGET_EXCEEDED` message holds no amount; each caller adds the shortfall only for a reader with `finance.cost.read`.
 
 **Transaction.** Approval and audit together. If one part fails, everything is cancelled. Two approvals at the same moment conflict in the database: one is repeated, finds the status changed, and gets `WRONG_STATUS`.
 
@@ -361,7 +362,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Edit | `update`, `server/src/modules/finance/actions/BudgetActions.js:173` | Draft only, old version refused, editor remembered |
 | Delete | `remove`, `server/src/modules/finance/actions/BudgetActions.js:205` | Only if never submitted |
 | Status steps | `changeStatus`, `server/src/modules/finance/actions/BudgetActions.js:231` | Uses the shared `statusChange` |
-| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:34` | Reads only |
+| For other modules | `requireApprovedBudget`, `server/src/modules/finance/records/BudgetRecords.js:33` | Reads only |
 
 **Who sees committed, used and available (D121).** Holding `finance.cost.read` is not enough: the role that gives it must also cover the project. Example: a procurement manager who is project manager of project B reads the budget of project A (their first role allows that) but its three figures show "Not shown". `BudgetActions` asks `ScopeService.allows` for this. **Viva:** the *scope* is the list of places a role is assigned to; the permission and the scope must come from the same role.
 
@@ -372,7 +373,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Step | Code | What happens |
 |---|---|---|
 | Which entries hold amounts | `budgetAuditRule`, `server/src/modules/finance/reports/budgetAuditRule.js:3` | Permission `finance.budget.read`; place: the project of the budget |
-| Project of an older entry | `projectOf`, `server/src/modules/finance/records/BudgetRecords.js:25` | Reads only |
+| Project of an older entry | `projectOf`, `server/src/modules/finance/records/BudgetRecords.js:24` | Reads only |
 
 ### M4.2 Invoices
 

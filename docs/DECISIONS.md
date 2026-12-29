@@ -450,6 +450,34 @@ The user requires learning guides that are maintained together with the code (20
 | D139 | Can a selection be undone? | A wrong selection would block the lines | No. Before an order exists, the procurement manager can cancel the requisition. A selected quotation of a cancelled requisition can never become an order. Decided by the user | **ACCEPTED** |
 | D140 | Which values may a quotation hold? | A free or impossible offer would distort the score | Unit price above 0; discount from 0 to below 100 percent; delivery 1 to 365 whole days; delivery charge 0 or more. Decided by the user | **ACCEPTED** |
 
+## Accepted: choices made while building supplier quotations (user, 2026-12-29)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D141 | May a quotation hold the supplier's own reference number? | Staff match it with the paper offer | Yes, in an optional field. Decided by the user | **ACCEPTED** |
+| D142 | What if a price is less than one cent after the discount? | A free line would distort the score | It is refused. Decided by the user | **ACCEPTED** |
+| D143 | May a quotation be withdrawn after its RFQ is closed? | A supplier can take an offer back late | Yes. Decided by the user | **ACCEPTED** |
+| D144 | May a quotation be recorded for a project on hold or a closed site request? | The offer arrived and should be kept | Yes. Only selecting is refused. Decided by the user | **ACCEPTED** |
+| D145 | How does the finance manager read quotations? | They may not open RFQs | Through a "Quotations" menu page. Decided by the user | **ACCEPTED** |
+| D146 | Who sees the reason typed at selection in the audit log? | It can mention prices | It is hidden from readers who may not see prices. Decided by the user | **ACCEPTED** |
+| D147 | What does the RFQ list show? | Staff see which requests have answers | The number of quotations received. Decided by the user | **ACCEPTED** |
+
+## Accepted: purchase orders (user, 2026-12-29)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D148 | May a selected quotation that has expired be ordered? | The supplier may no longer give the price | Yes. If it is expired when the order is issued, the person issuing types a note that the supplier confirmed the price. Who, when and the note are saved. Decided by the user | **ACCEPTED** |
+| D149 | Who sees order prices, totals and the delivery charge? | Storekeepers and warehouse managers read orders | People with `procurement.quotation.read`, or `finance.cost.read` for that project (D121). Others see materials, quantities, dates and status. Also in the list, history and audit log. Decided by the user | **ACCEPTED** |
+| D150 | When is the promised date checked? | An approval can happen after the date | Today or later in Sri Lanka when the order is created, changed or submitted. Not again at approval or issue. Decided by the user | **ACCEPTED** |
+| D151 | May a requisition with an order be cancelled? | The order would have no request behind it | No, while it has an order that is not cancelled. The message names the order. Decided by the user | **ACCEPTED** |
+
+**Made while building, for the user to accept or change:**
+
+- `design/05` names `RequestRecords.setExpectedPrice` for issuing an order. It is not called. A request line holds one expected price, but only the ordered quantity has the order price. Instead the budget position asks `OrderRecords.getOrderedPrices` and prices exactly that quantity at the order price. The method stays for later use.
+- Reasons typed on an order (return, cancel, close short, price confirmation) are hidden from readers who may not see prices, like D146.
+- Creating or editing a draft is allowed on hold or with inactive records, as the `design/02` table says. Submit, approve and issue are refused.
+- A partly ordered requisition can still get a request for quotation and a selection for its other lines.
+
 ## D. Only people outside this project can answer
 
 - [ ] Official SLIIT ISP rubric: is AI compulsory? How is individual work marked? Are AI coding tools allowed, and must they be declared?

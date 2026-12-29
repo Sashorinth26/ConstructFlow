@@ -1,5 +1,5 @@
 // Purchase requisitions (M1.2; design/06): the list, a new one and one requisition. No
-// price and no budget figure. Orders are not built, so nothing is ordered. Owner: M1.
+// price and no budget figure. What is ordered is set by purchase orders. Owner: M1.
 import { REQUISITION_SOURCES, REQUISITION_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 import { can } from '@constructflow/shared/src/roles.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
 import { requisitionApi } from '../api/requisitionApi.js';
 import { RequisitionStatus } from '../components/badges.jsx';
 import { RefillRequisitionForm, SiteRequisitionForm } from '../components/RequisitionForm.jsx';
+import { RequisitionOrders } from '../components/RequisitionOrders.jsx';
 import { RequisitionRfqs } from '../components/RequisitionRfqs.jsx';
 
 const forWhat = (r) => (r.sourceType === 'REPLENISHMENT' ? 'Refill' : r.projectName);
@@ -228,6 +229,7 @@ export function RequisitionDetailPage() {
               columns={[
                 { key: 'material', label: 'Material', render: (line) => line.material.name },
                 { key: 'quantity', label: 'Requested', numeric: true, render: amount('quantity') },
+                { key: 'ordered', label: 'Ordered', numeric: true, render: amount('ordered') },
                 site && { key: 'claimed', label: 'Taken from shortage', numeric: true, render: amount('claimed') },
                 site && { key: 'shortage', label: 'Still short', numeric: true, render: amount('shortage') },
                 made.lines.some((line) => 'available' in line) && {
@@ -238,8 +240,8 @@ export function RequisitionDetailPage() {
                 },
               ].filter(Boolean)}
             />
-            <p className="mt-3 text-sm text-muted">Ordering is not built yet.</p>
           </section>
+          {can(user.roles, 'procurement.order.read') && <RequisitionOrders requisition={made} />}
           {can(user.roles, 'procurement.rfq.read') && <RequisitionRfqs requisition={made} user={user} />}
           <section className={card}>
             <HistoryList history={made.history} ownCard />

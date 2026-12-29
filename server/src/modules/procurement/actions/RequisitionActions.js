@@ -2,13 +2,14 @@
 // Buying starts here: for the shortage of a site request, or to refill a warehouse (D13).
 // Submitting claims the quantity from the shortage; rejecting and cancelling give back only
 // what is still claimed (D57). No price and no budget figure is part of a requisition, and
-// approval does not check the budget (D124). Orders are not built, so nothing is ordered.
-import { OPEN_RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
+// approval does not check the budget (D124). Purchase orders set what is ordered.
+import { ACTIVE_ORDER_STATUSES, OPEN_RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError } from '../../../common/errors/errors.js';
 import { fieldError, logged, readRecord, returned, saved, stale, text, workedOn } from '../../../common/records/documentParts.js';
+import { purchaseOrderModel } from '../models/purchaseOrder.model.js';
 import { requisitionModel } from '../models/requisition.model.js';
 import { rfqModel } from '../models/rfq.model.js';
 
@@ -30,6 +31,7 @@ const shown = (record) => ({
 export class RequisitionActions {
   #requisitions;
   #rfqs;
+  #orders;
   #transactions;
   #repeats;
   #audit;
@@ -46,6 +48,7 @@ export class RequisitionActions {
     const { connection, audit, scope } = services;
     this.#requisitions = requisitionModel(connection);
     this.#rfqs = rfqModel(connection);
+    this.#orders = purchaseOrderModel(connection);
     this.#transactions = services.transactions;
     this.#repeats = services.repeats;
     this.#audit = audit;
@@ -95,6 +98,7 @@ export class RequisitionActions {
         material: saved(line.material),
         quantity: text(line.quantity, line.material),
         claimed: text(line.claimedQuantity, line.material),
+        ordered: text(line.orderedQuantity, line.material),
         // What of the request line is still not reserved or being bought.
         shortage: request ? text(request.shortageQuantity, line.material) : null,
       });
@@ -342,9 +346,25 @@ export class RequisitionActions {
     }
   }
 
+  // An order that is not cancelled keeps its requisition. Checked before the status, so
+  // that the message names the order also when everything is ordered.
+  async #requireNoOrder(record, session) {
+    const order = await this.#orders
+      .findOne({ requisitionId: record._id, status: { $in: ACTIVE_ORDER_STATUSES } })
+      .session(session)
+      .lean();
+    if (order) {
+      throw new ConflictError(
+        'HAS_DEPENDENT_RECORDS',
+        `Purchase order ${order.number} is not cancelled. A requisition with an order cannot be cancelled.`,
+      );
+    }
+  }
+
   // One status step with what belongs to it, saved in one write.
   async #step(action, actor, id, { version, reason }, requestId, session) {
     const record = await readRecord(this.#requisitions, id, session);
+    if (action === 'cancel') await this.#requireNoOrder(record, session);
     const changes = await this.#status.apply({
       action,
       actor,

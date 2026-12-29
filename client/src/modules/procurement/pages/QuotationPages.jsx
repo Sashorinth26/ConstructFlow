@@ -19,6 +19,7 @@ import { quotationApi, quotationsOf } from '../api/quotationApi.js';
 import { rfqApi } from '../api/rfqApi.js';
 import { QuotationMarks, QuotationStatus } from '../components/badges.jsx';
 import { Comparison } from '../components/Comparison.jsx';
+import { QuotationOrder } from '../components/QuotationOrder.jsx';
 import { QuotationForm } from '../components/QuotationForm.jsx';
 
 const marked = (quotation) => (
@@ -177,6 +178,9 @@ export function QuotationDetailPage() {
         )}
       </div>
       <div className="mb-4 space-y-2 empty:hidden">
+        {status === 'SELECTED' && can(user.roles, 'procurement.order.read') && (
+          <QuotationOrder quotation={quotation} user={user} />
+        )}
         {status === 'SELECTED' && quotation.requisitionCancelled && (
           <Alert tone="warning">The requisition is cancelled, so this quotation can never become an order.</Alert>
         )}
