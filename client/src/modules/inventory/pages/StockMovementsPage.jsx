@@ -11,7 +11,12 @@ import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/states.
 import { card } from '../../../shared/ui/styles.js';
 import { stockApi } from '../api/stockApi.js';
 
-const TYPES = { OPENING: 'Opening stock', OPENING_REVERSAL: 'Opening reversed', GOODS_RECEIPT: 'Goods receipt' };
+const TYPES = {
+  OPENING: 'Opening stock',
+  OPENING_REVERSAL: 'Opening reversed',
+  GOODS_RECEIPT: 'Goods receipt',
+  GOODS_RECEIPT_REVERSAL: 'Goods receipt reversed',
+};
 const columns = [
   { key: 'material', label: 'Material', render: (m) => m.material.name },
   { key: 'time', label: 'Date', render: (m) => dateTime(m.time) },

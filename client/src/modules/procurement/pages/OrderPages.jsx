@@ -22,6 +22,7 @@ import { latestOrders, orderApi, quotationOf, selectedQuotations } from '../api/
 import { OrderStatus } from '../components/badges.jsx';
 import { OrderForm } from '../components/OrderForm.jsx';
 import { OrderLines } from '../components/OrderLines.jsx';
+import { OrderReceipts } from '../components/OrderReceipts.jsx';
 
 const marked = (order) => (
   <span className="inline-flex flex-wrap items-center gap-1">
@@ -346,6 +347,9 @@ export function OrderDetailPage() {
           <section className={card} aria-label="Lines">
             <OrderLines order={order} />
           </section>
+          {can(user.roles, 'inventory.receipt.read') && order.issuedAt && (
+            <OrderReceipts orderId={id} canReceive={receiving && can(user.roles, 'inventory.receipt.prepare')} />
+          )}
           {receiving && may('close') && open.length > 0 && (
             <section className={card} aria-label="Close short">
               <h2 className="mb-1 font-bold">Close short</h2>

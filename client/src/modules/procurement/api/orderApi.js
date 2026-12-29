@@ -17,3 +17,5 @@ export const ordersOfQuotation = (quotationId) => orderApi.list({ quotationId, p
 export const selectedQuotations = () => recordApi('/quotations').list({ status: 'SELECTED', pageSize: 100 });
 export const latestOrders = () => orderApi.list({ pageSize: 100 });
 export const quotationOf = (id) => recordApi('/quotations').get(id);
+// Read only: what arrived for this order.
+export const receiptsOfOrder = (purchaseOrderId) => recordApi('/goods-receipts').list({ purchaseOrderId, pageSize: 100 });

@@ -13,6 +13,7 @@ import { idempotencyKey } from './common/transactions/idempotencyKey.js';
 import { budgetRoutes } from './modules/finance/routes/budget.routes.js';
 import { financeReportRoutes } from './modules/finance/routes/report.routes.js';
 import { materialRoutes } from './modules/inventory/routes/material.routes.js';
+import { receiptRoutes } from './modules/inventory/routes/receipt.routes.js';
 import { stockRoutes } from './modules/inventory/routes/stock.routes.js';
 import { warehouseRoutes } from './modules/inventory/routes/warehouse.routes.js';
 import { orderRoutes } from './modules/procurement/routes/order.routes.js';
@@ -41,6 +42,7 @@ export function moduleRoutes(services) {
     ...(services.quotationActions ? quotationRoutes(services) : []),
     ...(services.orderActions ? orderRoutes(services) : []),
     ...(services.stockActions ? stockRoutes(services) : []),
+    ...(services.receiptActions ? receiptRoutes(services) : []),
     ...(services.stockValueReport ? financeReportRoutes(services) : []),
     ...(services.budgetActions ? budgetRoutes(services) : []),
     ...(services.materialPlanActions ? planRoutes(services) : []),

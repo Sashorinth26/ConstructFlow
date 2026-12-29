@@ -1,8 +1,8 @@
 // The value of stock (05_API_CONTRACT.md, section 5; design/08). Owner: M4.
 // Finance owns the value; it never changes a quantity of another module.
-// BUILT: opening stock and its reversal, the expected price and the project figures.
-// NOT BUILT: costing of a goods receipt, issue, site receipt, use, waste, transfer, return,
-// count and loss.
+// BUILT: opening stock, goods receipts, their reversals, the expected price and the
+// project figures. NOT BUILT: costing of an issue, site receipt, use, waste, transfer,
+// return, count and loss.
 import { Money } from '@constructflow/shared/src/money.js';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
@@ -25,7 +25,11 @@ export class CostingService {
   #balances;
   #numbers;
 
-  constructor({ connection, numbers }) {
+  #orders;
+
+  // orderRecords: M1's service, which holds the price of a goods receipt.
+  constructor({ connection, numbers, orderRecords }) {
+    this.#orders = orderRecords;
     this.#entries = costEntryModel(connection);
     this.#balances = materialCostBalanceModel(connection);
     this.#numbers = numbers;
@@ -36,16 +40,23 @@ export class CostingService {
   }
 
   // In: { type, sourceType, sourceId, sourceLineId, materialId, quantity, from, to,
-  //   unitCostCents (OPENING_STOCK only, D83) }. No other price or value is taken.
-  // Out: { costEntryId }. Errors: DUPLICATE_NUMBER, INVALID_INPUT.
+  //   orderLineId (GOODS_RECEIPT), unitCostCents (OPENING_STOCK only, D83) }. No other price
+  //   or value is taken: for a goods receipt the price is read from M1's order line.
+  // Out: { costEntryId }. Errors: DUPLICATE_NUMBER, INVALID_INPUT, NOT_FOUND.
   async record(event, session) {
     requireSession(session);
     const opening = event.type === 'OPENING_STOCK';
     if (PRICES.some((name) => name in event) || 'unitCostCents' in event !== opening) throw refuse();
-    if (!opening) throw refuse('This costing event is not built yet.');
+    if (!opening && event.type !== 'GOODS_RECEIPT') throw refuse('This costing event is not built yet.');
+    if (!opening && !event.orderLineId) throw refuse();
     if (!Number.isSafeInteger(event.quantity) || event.quantity <= 0) throw refuse();
 
-    const value = Money.fromCents(event.unitCostCents).times(amount(event.quantity));
+    const price = opening
+      ? event.unitCostCents
+      : (await this.#orders.getLine(event.orderLineId, session)).netUnitPriceCents;
+    const value = opening
+      ? Money.fromCents(price).times(amount(event.quantity))
+      : await this.#receiptValue(event, Money.fromCents(price), session);
     const entry = await this.#add(
       {
         type: event.type,
@@ -57,19 +68,30 @@ export class CostingService {
         to: event.to,
         quantity: event.quantity,
         valueCents: value.cents,
-        unitPriceCents: event.unitCostCents,
+        unitPriceCents: price,
+        ...(opening ? {} : { orderLineId: event.orderLineId }),
       },
       session,
     );
     await this.#balances.updateOne(
       { locationType: 'WAREHOUSE', locationId: event.to.id, materialId: event.materialId },
-      {
-        $inc: { quantity: event.quantity, valueCents: value.cents },
-        $set: { lastUnitCostCents: event.unitCostCents },
-      },
+      { $inc: { quantity: event.quantity, valueCents: value.cents }, $set: { lastUnitCostCents: price } },
       { upsert: true, session },
     );
     return { costEntryId: String(entry._id) };
+  }
+
+  // Partial receipts (design/08, section 9): round(price x all accepted so far) less what is
+  // recorded already, so that the parts always end at the value of the whole.
+  async #receiptValue(event, price, session) {
+    const entries = await this.#entries.find({ orderLineId: event.orderLineId }).session(session).lean();
+    const reversed = new Set(entries.map((entry) => String(entry.reversesId)));
+    const counting = entries.filter((entry) => entry.type === 'GOODS_RECEIPT' && !reversed.has(String(entry._id)));
+    const quantity = counting.reduce((sum, entry) => sum + entry.quantity, event.quantity);
+    const recorded = counting.reduce((sum, entry) => sum.add(Money.fromCents(entry.valueCents)), Money.zero());
+    const total = price.times(amount(quantity));
+    // Only after a reversal, and only for a price below one rupee, could this be a cent short.
+    return total.compare(recorded) > 0 ? total.subtract(recorded) : Money.zero();
   }
 
   async #add(fields, session) {
@@ -83,36 +105,48 @@ export class CostingService {
     }
   }
 
-  // Takes the original value back. In: the source { sourceType, sourceId, sourceLineId }.
+  // Takes the value of a source back. In: { sourceType, sourceId, sourceLineId }.
   // Out: { costEntryId } of the new entry. Errors: NOT_FOUND, ALREADY_REVERSED,
-  // HAS_DEPENDENT_RECORDS (the place no longer holds exactly what came in).
+  // HAS_DEPENDENT_RECORDS (the place no longer holds what came in).
   async reverse({ sourceType, sourceId, sourceLineId }, session) {
     requireSession(session);
     const original = await this.#entries
-      .findOne({ sourceType, sourceId, sourceLineId, type: 'OPENING_STOCK' })
+      .findOne({ sourceType, sourceId, sourceLineId, type: { $in: ['OPENING_STOCK', 'GOODS_RECEIPT'] } })
       .session(session)
       .lean();
     if (!original) throw new NotFoundError();
     if (await this.#entries.exists({ reversesId: original._id }).session(session)) {
       throw new ConflictError('ALREADY_REVERSED', 'This value is already reversed.');
     }
+    const place = { locationType: 'WAREHOUSE', locationId: original.to.id, materialId: original.materialId };
+    const balance = await this.#balances.findOne(place).session(session).lean();
+    const dependent = () =>
+      new ConflictError('HAS_DEPENDENT_RECORDS', 'Other records used this value. Correct the latest first.');
+    const opening = original.type === 'OPENING_STOCK';
+    // An opening stock is reversed only while it is all there is (D101).
+    if (
+      !balance ||
+      balance.quantity < original.quantity ||
+      (opening && (balance.quantity !== original.quantity || balance.valueCents !== original.valueCents))
+    ) {
+      throw dependent();
+    }
+    const taken = opening ? Money.fromCents(original.valueCents) : this.#takenBack(balance, original);
     const result = await this.#balances.updateOne(
+      { ...place, quantity: balance.quantity, valueCents: balance.valueCents },
       {
-        locationType: 'WAREHOUSE',
-        locationId: original.to.id,
-        materialId: original.materialId,
-        quantity: original.quantity,
-        valueCents: original.valueCents,
+        $set: {
+          quantity: balance.quantity - original.quantity,
+          valueCents: balance.valueCents - taken.cents,
+        },
       },
-      { $set: { quantity: 0, valueCents: 0 } },
       { session },
     );
-    if (result.matchedCount !== 1) {
-      throw new ConflictError('HAS_DEPENDENT_RECORDS', 'Other records used this value. Correct the latest first.');
-    }
+    if (result.matchedCount !== 1) throw dependent();
+    const difference = taken.cents - original.valueCents;
     const entry = await this.#add(
       {
-        type: 'OPENING_REVERSAL',
+        type: opening ? 'OPENING_REVERSAL' : 'GOODS_RECEIPT_REVERSAL',
         sourceType,
         sourceId,
         sourceLineId,
@@ -120,12 +154,27 @@ export class CostingService {
         from: original.to,
         to: original.from,
         quantity: original.quantity,
-        valueCents: original.valueCents,
+        valueCents: taken.cents,
         reversesId: original._id,
+        ...(original.orderLineId ? { orderLineId: original.orderLineId } : {}),
+        ...(difference ? { differenceCents: difference } : {}),
       },
       session,
     );
     return { costEntryId: String(entry._id) };
+  }
+
+  // design/08, section 10: the original value, or, when some of this material left the
+  // warehouse since, the current average. The difference is the purchase correction
+  // difference. The last unit takes all that is left.
+  #takenBack(balance, original) {
+    const held = Money.fromCents(balance.valueCents);
+    if (balance.quantity === original.quantity) return held;
+    const average = balance.lastOutNumber > original.entryNumber;
+    const value = average
+      ? held.portion(amount(original.quantity), amount(balance.quantity))
+      : Money.fromCents(original.valueCents);
+    return value.compare(held) > 0 ? held : value;
   }
 
   // In: material. Out: { unitPriceCents }, or null. The latest purchase price; until

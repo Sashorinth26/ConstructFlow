@@ -1,5 +1,5 @@
 // Fake of StockRecords (05_API_CONTRACT.md, section 5). Owner: M2. Deleted at IC2.
-import { ConflictError } from '../../../src/common/errors/errors.js';
+import { ConflictError, NotFoundError } from '../../../src/common/errors/errors.js';
 import { copy, find, requireSession } from '../fake.js';
 
 export class FakeStockRecords {
@@ -10,6 +10,7 @@ export class FakeStockRecords {
     this.balances = copy(balances);
     this.reservations = new Map(); // "request line|warehouse|material" -> thousandths
     this.sources = new Set();
+    this.received = new Map(); // source -> what came in
     this.accepted = new Map(); // order line -> thousandths
   }
 
@@ -74,9 +75,29 @@ export class FakeStockRecords {
     this.#once(event);
     const balance = this.#balance(event);
     balance.onHandQuantity += event.quantity;
+    const { sourceType, sourceId, sourceLineId, warehouseId, materialId, quantity } = event;
+    this.received.set(`${sourceType}|${sourceId}|${sourceLineId}`, { warehouseId, materialId, quantity });
     if (event.orderLineId) {
       this.accepted.set(event.orderLineId, (this.accepted.get(event.orderLineId) ?? 0) + event.quantity);
     }
+    return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
+  }
+
+  // Takes a goods receipt line back. In: { sourceType, sourceId, sourceLineId }. Out: the
+  // new balance. Errors: NOT_FOUND, ALREADY_REVERSED, INSUFFICIENT_STOCK (the stock that
+  // is not reserved is less than what came in).
+  async reverseReceipt({ sourceType, sourceId, sourceLineId }, session) {
+    requireSession(session);
+    const source = `${sourceType}|${sourceId}|${sourceLineId}`;
+    const received = this.received.get(source);
+    if (!received) throw new NotFoundError();
+    if (received.reversed) throw new ConflictError('ALREADY_REVERSED', 'This receipt is already reversed.');
+    const balance = this.#balance(received);
+    if (balance.onHandQuantity - balance.reservedQuantity < received.quantity) {
+      throw new ConflictError('INSUFFICIENT_STOCK', 'Not enough of this stock is left.');
+    }
+    received.reversed = true;
+    balance.onHandQuantity -= received.quantity;
     return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
   }
 

@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 
 const { ObjectId } = mongoose.Schema.Types;
 
-export const MOVEMENT_TYPES = ['OPENING', 'OPENING_REVERSAL', 'GOODS_RECEIPT'];
+export const MOVEMENT_TYPES = ['OPENING', 'OPENING_REVERSAL', 'GOODS_RECEIPT', 'GOODS_RECEIPT_REVERSAL'];
 
 const schema = new mongoose.Schema(
   {

@@ -257,6 +257,43 @@ test('plans and requests: prepared by the engineer, approved and closed by the p
   await fits(store);
   await store.context().close();
 
+  // The storekeeper receives on a phone: 75 delivered, 70 accepted (M2.3).
+  const keeper = await open(browser, 'keeper', order, PHONE);
+  await keeper.getByRole('link', { name: 'Receive goods' }).click();
+  await keeper.getByLabel('Delivery note number').fill(`DN-${title}-1`);
+  await keeper.getByLabel(`Delivered (${material})`, { exact: true }).fill('75');
+  await keeper.getByLabel(`Accepted (${material})`, { exact: true }).fill('70');
+  await keeper.getByLabel(`Rejected (${material})`, { exact: true }).fill('5');
+  await keeper.getByLabel(`Why rejected (${material})`, { exact: true }).fill('Torn bags');
+  await fits(keeper);
+  await picture(keeper, testInfo, 'receipt-new-phone');
+  await button(keeper, 'Save draft').click();
+  await expect(keeper.getByRole('heading', { name: /Goods receipt GRN-/ })).toBeVisible();
+  await expect(button(keeper, 'Post')).toHaveCount(0);
+  await fits(keeper);
+  const receipt = new URL(keeper.url()).pathname;
+  await keeper.context().close();
+
+  const poster = await open(browser, 'manager', receipt);
+  await button(poster, 'Post').click();
+  await button(poster.getByRole('dialog'), 'Post').dblclick();
+  await expect(poster.getByText('Posted.', { exact: true })).toBeVisible();
+  await expect(poster.getByRole('row', { name: new RegExp(material) })).toContainText('70 BAG reserved for the site request');
+  await expect(poster.getByRole('main')).not.toContainText(/LKR|price|1950/i);
+  await expect(button(poster, 'Reverse')).toHaveCount(0);
+  await picture(poster, testInfo, 'receipt-computer');
+  await poster.context().close();
+
+  const reverser = await open(browser, 'checker', receipt);
+  await button(reverser, 'Reverse').click();
+  await reverser.getByRole('dialog').getByLabel('Reason').fill('Wrong count');
+  await confirm(reverser, 'Reverse');
+  await expect(reverser.getByText('Reversed.', { exact: true }).first()).toBeVisible();
+  await reverser.setViewportSize(PHONE);
+  await fits(reverser);
+  await picture(reverser, testInfo, 'receipt-reversed-phone');
+  await reverser.context().close();
+
   // The manager cancels it again, so the rest of this journey starts from an approved requisition.
   await chief.reload();
   await expect(button(chief, 'Cancel order')).toBeVisible();

@@ -42,3 +42,28 @@ export const levelsSchema = z.strictObject({
   // 0: no level and no stock yet for this pair.
   version: z.int().min(0),
 });
+
+// Goods receipts (M2.3). The server copies the order's material and warehouse.
+const note = text(50, 'Enter the delivery note number.');
+const receiptDay = z.iso.date('Enter a date.');
+const count = amountText('Enter a number, or 0.');
+const receiptLine = z.strictObject({
+  orderLineId: id,
+  delivered: count,
+  accepted: count,
+  rejected: count,
+  reason: z.string().trim().max(500, 'Use at most 500 characters.').optional(),
+});
+const receiptLineList = z.array(receiptLine).min(1, 'Add at least one line.').max(20, 'At most 20 lines.');
+
+export const receiptSchema = z.strictObject({
+  purchaseOrderId: id,
+  deliveryNoteNumber: note,
+  receivedDate: receiptDay,
+  lines: receiptLineList,
+});
+export const receiptChangeSchema = z.strictObject({
+  deliveryNoteNumber: note,
+  receivedDate: receiptDay,
+  lines: receiptLineList,
+});

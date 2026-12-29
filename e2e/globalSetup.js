@@ -90,6 +90,7 @@ async function addInventory(services, actor, users) {
   // Staff whose temporary password is already replaced.
   for (const [key, name, roles, places] of [
     ['manager', 'Wasana Manager', ['WM'], { warehouseIds: [central.id] }],
+    ['keeper', 'Kumari Keeper', ['SK'], { warehouseIds: [central.id] }],
     ['engineer', 'Sunil Engineer', ['SE'], { siteIds: [site] }],
     ['director', 'Priya Director', ['PJ'], { projectIds: [harbour.id, lake.id] }],
     // A second manager of the same warehouse, to reverse what the first posted.

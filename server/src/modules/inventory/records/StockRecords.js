@@ -127,13 +127,20 @@ export class StockRecords {
     const type = MOVEMENT_OF[event.sourceType];
     if (!type) throw new Error(`No stock movement for "${event.sourceType}".`);
     const { warehouseId, materialId, quantity } = event;
-    const balance = await this.#balances
-      .findOneAndUpdate(
-        { warehouseId, materialId },
-        { $inc: { onHandQuantity: quantity, version: 1 } },
-        { upsert: true, returnDocument: 'after', session },
-      )
-      .lean();
+    let balance;
+    try {
+      balance = await this.#balances
+        .findOneAndUpdate(
+          { warehouseId, materialId },
+          { $inc: { onHandQuantity: quantity, version: 1 } },
+          { upsert: true, returnDocument: 'after', session },
+        )
+        .lean();
+    } catch (error) {
+      // Two first postings of this material at the same moment both create the balance.
+      if (error.code === 11000) throw new ConflictError('TRY_AGAIN', 'Someone else changed this at the same time. Try again.');
+      throw error;
+    }
     try {
       await this.#movements.create(
         [
@@ -155,6 +162,55 @@ export class StockRecords {
       if (error.code === 11000) throw new ConflictError('DUPLICATE_NUMBER', 'This was already posted.');
       throw error;
     }
+    return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
+  }
+
+  // Takes a goods receipt line back with a movement of its own (D10). The caller releases
+  // the reservation of that receipt first. In: { sourceType, sourceId, sourceLineId,
+  // userId }. Out: the new balance { onHandQuantity, reservedQuantity }.
+  // Errors: NOT_FOUND, ALREADY_REVERSED, INSUFFICIENT_STOCK (the stock that is not reserved
+  // is less than what was received: it was used or is held for someone).
+  async reverseReceipt({ sourceType, sourceId, sourceLineId, userId }, session) {
+    requireSession(session);
+    const source = { sourceType, sourceId, sourceLineId };
+    const received = await this.#movements
+      .findOne({ ...source, type: 'GOODS_RECEIPT' })
+      .session(session)
+      .lean();
+    if (!received) throw new NotFoundError();
+    if (!received.active) throw new ConflictError('ALREADY_REVERSED', 'This receipt is already reversed.');
+    const quantity = received.signedQuantity;
+    const balance = await this.#balances
+      .findOneAndUpdate(
+        {
+          _id: received.stockBalanceId,
+          $expr: { $gte: [{ $subtract: ['$onHandQuantity', '$reservedQuantity'] }, quantity] },
+        },
+        { $inc: { onHandQuantity: -quantity, version: 1 } },
+        { returnDocument: 'after', session },
+      )
+      .lean();
+    if (!balance) {
+      throw new ConflictError('INSUFFICIENT_STOCK', 'Not enough of this stock is left that can be given back.');
+    }
+    await this.#movements.updateOne({ _id: received._id }, { active: false }, { session });
+    const [reversal] = await this.#movements.create(
+      [
+        {
+          ...source,
+          stockBalanceId: received.stockBalanceId,
+          type: 'GOODS_RECEIPT_REVERSAL',
+          signedQuantity: -quantity,
+          quantityAfter: balance.onHandQuantity,
+          occurredAt: new Date(),
+          postedBy: userId,
+          active: false,
+          reversesId: received._id,
+        },
+      ],
+      { session },
+    );
+    await this.#movements.updateOne({ _id: received._id }, { reversedById: reversal._id }, { session });
     return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
   }
 

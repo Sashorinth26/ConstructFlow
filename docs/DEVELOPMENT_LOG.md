@@ -2,6 +2,15 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-29: M2.3 goods receipts
+
+- **Phase:** 3
+- **Member:** Sashorinth Nimalanathan, task M2.3 (owned by M2). Sashorinth set the task and decided D155 to D157; Claude Code wrote the code, tests and documents. Claude Code merged pull request 18 with Sashorinth's approval.
+- **Done, on `m2/goods-receipts`, not merged:** list, new, edit, details, delete of a draft, post and reverse with several lines; stock, cost, order quantity, allocation and reservation in one transaction; F070 fixed.
+- **Files of other owners changed** (the user approves them, D69): M1 `OrderRecords.js`, order model, order page and `orderApi.js`, new `OrderReceipts.jsx`; M4 `CostingService.js`, cost entry model; M3 shared `HistoryList.jsx`; shared `app.js`, `container.js`.
+- **Tests changed because the behaviour changed:** one order budget test expected accepted goods at the old price (that was F070); two menu tests gained "Goods receipts".
+- **Not done:** export, goods receipt facts for supplier evaluation, reconciliation figures, material issues.
+
 ## 2026-12-29: M1.5 purchase orders
 
 - **Phase:** 3

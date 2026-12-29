@@ -40,6 +40,7 @@ const saveReal = async ({ orders, lines }) => {
             requisitionLineId: oid(requisitionLineId),
             siteRequestLineId: oid(siteRequestLineId),
             materialId: oid(materialId),
+            material: { code: 'MAT-0001', name: 'Cement', unit: 'BAG', decimals: 0 },
           };
         }),
     })),
@@ -167,6 +168,33 @@ describe.each(implementations)('OrderRecords (%s)', (_name, make) => {
     // Never more than is outstanding, even when more is claimed.
     const most = await given({ status: 'PARTLY_RECEIVED' }, { acceptedQuantity: 50_000 });
     expect((await most.service.getOrderedPrices(PROJECT)).lines).toMatchObject([{ quantity: 70_000 }]);
+  });
+
+  it('getOrderedPrices keeps what was accepted for the request, until it is reversed', async () => {
+    const { call, service } = await given({}, { claimedQuantity: 120_000 });
+    const priced = async () => (await service.getOrderedPrices(PROJECT)).lines.map((entry) => entry.quantity);
+    await call('addAccepted', LINE, 120_000);
+    // Also when the order is complete.
+    expect(await priced()).toEqual([120_000]);
+    await call('removeAccepted', LINE, 120_000, 120_000);
+    expect(await priced()).toEqual([120_000]);
+    await call('addAccepted', LINE, 70_000);
+    expect(await priced()).toEqual([120_000]);
+  });
+
+  it('getForReceipt gives quantities and no price; lockForReceipt needs an open order', async () => {
+    const { call, service } = await given({}, { acceptedQuantity: 50_000 });
+    const found = await service.getForReceipt(ORDER);
+    expect(found).toMatchObject({
+      orderId: ORDER, status: 'ISSUED', warehouseId: WAREHOUSE,
+      lines: [{ orderLineId: LINE, orderedQuantity: 120_000, acceptedQuantity: 50_000, outstandingQuantity: 70_000 }],
+    });
+    expect(JSON.stringify(found)).not.toMatch(/cents|price/i);
+    expect((await call('lockForReceipt', ORDER)).orderId).toBe(ORDER);
+    await expect(service.getForReceipt(NOTHING)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const closed = await given({ status: 'CLOSED_SHORT' });
+    await expect(closed.call('lockForReceipt', ORDER)).rejects.toMatchObject({ code: 'WRONG_STATUS' });
+    await refusesWithoutSession((session) => service.lockForReceipt(ORDER, session));
   });
 
   it('getOpenRefill is what is outstanding and not for a site request', async () => {

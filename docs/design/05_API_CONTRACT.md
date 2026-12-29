@@ -222,8 +222,8 @@ The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-
 | `POST /goods-receipts` | `inventory.receipt.prepare` | purchaseOrderId, deliveryNoteNumber, receivedDate, lines[orderLineId, delivered, accepted, rejected, reason] | Create draft |
 | `PATCH /goods-receipts/:id` | `inventory.receipt.prepare` | changed fields, version | Edit draft |
 | `DELETE /goods-receipts/:id` | `inventory.receipt.prepare` | version | Delete a draft that was never submitted |
-| `POST /goods-receipts/:id/post` | `inventory.receipt.post` |  | DRAFT to POSTED. Key |
-| `POST /goods-receipts/:id/reverse` | `inventory.receipt.reverse` | reason | POSTED to REVERSED. Key |
+| `POST /goods-receipts/:id/post` | `inventory.receipt.post` | version | DRAFT to POSTED. Key |
+| `POST /goods-receipts/:id/reverse` | `inventory.receipt.reverse` | version, reason | POSTED to REVERSED. Key |
 
 **M2.4**
 
@@ -507,12 +507,14 @@ Rules for all of them:
 | Method | Gives back | Can refuse with | Used by |
 |---|---|---|---|
 | `OrderRecords.getLine(lineId, session)` | Net price, quantities, request line, project | `NOT_FOUND` | M2, M4 |
+| `OrderRecords.getForReceipt(orderId, session)` (added with M2.3) | Number, status, warehouse, day of issue, supplier and lines with quantities. No price. Read only | `NOT_FOUND` | M2 |
+| `OrderRecords.lockForReceipt(orderId, session)` (added with M2.3) | The same. Writes the order, so that cancel and close short at the same moment conflict with a receipt | `NOT_FOUND`, `WRONG_STATUS` | M2 |
 | `OrderRecords.addAccepted(lineId, quantity, session)` | New accepted total, and `released`: how much active allocation ended with it. 0 for refill, or when the request is closed (D58) | `EXCEEDS_ORDER`, `WRONG_STATUS` | M2 |
 | `OrderRecords.removeAccepted(lineId, quantity, released, session)` | New accepted total, and `restored`: how much allocation is active again. 0 when the order or the request is closed (D58) | `HAS_DEPENDENT_RECORDS` if already billed | M2 |
 | `OrderRecords.addBilled(lineId, quantity, session)`, `removeBilled` | New billed total | `EXCEEDS_ACCEPTED` | M4 |
 | `OrderRecords.addBilledDelivery(orderId, cents, session)`, `removeBilledDelivery` | Unbilled charge | `MATCH_FAILED` | M4 |
 | `OrderRecords.getUnbilledDelivery(projectId, session)` | Cents for the orders of this project, also when their site request is closed (D63). An order counts from issue until it is cancelled, or until nothing more can be billed: nothing outstanding and everything accepted is billed | | M4 |
-| `OrderRecords.getOrderedPrices(projectId, session)` (added with M1.5) | `lines`: request line, quantity and order price of what issued orders still have to deliver for site requests. Read only | | M4 |
+| `OrderRecords.getOrderedPrices(projectId, session)` (added with M1.5, widened with M2.3) | `lines`: request line, quantity and order price of what was bought for site requests and has not reached the site: still to be delivered by an issued order, or accepted into the warehouse for the request. Read only | | M4 |
 | `OrderRecords.projectOf(orderId)` (added with M1.5) | Project ID, or null. Read only | | Audit log |
 | `RequestRecords.getCommitted` | Its third argument `ordered` (added with M1.5) is the answer of `getOrderedPrices`: that quantity counts at the order price | | M4 |
 | `OrderRecords.getOpenRefill(warehouseId, materialId)` | Outstanding on issued orders **minus** the active allocation of site requests | | M2 |
@@ -536,6 +538,7 @@ Rules for all of them:
 | `StockRecords.reserve(requestLine, quantity, session)` | Quantity really reserved, may be less | | M3 |
 | `StockRecords.release(requestLine, quantity, session)` | What the line still holds | `EXCEEDS_REQUEST` (more than it holds) | M3 |
 | `StockRecords.receive(event, session)` | New balance | `DUPLICATE_NUMBER` | M2 |
+| `StockRecords.reverseReceipt(source, session)` (added with M2.3) | New balance. Takes back what one receipt line added, never reserved stock | `NOT_FOUND`, `ALREADY_REVERSED`, `INSUFFICIENT_STOCK` | M2 |
 | `StockRecords.getWarehouse(warehouseId)` | Code and name, also inactive. Read only | `NOT_FOUND` | M2, M4 |
 | `StockRecords.lockWarehouse(warehouseId, session)` | Nothing. Call before posting into a warehouse | `WRONG_STATUS` | M2 |
 | `StockRecords.reverseOpening(movementId, userId, session)` | What was reversed | `NOT_FOUND`, `ALREADY_REVERSED`, `HAS_DEPENDENT_RECORDS` | M2 |

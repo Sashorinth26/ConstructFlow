@@ -203,6 +203,15 @@ Problems that were fixed and tested. Newest first.
 - Files changed: `server/src/modules/procurement/actions/OrderActions.js`, `client/src/modules/procurement/pages/OrderPages.jsx`
 - Test that proves it: `server/tests/api/orders.test.js`, "cannot lead to the same goods being ordered twice" (failed before the fix with 240000 instead of 120000), "is refused for a refill order too", "closing one line at the same moment as cancelling", "cannot be ordered: create, submit, approve and issue"
 
+## F070: The budget counted bought goods at the wrong price
+
+- Found: 2026-12-26, before orders were built.
+- Fixed on: 2026-12-29 (order part with M1.5; receipt part on `m2/goods-receipts`)
+- Module: M1 orders, M4 budget, M2 receipts
+- Cause: issued orders and goods receipts did not feed the budget. After a receipt, the accepted quantity went back to the old expected price, and no receipt was costed at the order price.
+- Fix: each receipt is costed at the order price, so it is also the next expected price. The order line keeps how much arrived for its site request (`receivedForRequestQuantity`), and `OrderRecords.getOrderedPrices` counts it at the order price until it reaches the site. Delivered goods are one commitment, never also a cost.
+- Test that proves it: `server/tests/api/receipts.test.js`, "order 120, deliver 75, accept 70, reject 5", "receives the rest", "closes the rest short", "uses the price of what was bought", "gives back exactly what it posted"
+
 ## Entry format
 
 ```
