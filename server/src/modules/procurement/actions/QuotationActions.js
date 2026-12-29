@@ -29,6 +29,12 @@ const day = (date) => date.toISOString().slice(0, 10);
 const money = (cents) => Money.fromCents(cents).toText();
 // 1250 -> "12.50"
 const percent = (hundredths) => (hundredths / 100).toFixed(2);
+// Was a requisition line of this quotation released (D153)? Then it is never selected or
+// ordered.
+const releasedAny = (requisition, quotation) =>
+  quotation.lines.some((line) =>
+    requisition.lines.some((entry) => entry.releasedAt && String(entry._id) === String(line.requisitionLineId)),
+  );
 const reasonNeeded = () => {
   const message = 'This offer is not ranked first. Give a reason for choosing it.';
   return new ValidationError(message, [{ field: 'reason', message }]);
@@ -205,6 +211,7 @@ export class QuotationActions {
       requisitionId: String(record.requisitionId),
       requisitionNumber: requisition.number,
       requisitionCancelled: requisition.status === 'CANCELLED',
+      released: releasedAny(requisition, record),
       supplier: { id: String(supplier._id), code: supplier.code, name: supplier.name, active: supplier.active },
       supplierReference: record.supplierReference ?? '',
       validUntil: day(record.validUntil),
@@ -488,6 +495,9 @@ export class QuotationActions {
     }
     if (requisition.lines.some((line) => line.allocationEnded)) {
       throw new ConflictError('WRONG_STATUS', 'The site request is closed.');
+    }
+    if (releasedAny(requisition, record)) {
+      throw new ConflictError('WRONG_STATUS', `A line was released from ${requisition.number}.`);
     }
     if (requisition.sourceType === 'SITE_REQUEST') {
       const line = await this.#requests.getLine(requisition.lines[0].siteRequestLineId, session);

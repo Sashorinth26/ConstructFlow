@@ -124,6 +124,10 @@ export class RfqActions {
       const taken = other.lines.find((line) => lineIds.includes(String(line.requisitionLineId)));
       throw new ConflictError('HAS_DEPENDENT_RECORDS', `${taken.material.name} is already in ${other.number}.`);
     }
+    const released = lines.find((line) => line.releasedAt);
+    if (released) {
+      throw new ConflictError('WRONG_STATUS', `${released.material.name} was released from ${requisition.number}.`);
+    }
     // A line that has its selected quotation is never asked again (D138).
     const chosen = await this.#quotations
       .findOne({ status: 'SELECTED', 'lines.requisitionLineId': { $in: lineIds } })

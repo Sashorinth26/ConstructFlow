@@ -471,12 +471,20 @@ The user requires learning guides that are maintained together with the code (20
 | D150 | When is the promised date checked? | An approval can happen after the date | Today or later in Sri Lanka when the order is created, changed or submitted. Not again at approval or issue. Decided by the user | **ACCEPTED** |
 | D151 | May a requisition with an order be cancelled? | The order would have no request behind it | No, while it has an order that is not cancelled. The message names the order. Decided by the user | **ACCEPTED** |
 
-**Made while building, for the user to accept or change:**
+**Made while building:** shown to the user and accepted by them on 2026-12-29 (D154).
 
 - `design/05` names `RequestRecords.setExpectedPrice` for issuing an order. It is not called. A request line holds one expected price, but only the ordered quantity has the order price. Instead the budget position asks `OrderRecords.getOrderedPrices` and prices exactly that quantity at the order price. The method stays for later use.
 - Reasons typed on an order (return, cancel, close short, price confirmation) are hidden from readers who may not see prices, like D146.
 - Creating or editing a draft is allowed on hold or with inactive records, as the `design/02` table says. Submit, approve and issue are refused.
 - A partly ordered requisition can still get a request for quotation and a selection for its other lines.
+
+## Accepted: after the review of pull request 18 (user, 2026-12-29)
+
+| ID | Question | Why it matters | Decision | Status |
+|---|---|---|---|---|
+| D152 | May an order with a line closed short be cancelled? | The closed quantity is short again, so cancelling let the same goods be ordered twice (F088) | No. The remaining lines are closed short instead. As a second protection, an order for a site request needs every line to still hold its full claim. Decided by the user | **ACCEPTED** |
+| D153 | Can lines of a partly ordered requisition be given up? | Lines that will not be bought kept their claim on the shortage | Yes. The procurement manager releases lines without an order that is not cancelled and without an open RFQ, with a reason, the version and a repeat key. Lines of one selected quotation are released together. Only what is still claimed goes back, once. A released line is never asked for, selected or ordered again from that requisition. The requisition becomes ORDERED when all other lines are ordered. Allowed on hold and with inactive records. Decided by the user | **ACCEPTED** |
+| D154 | Are the choices made while building purchase orders accepted? | They were made without a decision | Yes, all four above. Also: an order may be cancelled even if that raises the commitment above the budget. Decided by the user | **ACCEPTED** |
 
 ## D. Only people outside this project can answer
 

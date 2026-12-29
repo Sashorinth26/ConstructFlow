@@ -19,6 +19,7 @@ import {
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError, ValidationError } from '../../../common/errors/errors.js';
 import { fieldError, logged, readRecord, saved, stale, text, workedOn } from '../../../common/records/documentParts.js';
+import { orderedStatus } from '../domain/orderedStatus.js';
 import { purchaseOrderModel } from '../models/purchaseOrder.model.js';
 import { quotationModel } from '../models/quotation.model.js';
 import { requisitionModel } from '../models/requisition.model.js';
@@ -287,10 +288,31 @@ export class OrderActions {
     if (requisition.lines.some((line) => line.allocationEnded)) throw closedRequest();
   }
 
+  // Every line must still be wanted, and for a site request still hold its full quantity:
+  // otherwise what was given back could be bought twice.
+  #requireHeld(requisition, lines) {
+    for (const { requisitionLineId, quantity } of lines) {
+      const claim = requisition.lines.find((entry) => String(entry._id) === String(requisitionLineId));
+      if (claim.releasedAt) {
+        throw new ConflictError('WRONG_STATUS', `${claim.material.name} was released from ${requisition.number}.`);
+      }
+      if (requisition.sourceType === 'SITE_REQUEST' && claim.claimedQuantity < quantity) {
+        throw new ConflictError(
+          'WRONG_STATUS',
+          `${claim.material.name}: ${requisition.number} no longer holds the full quantity for the site request.`,
+        );
+      }
+    }
+  }
+
   // Submit, approve and issue are new work: blocked on hold and for inactive records
   // (design/02, D61, D62).
   async #newWork(record, requisition, session) {
     this.#requireBuyable(requisition);
+    this.#requireHeld(
+      requisition,
+      record.lines.map((line) => ({ requisitionLineId: line.requisitionLineId, quantity: line.orderedQuantity })),
+    );
     if (requisition.sourceType === 'SITE_REQUEST') {
       const line = await this.#requests.getLine(record.lines[0].siteRequestLineId, session);
       await this.#projects.lockActiveSite(line.siteId, session);
@@ -320,6 +342,7 @@ export class OrderActions {
       if (other) {
         throw new ConflictError('HAS_DEPENDENT_RECORDS', `This quotation is already ordered with ${other.number}.`);
       }
+      this.#requireHeld(requisition, quotation.lines);
       const lines = quotation.lines.map((line) => ({
         quotationLineId: line._id,
         requisitionLineId: line.requisitionLineId,
@@ -457,9 +480,7 @@ export class OrderActions {
       const wanted = requisition.lines.find((entry) => String(entry._id) === String(line.requisitionLineId));
       wanted.orderedQuantity += sign * line.orderedQuantity;
     }
-    const all = requisition.lines.every((line) => line.orderedQuantity >= line.quantity);
-    const some = requisition.lines.some((line) => line.orderedQuantity > 0);
-    const status = all ? 'ORDERED' : some ? 'PARTLY_ORDERED' : 'APPROVED';
+    const status = orderedStatus(requisition.lines);
     await this.#requisitions.updateOne(
       { _id: requisition._id },
       { $set: { lines: requisition.lines, status }, $inc: { version: 1 } },
@@ -513,6 +534,14 @@ export class OrderActions {
     return this.#keyed(actor, 'cancel', id, requestId, repeat, async (record, session) => {
       if (record.lines.some((line) => line.acceptedQuantity > 0)) {
         throw new ConflictError('HAS_DEPENDENT_RECORDS', 'Something of this order was accepted. Close it short instead.');
+      }
+      // What was closed short is short again on the site request. Cancelling would let the
+      // whole quotation be ordered again, and those goods be bought twice.
+      if (record.lines.some((line) => line.closedQuantity > 0)) {
+        throw new ConflictError(
+          'HAS_DEPENDENT_RECORDS',
+          'A line of this order was closed short. Close the remaining lines short instead.',
+        );
       }
       return this.#step('cancel', actor, record, { version, reason }, requestId, session, async () => {
         const requisition = await this.#lockRequisition(record.requisitionId, session);

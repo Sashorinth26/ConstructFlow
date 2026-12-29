@@ -9,7 +9,9 @@ import { Quantity } from '@constructflow/shared/src/quantity.js';
 import { statusChange } from '../../../common/auth/statusChange.js';
 import { ConflictError } from '../../../common/errors/errors.js';
 import { fieldError, logged, readRecord, returned, saved, stale, text, workedOn } from '../../../common/records/documentParts.js';
+import { orderedStatus } from '../domain/orderedStatus.js';
 import { purchaseOrderModel } from '../models/purchaseOrder.model.js';
+import { quotationModel } from '../models/quotation.model.js';
 import { requisitionModel } from '../models/requisition.model.js';
 import { rfqModel } from '../models/rfq.model.js';
 
@@ -32,6 +34,7 @@ export class RequisitionActions {
   #requisitions;
   #rfqs;
   #orders;
+  #quotations;
   #transactions;
   #repeats;
   #audit;
@@ -49,6 +52,7 @@ export class RequisitionActions {
     this.#requisitions = requisitionModel(connection);
     this.#rfqs = rfqModel(connection);
     this.#orders = purchaseOrderModel(connection);
+    this.#quotations = quotationModel(connection);
     this.#transactions = services.transactions;
     this.#repeats = services.repeats;
     this.#audit = audit;
@@ -72,6 +76,9 @@ export class RequisitionActions {
           approve: { permission: decide, from: ['SUBMITTED'], to: 'APPROVED', otherPerson: true, approves: true },
           reject: { permission: decide, from: ['SUBMITTED'], to: 'DRAFT', reason: true, rejects: true },
           cancel: { permission: decide, from: ['DRAFT', 'APPROVED'], to: 'CANCELLED', reason: true },
+          // Releasing lines that are not ordered: partly ordered still, or now all ordered.
+          release: { permission: decide, from: ['PARTLY_ORDERED'], to: 'PARTLY_ORDERED', reason: true, versioned: true },
+          releaseRest: { permission: decide, from: ['PARTLY_ORDERED'], to: 'ORDERED', reason: true, versioned: true },
         },
       },
     );
@@ -99,6 +106,7 @@ export class RequisitionActions {
         quantity: text(line.quantity, line.material),
         claimed: text(line.claimedQuantity, line.material),
         ordered: text(line.orderedQuantity, line.material),
+        released: line.releasedAt ? { at: line.releasedAt, reason: line.releaseReason } : null,
         // What of the request line is still not reserved or being bought.
         shortage: request ? text(request.shortageQuantity, line.material) : null,
       });
@@ -390,6 +398,82 @@ export class RequisitionActions {
     return { ...record, ...changes };
   }
 
+  // The chosen lines, and with them every line of a selected quotation they are in: an
+  // order always takes the whole quotation.
+  async #withTheirQuotations(record, lineIds, session) {
+    const all = new Set(lineIds);
+    const selected = await this.#quotations
+      .find({ requisitionId: record._id, status: 'SELECTED', 'lines.requisitionLineId': { $in: lineIds } })
+      .session(session)
+      .lean();
+    for (const line of selected.flatMap((quotation) => quotation.lines)) all.add(String(line.requisitionLineId));
+    return record.lines.filter((line) => all.has(String(line._id)));
+  }
+
+  // Nothing may still be on the way for a line that is given up.
+  async #requireFree(record, lines, session) {
+    const ids = lines.map((line) => line._id);
+    const has = (list, line) => list.some((entry) => String(entry.requisitionLineId) === String(line._id));
+    const order = await this.#orders
+      .findOne({ requisitionId: record._id, status: { $in: ACTIVE_ORDER_STATUSES }, 'lines.requisitionLineId': { $in: ids } })
+      .session(session)
+      .lean();
+    if (order) {
+      const taken = lines.find((line) => has(order.lines, line));
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', `${taken.material.name} is on purchase order ${order.number}.`);
+    }
+    const open = await this.#rfqs
+      .findOne({ requisitionId: record._id, status: { $in: OPEN_RFQ_STATUSES }, 'lines.requisitionLineId': { $in: ids } })
+      .session(session)
+      .lean();
+    if (open) {
+      const taken = lines.find((line) => has(open.lines, line));
+      throw new ConflictError(
+        'HAS_DEPENDENT_RECORDS',
+        `${taken.material.name} is in ${open.number}, which is still open. Close or cancel it first.`,
+      );
+    }
+  }
+
+  // PARTLY_ORDERED: give up lines that will not be bought from this requisition (D153).
+  // What they still claim goes back to the shortage, once. It is finishing existing work, so
+  // a project on hold and inactive records do not block it.
+  async #releaseLines(actor, id, { version, reason, lineIds }, requestId, session) {
+    // A release always writes this record, and so do an order, a request for quotation, a
+    // selection and the closing of the site request: of two at once, one sees the other.
+    const record = await readRecord(this.#requisitions, id, session);
+    const chosen = record.lines.filter((line) => lineIds.includes(String(line._id)) && !line.releasedAt);
+    const lines =
+      chosen.length === lineIds.length ? await this.#withTheirQuotations(record, lineIds, session) : null;
+    const given = new Set((lines ?? []).map((line) => String(line._id)));
+    const after = record.lines.map((line) => (given.has(String(line._id)) ? { ...line, releasedAt: new Date() } : line));
+    const action = lines && orderedStatus(after) === 'ORDERED' ? 'releaseRest' : 'release';
+    const changes = await this.#status.apply({
+      action,
+      actor,
+      record,
+      version,
+      reason,
+      requestId,
+      session,
+      save: async (values) => {
+        if (!lines) throw fieldError('lineIds', 'Choose lines of this requisition that were not released.');
+        await this.#requireFree(record, lines, session);
+        for (const line of lines) {
+          Object.assign(line, { releasedAt: new Date(), releasedBy: actor.id, releaseReason: reason.trim() });
+        }
+        await this.#release({ lines }, session);
+        const result = await this.#requisitions.updateOne(
+          { _id: record._id, version: record.version },
+          { ...values, lines: record.lines },
+          { session },
+        );
+        if (result.matchedCount !== 1) throw stale();
+      },
+    });
+    return { ...record, ...changes };
+  }
+
   #entry(actor, action, id, requestId) {
     return { userId: actor.id, action: `requisition.${action}`, recordType: 'requisition', recordId: id, requestId };
   }
@@ -403,7 +487,7 @@ export class RequisitionActions {
     );
   }
 
-  // submit, reject, cancel. The Idempotency-Key gives a repeated request the first answer,
+  // submit, reject, cancel, release. The Idempotency-Key gives a repeated request the first answer,
   // after checking access again (D115).
   async changeStatus(actor, id, action, input, requestId, repeat) {
     const found = await readRecord(this.#requisitions, id);
@@ -411,7 +495,11 @@ export class RequisitionActions {
     await access(actor);
     return logged(this.#audit, this.#entry(actor, action, id, requestId), () =>
       this.#repeats.run(repeat, { access }, async (session) =>
-        brief(await this.#step(action, actor, id, input, requestId, session)),
+        brief(
+          action === 'release'
+            ? await this.#releaseLines(actor, id, input, requestId, session)
+            : await this.#step(action, actor, id, input, requestId, session),
+        ),
       ),
     );
   }

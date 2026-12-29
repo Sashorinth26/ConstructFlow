@@ -83,6 +83,7 @@ The server adds the material, unit, warehouse, number and status by itself.
 | `POST /requisitions/:id/approve` | `procurement.requisition.approve` |  | SUBMITTED to APPROVED |
 | `POST /requisitions/:id/reject` | `procurement.requisition.approve` | reason | SUBMITTED to DRAFT. Key |
 | `POST /requisitions/:id/cancel` | `procurement.requisition.approve` | reason | DRAFT, APPROVED to CANCELLED. Key |
+| `POST /requisitions/:id/release` | `procurement.requisition.approve` | lineIds, reason | PARTLY_ORDERED: give up lines that are not ordered (D153). Key |
 
 **M1.3**
 
@@ -128,7 +129,7 @@ The server adds the material, unit, warehouse, number and status by itself.
 | `POST /purchase-orders/:id/reject` | `procurement.order.approve` | reason | SUBMITTED to DRAFT |
 | `POST /purchase-orders/:id/issue` | `procurement.order.issue` |  | APPROVED to ISSUED. Key |
 | `POST /purchase-orders/:id/close-short` | `procurement.order.close` | lineIds, reason | ISSUED, PARTLY_RECEIVED to CLOSED_SHORT. Key |
-| `POST /purchase-orders/:id/cancel` | `procurement.order.close` | reason | DRAFT, APPROVED, ISSUED to CANCELLED. Key |
+| `POST /purchase-orders/:id/cancel` | `procurement.order.close` | reason | DRAFT, APPROVED, ISSUED to CANCELLED. Refused once a line was closed short (D152). Key |
 | `GET /purchase-orders/:id/pdf` | `procurement.order.read` |  | Print |
 
 **M1.6**
@@ -562,7 +563,7 @@ Rules for all of them:
 | `RequestRecords.addDispatched(lineId, quantity, session)`, `removeDispatched` | Open quantity | `EXCEEDS_REQUEST`, `DISCREPANCY_OPEN` | M2 |
 | `RequestRecords.addReceived(lineId, quantity, session)`, `removeReceived` | Open quantity | `EXCEEDS_REQUEST` | M3 |
 | `RequestRecords.addLost(lineId, quantity, session)`, `removeLost`, `addBroughtBack`, `removeBroughtBack` | Open quantity. If the request is closed, a quantity that comes back is added to `closedQuantity` and never becomes a shortage (D58) | | M2 |
-| `RequestRecords.setExpectedPrice(lineId, cents, session)` | | | M1 |
+| `RequestRecords.setExpectedPrice(lineId, cents, session)` | Not called today. Issuing an order does **not** call it: the budget position prices the ordered quantity from `OrderRecords.getOrderedPrices` (D154) | | |
 | `RequestRecords.getCommitted(projectId, session)` | Undelivered quantity x expected price | | M4 |
 | `SiteStockRecords.receive / use / waste / sendBack(event, session)` | New site balance | `INSUFFICIENT_STOCK` | M3 |
 | `SiteReturnRecords.markReceived(returnId, session)`, `undoReceived` | Return details | `WRONG_STATUS` | M2 |

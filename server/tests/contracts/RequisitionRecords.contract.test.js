@@ -78,6 +78,7 @@ describe.each(implementations)('RequisitionRecords (%s)', (_name, make) => {
         refill(8000, { warehouseId: ELSEWHERE }),
         refill(16_000, { materialId: SAND }),
         bought(32_000, { status: 'APPROVED' }),
+        refill(64_000, { status: 'PARTLY_ORDERED', releasedAt: new Date('2026-12-29') }),
       ],
     });
     expect(await service.getUnorderedRefill(WAREHOUSE, CEMENT)).toEqual({ unorderedQuantity: 90_000 });

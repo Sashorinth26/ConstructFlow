@@ -74,7 +74,7 @@ export function RfqForm({ record, chosen = '', error, saving, onSave, onDirty })
     for (const line of other.lines) taken.set(line.requisitionLineId, other.number);
   }
   const requisitionLines = requisition.data?.lines ?? [];
-  const free = requisitionLines.filter((line) => !taken.has(line.id));
+  const free = requisitionLines.filter((line) => !taken.has(line.id) && !line.released);
 
   // A newly chosen requisition starts with every free line ticked.
   const filled = useRef(record?.requisitionId ?? '');

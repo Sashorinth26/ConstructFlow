@@ -372,6 +372,8 @@ sequenceDiagram
 
 **Supplier quotations (M1.4, pull request 17)** add no connection method either. Selecting asks `ProjectRecords.lockActiveSite`, `StockRecords.lockWarehouse` and `MaterialRecords.requireActive` inside its transaction. Two shared parts changed: `Money.lessPercent` (M4 guide, 1.3) calculates a discount, and `AuditRedactor` now also removes quotation prices and the typed reason from audit entries for a reader without `procurement.quotation.read` (`server/src/modules/procurement/reports/quotationAuditRule.js`).
 
+**Releasing requisition lines (D153, on `m1/purchase-orders`)** uses no new connection method: it calls `RequestRecords.removeRequisitioned` for what a released line still claims, in the same transaction.
+
 ### I3 Issue a purchase order
 
 ```mermaid

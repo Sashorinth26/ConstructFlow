@@ -108,7 +108,7 @@ export function OrderNewPage() {
 
   // The server refuses a second order anyway; this only leaves out what is known to have one.
   const has = new Set(ordered.data.items.filter((o) => o.status !== 'CANCELLED').map((o) => o.quotationId));
-  const open = selected.data.items.filter((q) => !q.requisitionCancelled && !has.has(q.id));
+  const open = selected.data.items.filter((q) => !q.requisitionCancelled && !q.released && !has.has(q.id));
   const quotation = chosen.data;
   return (
     <>
@@ -268,7 +268,10 @@ export function OrderDetailPage() {
         )}
         {status === 'APPROVED' && may('issue') && !order.requestClosed &&
           button(order.quotationExpired ? 'issueExpired' : 'issue', 'Issue', primaryButton)}
-        {may('close') && !editing && ['DRAFT', 'APPROVED', 'ISSUED'].includes(status) && button('cancel', 'Cancel order')}
+        {may('close') && !editing && ['DRAFT', 'APPROVED', 'ISSUED'].includes(status) &&
+          // After a line was closed short, the rest is closed short too, never cancelled.
+          order.lines.every((line) => Number(line.closed) === 0) &&
+          button('cancel', 'Cancel order')}
       </div>
       <div className="mb-4 space-y-2 empty:hidden">
         {order.requestClosed && (

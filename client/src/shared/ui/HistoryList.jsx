@@ -29,6 +29,8 @@ const ACTIONS = {
   closeShort: 'Closed short',
   closeIssuedLines: 'Lines closed short',
   closeReceivingLines: 'Lines closed short',
+  release: 'Lines released',
+  releaseRest: 'Lines released',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 

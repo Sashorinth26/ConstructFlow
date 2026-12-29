@@ -18,8 +18,13 @@ const line = new mongoose.Schema(
     claimedQuantity: running,
     // True once its site request is closed (D58).
     allocationEnded: { type: Boolean, default: false },
-    // Set by purchase orders, which are not built.
+    // Set by purchase orders: added at issue, taken back at cancel.
     orderedQuantity: running,
+    // Given up by the procurement manager while not ordered (D153). Never asked for,
+    // selected or ordered again. Not allocationEnded, which means the site request is closed.
+    releasedAt: Date,
+    releasedBy: ObjectId,
+    releaseReason: String,
   },
   { strict: 'throw' },
 );

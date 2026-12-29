@@ -23,7 +23,7 @@ export function QuotationOrder({ quotation, user }) {
       </p>
     );
   }
-  if (quotation.requisitionCancelled || !can(user.roles, 'procurement.order.prepare')) return null;
+  if (quotation.requisitionCancelled || quotation.released || !can(user.roles, 'procurement.order.prepare')) return null;
   return (
     <p>
       <Link to={`/purchase-orders/new?quotation=${quotation.id}`} className="font-semibold text-positive underline">

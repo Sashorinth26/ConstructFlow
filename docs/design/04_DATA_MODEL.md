@@ -437,7 +437,7 @@ Unique and search indexes: code.
 | requiredDate | date |
 | status | status |
 | approval | by, time, reason |
-| **lines** | siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; quantity; claimedQuantity, active allocation for the site request (D57); allocationEnded, true once the site request is closed (D58); orderedQuantity |
+| **lines** | siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; quantity; claimedQuantity, active allocation for the site request (D57); allocationEnded, true once the site request is closed (D58); orderedQuantity; releasedAt, releasedBy, releaseReason, when the line was given up (D153) |
 
 Unique and search indexes: number; status + warehouse.
 

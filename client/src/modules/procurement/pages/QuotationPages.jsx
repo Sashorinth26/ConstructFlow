@@ -184,6 +184,9 @@ export function QuotationDetailPage() {
         {status === 'SELECTED' && quotation.requisitionCancelled && (
           <Alert tone="warning">The requisition is cancelled, so this quotation can never become an order.</Alert>
         )}
+        {status === 'SELECTED' && quotation.released && (
+          <Alert tone="warning">A line was released from the requisition, so this quotation cannot be ordered.</Alert>
+        )}
         {steps.saved && <Alert tone="positive">{steps.saved}</Alert>}
         {steps.error && !editing && <ErrorState error={steps.error} />}
       </div>

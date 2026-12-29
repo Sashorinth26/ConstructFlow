@@ -676,6 +676,358 @@ describe('cancelling and closing short', () => {
   });
 });
 
+// Cement and sand for the site: 200 bags asked with 80 reserved, so 120 to buy, and 5 m3 of
+// sand with 1 reserved. One selected quotation for both lines.
+const twoLineSite = async () => {
+  const source = {
+    sourceType: 'OPENING_STOCK', sourceId: new mongoose.Types.ObjectId(), sourceLineId: new mongoose.Types.ObjectId(),
+    materialId: sand.id, quantity: 1000,
+  };
+  await app.connection.transaction(async (session) => {
+    await app.services.stockRecords.receive({ ...source, warehouseId: central.id, userId: admin.id }, session);
+    await app.services.costing.record(
+      {
+        ...source, type: 'OPENING_STOCK', from: { type: 'OPENING', id: central.id },
+        to: { type: 'WAREHOUSE', id: central.id }, unitCostCents: 100_000,
+      },
+      session,
+    );
+  });
+  await db('materialPlans').deleteMany({});
+  const both = await must(201, 'POST', '/material-plans', users.SE, {
+    siteId: site, lines: [cement, sand].map((material) => ({ phaseId: PHASE, materialId: material.id, quantity: '1000', wasteLimit: '5' })),
+  });
+  await step('materialPlans', '/material-plans', both, 'submit', users.SE);
+  await step('materialPlans', '/material-plans', both, 'approve', users.PJ);
+  const request = await must(201, 'POST', '/site-requests', users.SE, {
+    materialPlanId: both.id, warehouseId: central.id, priority: 'NORMAL', requiredDate: LATER,
+    lines: [{ planLineId: both.lines[0].id, quantity: '200' }, { planLineId: both.lines[1].id, quantity: '5' }],
+  });
+  await step('siteRequests', '/site-requests', request, 'submit', users.SE);
+  await step('siteRequests', '/site-requests', request, 'approve', users.PJ);
+  const buy = async (quantities) =>
+    approveRequisition(
+      await must(201, 'POST', '/requisitions', users.PO, {
+        sourceType: 'SITE_REQUEST', siteRequestId: request.id, requiredDate: LATER,
+        lines: quantities.map(([index, quantity]) => ({ siteRequestLineId: request.lines[index].id, quantity })),
+      }),
+    );
+  const requisition = await buy([[0, '120'], [1, '4']]);
+  return { request, requisition, buy, quotation: await selected(requisition) };
+};
+const cementOnOrder = async () =>
+  (await db('purchaseOrders').find({ status: { $ne: 'CANCELLED' } }).toArray())
+    .flatMap((made) => made.lines)
+    .filter((line) => String(line.materialId) === cement.id)
+    .reduce((sum, line) => sum + line.orderedQuantity - line.closedQuantity, 0);
+
+describe('an order with a line closed short', () => {
+  // The fault found at review: 240 bags on order for a need of 120.
+  it('cannot lead to the same goods being ordered twice', async () => {
+    const { buy, quotation } = await twoLineSite();
+    const first = await issued(quotation);
+    expect((await closeShort(first, [first.lines[0].id])).data.status).toBe('ISSUED');
+    const cancel = await move(first, 'cancel');
+    await issued(await selected(await buy([[0, '120']])));
+    // The old quotation, ordered and issued again if anything allows it.
+    const again = await createOrder(quotation);
+    if (again.status === 201) {
+      for (const action of ['submit', 'approve', 'issue']) await move(again.data, action);
+    }
+    expect(await cementOnOrder()).toBe(120_000);
+    expect(cancel.error).toMatchObject({
+      code: 'HAS_DEPENDENT_RECORDS',
+      message: expect.stringContaining('Close the remaining lines short'),
+    });
+    expect((await closeShort(first, [first.lines[1].id])).data.status).toBe('CLOSED_SHORT');
+  });
+});
+
+describe('cancel after a close short', () => {
+  it('is refused for a refill order too', async () => {
+    const { quotation } = await refill();
+    const made = await issued(quotation);
+    expect((await closeShort(made, [made.lines[0].id])).data.status).toBe('ISSUED');
+    expect((await move(made, 'cancel')).error).toMatchObject({ code: 'HAS_DEPENDENT_RECORDS' });
+    expect(await status(made)).toBe('ISSUED');
+  });
+
+  it.each(['refill', 'site'])('closing one line at the same moment as cancelling: one of them (%s)', async (kind) => {
+    const { quotation } = kind === 'refill' ? await refill() : await twoLineSite();
+    const made = await issued(quotation);
+    const inside = during(AuditService.prototype, 'write', (entry) => entry.action === 'purchaseOrder.closeIssuedLines', () =>
+      move(made, 'cancel'),
+    );
+    const close = await closeShort(made, [made.lines[0].id]);
+    expect([close.status === 200, inside.answer.status === 200].filter(Boolean), inside.answer.text).toHaveLength(1);
+    const found = await stored(made);
+    expect(found.status === 'CANCELLED' && found.lines.some((line) => line.closedQuantity > 0)).toBe(false);
+  });
+});
+
+describe('a requisition line that no longer holds its full claim', () => {
+  it('cannot be ordered: create, submit, approve and issue', async () => {
+    const { requisition, quotation } = await siteOrderable();
+    const claim = (quantity) =>
+      db('requisitions').updateOne({ _id: oid(requisition.id) }, { $set: { 'lines.0.claimedQuantity': quantity } });
+    const refused = (answer) =>
+      expect(answer.error).toMatchObject({ code: 'WRONG_STATUS', message: expect.stringContaining('full quantity') });
+    await claim(119_000);
+    refused(await createOrder(quotation));
+    await claim(120_000);
+    const made = await order(quotation);
+    for (const action of ['submit', 'approve', 'issue']) {
+      await claim(119_000);
+      refused(await move(made, action));
+      await claim(120_000);
+      await moved(made, action);
+    }
+  });
+});
+
+describe('releasing lines of a partly ordered requisition (D153)', () => {
+  // Cement (200 asked, 120 to buy) is ordered; sand (4 m3 to buy) is not.
+  const partly = async () => {
+    const made = await twoLineSite();
+    const cementOnly = { ...made.requisition, lines: [made.requisition.lines[0]] };
+    const sandOnly = { ...made.requisition, lines: [made.requisition.lines[1]] };
+    await set('quotations', made.quotation.id, { status: 'NOT_SELECTED' });
+    await db('rfqs').updateMany({}, { $set: { status: 'CANCELLED' } });
+    const firstOrder = await issued(await selected(cementOnly));
+    return { ...made, sandOnly, first: firstOrder };
+  };
+  const release = async (requisition, indexes, more = {}, as = users.PM, key = newKey()) =>
+    send(
+      'POST',
+      `/requisitions/${requisition.id}/release`,
+      as,
+      {
+        version: await version('requisitions', requisition.id),
+        reason: 'Not needed now',
+        lineIds: indexes.map((index) => requisition.lines[index].id),
+        ...more,
+      },
+      { 'idempotency-key': key },
+    );
+  const sandOf = async (request) => (await one('siteRequests', request.id)).lines[1];
+  const lines = async (requisition) => (await requisitionDoc(requisition)).lines;
+  const askSand = (requisition) =>
+    send('POST', '/rfqs', users.PO, {
+      requisitionId: requisition.id, supplierIds: [lanka.id], dueDate: LATER, lineIds: [requisition.lines[1].id],
+    });
+
+  it('gives back what is claimed, once, and the requisition becomes ordered', async () => {
+    const { request, requisition, buy } = await partly();
+    expect(await sandOf(request)).toMatchObject({ requisitionedQuantity: 4000 });
+    const key = newKey();
+    const seen = await version('requisitions', requisition.id);
+    const body = { version: seen, reason: 'Found elsewhere', lineIds: [requisition.lines[1].id] };
+    const post = () => send('POST', `/requisitions/${requisition.id}/release`, users.PM, body, { 'idempotency-key': key });
+    const first = await post();
+    expect(first.data, first.text).toEqual({ id: requisition.id, status: 'ORDERED', version: seen + 1 });
+    expect((await post()).data).toEqual(first.data);
+    expect(await audits('requisition.releaseRest')).toBe(1);
+    expect(await sandOf(request)).toMatchObject({ requisitionedQuantity: 0 });
+    expect((await lines(requisition))[1]).toMatchObject({
+      claimedQuantity: 0, releaseReason: 'Found elsewhere', releasedBy: oid(users.PM.id), allocationEnded: false,
+    });
+    const seenBy = await must(200, 'GET', `/requisitions/${requisition.id}`, users.PM);
+    expect(seenBy.lines[1].released).toMatchObject({ reason: 'Found elsewhere' });
+    expect(seenBy.lines[0].released).toBeNull();
+    // Needed again only through a new requisition.
+    expect((await askSand(requisition)).status).toBe(409);
+    await buy([[1, '4']]);
+    expect(await sandOf(request)).toMatchObject({ requisitionedQuantity: 4000 });
+  });
+
+  it('never releases a line a second time', async () => {
+    const requisition = await approveRequisition(
+      await must(201, 'POST', '/requisitions', users.PO, {
+        sourceType: 'REPLENISHMENT', warehouseId: central.id, requiredDate: LATER,
+        lines: [{ materialId: cement.id, quantity: '2' }, { materialId: sand.id, quantity: '2' }],
+      }),
+    );
+    // A third line, so that the requisition stays partly ordered after one release.
+    const found = await requisitionDoc(requisition);
+    const third = { ...found.lines[1], _id: new mongoose.Types.ObjectId(), materialId: new mongoose.Types.ObjectId() };
+    await db('requisitions').updateOne({ _id: found._id }, { $push: { lines: third } });
+    await issued(await selected({ ...requisition, lines: [requisition.lines[0]] }));
+    expect((await release(requisition, [1], { reason: 'First' })).data.status).toBe('PARTLY_ORDERED');
+    expect((await release(requisition, [1], { reason: 'Second' })).status).toBe(422);
+    expect((await lines(requisition))[1].releaseReason).toBe('First');
+  });
+
+  it('releases only while partly ordered', async () => {
+    const { requisition, first } = await partly();
+    await moved(first, 'cancel');
+    expect((await release(requisition, [1])).error.code).toBe('WRONG_STATUS');
+    const { requisition: whole } = await refill();
+    expect((await release(whole, [1])).error.code).toBe('WRONG_STATUS');
+    expect((await lines(whole))[1].releasedAt).toBeUndefined();
+  });
+
+  it('keeps released lines released and the status right when the order is cancelled', async () => {
+    const { request, requisition, first } = await partly();
+    expect((await release(requisition, [1])).status).toBe(200);
+    await moved(first, 'cancel');
+    expect(await requisitionDoc(requisition)).toMatchObject({ status: 'APPROVED' });
+    expect((await lines(requisition))[1].releasedAt).toBeInstanceOf(Date);
+    expect((await askSand(requisition)).status).toBe(409);
+    expect((await cancelRequisition(requisition)).status).toBe(200);
+    expect(await sandOf(request)).toMatchObject({ requisitionedQuantity: 0 });
+    expect(await requestLine(request)).toMatchObject({ requisitionedQuantity: 0 });
+  });
+
+  it('releases every line of a selected quotation together, and it is never ordered', async () => {
+    const requisition = await approveRequisition(
+      await must(201, 'POST', '/requisitions', users.PO, {
+        sourceType: 'REPLENISHMENT', warehouseId: central.id, requiredDate: LATER,
+        lines: [{ materialId: cement.id, quantity: '2' }, { materialId: sand.id, quantity: '2' }],
+      }),
+    );
+    const third = await must(201, 'POST', '/materials', users.WM, { name: 'Gravel', category: 'AGGREGATES', unit: 'M3', decimals: 2 });
+    await db('requisitions').updateOne(
+      { _id: oid(requisition.id) },
+      { $push: { lines: { _id: new mongoose.Types.ObjectId(), materialId: oid(third.id), material: { code: third.code, name: 'Gravel', unit: 'M3', decimals: 2 }, quantity: 2000, claimedQuantity: 0, allocationEnded: false, orderedQuantity: 0 } } },
+    );
+    const whole = await must(200, 'GET', `/requisitions/${requisition.id}`, users.PM);
+    const gravelOrder = await issued(await selected({ ...whole, lines: [whole.lines[2]] }));
+    const both = await selected({ ...whole, lines: [whole.lines[0], whole.lines[1]] });
+    expect((await release(whole, [0])).data.status).toBe('ORDERED');
+    expect((await lines(whole)).map((line) => Boolean(line.releasedAt))).toEqual([true, true, false]);
+    // With the other order cancelled the requisition can be bought again: only the release refuses.
+    await moved(gravelOrder, 'cancel');
+    expect((await requisitionDoc(whole)).status).toBe('APPROVED');
+    expect((await createOrder(both)).error).toMatchObject({ code: 'WRONG_STATUS', message: expect.stringContaining('released') });
+    expect((await must(200, 'GET', `/quotations/${both.id}`, users.PO)).released).toBe(true);
+    expect(await app.services.requisitionRecords.getUnorderedRefill(central.id, cement.id)).toEqual({ unorderedQuantity: 0 });
+  });
+
+  it('is refused for a line with an order or an open request, naming it', async () => {
+    const { requisition, first } = await partly();
+    expect((await release(requisition, [0])).error.message).toContain(first.number);
+    const rfq = await must(201, 'POST', '/rfqs', users.PO, {
+      requisitionId: requisition.id, supplierIds: [lanka.id], dueDate: LATER, lineIds: [requisition.lines[1].id],
+    });
+    const answer = await release(requisition, [1]);
+    expect([answer.status, answer.error.code]).toEqual([409, 'HAS_DEPENDENT_RECORDS']);
+    expect(answer.error.message).toContain(rfq.number);
+    expect((await lines(requisition))[1]).toMatchObject({ claimedQuantity: 4000 });
+  });
+
+  it('refuses a selection from a closed request for quotation after the release', async () => {
+    const { requisition, first } = await partly();
+    const rfq = await must(201, 'POST', '/rfqs', users.PO, {
+      requisitionId: requisition.id, supplierIds: [lanka.id], dueDate: LATER, lineIds: [requisition.lines[1].id],
+    });
+    await must(200, 'POST', `/rfqs/${rfq.id}/send`, users.PO, { version: await version('rfqs', rfq.id) });
+    const quotation = await must(201, 'POST', '/quotations', users.PO, {
+      rfqId: rfq.id, supplierId: lanka.id, validUntil: LATER, deliveryDays: 3, deliveryCharge: '0',
+      lines: rfq.lines.map((line) => ({ rfqLineId: line.id, unitPrice: '10', discount: '0' })),
+    });
+    await step('quotations', '/quotations', quotation, 'record', users.PO);
+    await must(200, 'POST', `/rfqs/${rfq.id}/close`, users.PO, { version: await version('rfqs', rfq.id), reason: 'Late' });
+    expect((await release(requisition, [1])).status).toBe(200);
+    await moved(first, 'cancel');
+    const answer = await keyed('quotations', '/quotations', quotation, 'select', users.PO);
+    expect(answer.error).toMatchObject({ code: 'WRONG_STATUS', message: expect.stringContaining('released') });
+  });
+
+  it('is allowed on hold and with inactive records, and for a closed request gives nothing back', async () => {
+    const { request, requisition } = await partly();
+    await set('projects', mine.id, { status: 'ON_HOLD' });
+    await set('materials', sand.id, { active: false });
+    await set('warehouses', central.id, { active: false });
+    expect((await closeRequest(request)).status).toBe(200);
+    expect((await release(requisition, [1])).status).toBe(200);
+    expect(await sandOf(request)).toMatchObject({ requisitionedQuantity: 0 });
+  });
+
+  it('needs the manager, a reason, the version, a key and known lines', async () => {
+    const { requisition } = await partly();
+    for (const role of ['PO', 'SK', 'WM', 'SE', 'PJ', 'PJ2', 'FO', 'FM', 'AD', 'AU']) {
+      expect((await release(requisition, [1], {}, users[role])).status, role).toBe(403);
+    }
+    for (const more of [{ reason: ' ' }, { lineIds: [] }, { lineIds: [lanka.id] }, { quantity: '1' }]) {
+      expect((await release(requisition, [1], more)).status, JSON.stringify(more)).toBe(422);
+    }
+    expect((await release(requisition, [1], { version: 1 })).error.code).toBe('OLD_VERSION');
+    const body = { version: 1, reason: 'r', lineIds: [requisition.lines[1].id] };
+    const noKey = await send('POST', `/requisitions/${requisition.id}/release`, users.PM, body);
+    expect(noKey.error.fieldErrors).toMatchObject([{ field: 'Idempotency-Key' }]);
+    expect((await lines(requisition))[1].releasedAt).toBeUndefined();
+    const key = newKey();
+    const seen = await version('requisitions', requisition.id);
+    expect((await release(requisition, [1], { version: seen }, users.BOTH, key)).status).toBe(200);
+    // The saved answer is given again only while the user may still do it (D115).
+    await set('users', users.BOTH.id, { roles: ['SK'] });
+    try {
+      expect((await release(requisition, [1], { version: seen }, users.BOTH, key)).status).toBe(403);
+    } finally {
+      await set('users', users.BOTH.id, { roles: ['PO', 'PM'] });
+    }
+  });
+
+  it('changes nothing when the last step fails', async () => {
+    const { request, requisition } = await partly();
+    const real = AuditService.prototype.write;
+    vi.spyOn(AuditService.prototype, 'write').mockImplementation(async function (entry, session) {
+      if (entry.action.startsWith('requisition.release')) throw new Error('broken');
+      return real.call(this, entry, session);
+    });
+    const before = await lines(requisition);
+    expect((await release(requisition, [1])).status).toBe(500);
+    expect(await lines(requisition)).toEqual(before);
+    expect(await sandOf(request)).toMatchObject({ requisitionedQuantity: 4000 });
+  });
+
+  // The release happens in the middle of the other action: never both.
+  const inTheMiddle = (action) => during(AuditService.prototype, 'write', (entry) => entry.action === action.name, action.run);
+
+  it('at the same moment as creating an order: one of them', async () => {
+    const { requisition, sandOnly } = await partly();
+    const quotation = await selected(sandOnly);
+    const inside = inTheMiddle({ name: 'purchaseOrder.create', run: () => release(requisition, [1]) });
+    const made = await createOrder(quotation);
+    expect([made.status === 201, inside.answer.status === 200].filter(Boolean), inside.answer.text).toHaveLength(1);
+  });
+
+  it('at the same moment as creating a request for quotation: one of them', async () => {
+    const { requisition } = await partly();
+    const inside = inTheMiddle({ name: 'rfq.create', run: () => release(requisition, [1]) });
+    const made = await askSand(requisition);
+    expect([made.status === 201, inside.answer.status === 200].filter(Boolean), inside.answer.text).toHaveLength(1);
+  });
+
+  it('at the same moment as a selection: never a selection of a released line', async () => {
+    const { requisition } = await partly();
+    const rfq = await must(201, 'POST', '/rfqs', users.PO, {
+      requisitionId: requisition.id, supplierIds: [lanka.id], dueDate: LATER, lineIds: [requisition.lines[1].id],
+    });
+    await must(200, 'POST', `/rfqs/${rfq.id}/send`, users.PO, { version: await version('rfqs', rfq.id) });
+    const quotation = await must(201, 'POST', '/quotations', users.PO, {
+      rfqId: rfq.id, supplierId: lanka.id, validUntil: LATER, deliveryDays: 3, deliveryCharge: '0',
+      lines: rfq.lines.map((line) => ({ rfqLineId: line.id, unitPrice: '10', discount: '0' })),
+    });
+    await step('quotations', '/quotations', quotation, 'record', users.PO);
+    await must(200, 'POST', `/rfqs/${rfq.id}/close`, users.PO, { version: await version('rfqs', rfq.id), reason: 'Late' });
+    const inside = inTheMiddle({ name: 'quotation.select', run: () => release(requisition, [1]) });
+    const answer = await keyed('quotations', '/quotations', quotation, 'select', users.PO);
+    const released = Boolean((await lines(requisition))[1].releasedAt);
+    expect([answer.status === 200, released].filter(Boolean), `${answer.text} ${inside.answer.text}`).toHaveLength(1);
+  });
+
+  it('at the same moment as closing the site request: given back once', async () => {
+    const { request, requisition } = await partly();
+    const inside = inTheMiddle({ name: 'requisition.releaseRest', run: () => closeRequest(request) });
+    const answer = await release(requisition, [1]);
+    expect(answer.status === 200 || inside.answer.status === 200).toBe(true);
+    if (inside.answer.status !== 200) expect((await closeRequest(request)).status).toBe(200);
+    expect(await sandOf(request)).toMatchObject({ requisitionedQuantity: 0 });
+    expect((await lines(requisition))[1].claimedQuantity).toBe(0);
+  });
+});
+
 describe('new work and existing work (design/02)', () => {
   const blockers = {
     'a project on hold': () => set('projects', mine.id, { status: 'ON_HOLD' }),
@@ -838,13 +1190,15 @@ describe('who may do what, and who sees a price', () => {
     await moved(made, 'approve');
     await moved(made, 'issue', users.PO, { priceNote: 'secret-note' });
     expect((await closeShort(made, [made.lines[0].id])).status).toBe(200);
-    await moved(made, 'cancel', users.PM, { reason: 'secret-cancel' });
+    const second = await order((await refill()).quotation);
+    await moved(second, 'cancel', users.PM, { reason: 'secret-cancel' });
 
     const typed = ['cancel', 'closeIssuedLines', 'issue', 'reject'];
     const seen = await read(made, users.SK);
     expect(JSON.stringify(seen)).not.toMatch(/secret/);
     expect(seen.priceConfirmed).toMatchObject({ note: null });
-    expect(seen.history.filter((entry) => entry.reasonHidden).map((entry) => entry.action).sort()).toEqual(typed);
+    const given = [...seen.history, ...(await read(second, users.SK)).history].filter((entry) => entry.reasonHidden);
+    expect(given.map((entry) => entry.action).sort()).toEqual(typed);
     expect((await read(made)).history.some((entry) => entry.reasonHidden)).toBe(false);
 
     const log = async (as) => send('GET', '/audit-logs?recordType=purchaseOrder&pageSize=100', as);

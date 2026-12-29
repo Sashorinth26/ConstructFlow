@@ -14,12 +14,12 @@ Tests a person performs on the running system. Since D114 the user does them whe
 
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
-| M1 | 37 | 0 | 0 | 3 | 40 |
+| M1 | 39 | 0 | 0 | 3 | 42 |
 | M2 | 15 | 0 | 0 | 2 | 17 |
 | M3 | 30 | 0 | 0 | 2 | 32 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 108 | 0 | 0 | 9 | 117 |
+| All | 110 | 0 | 0 | 9 | 119 |
 
 ## Test users and sample data
 
@@ -1768,6 +1768,38 @@ Tests a person performs on the running system. Since D114 the user does them whe
 - Steps:
   1. At phone width open the list, the new order page and one order
 - Expected: Nothing runs off the screen and every button can be pressed.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-08: Cancel after closing a line short
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D152
+- Role: Procurement manager
+- Preconditions and data: An issued order with two lines.
+- Steps:
+  1. Close one line short
+  2. Look for Cancel order
+  3. Close the other line short
+- Expected: No Cancel button. Closing the second line ends the order as Closed short.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-09: Release requisition lines
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D153
+- Role: Procurement manager
+- Preconditions and data: A requisition with one line ordered and two not.
+- Steps:
+  1. Open the requisition, tick one unordered line, press Release lines, give a reason
+  2. Try to ask for the released line in a new RFQ
+  3. Cancel the order and open the requisition
+- Expected: The shortage gets the quantity back. The released line is shown with date and reason, cannot be asked for, and stays released after the cancel.
 - Actual result:
 - Status: Not Tested
 - Problems found:

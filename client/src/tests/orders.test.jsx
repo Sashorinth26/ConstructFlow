@@ -112,6 +112,60 @@ describe('purchase order pages', () => {
     expect(sent(requests)[0].headers['idempotency-key']).toBeTruthy();
   });
 
+  it('offers no cancel once a line was closed short', async () => {
+    const closed = { ...order(true).lines[0], id: hex('8'), closed: '50', outstanding: '0' };
+    fakeServer({
+      'GET /auth/me': as(['PM']),
+      [`GET /purchase-orders/${ORDER}`]: () => ok(order(true, { lines: [order(true).lines[0], closed] })),
+    });
+    openApp(`/purchase-orders/${ORDER}`);
+    expect(await screen.findByRole('button', { name: 'Close short' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).toBeNull();
+  });
+
+  it('releases the ticked lines of a partly ordered requisition, with a reason and a key', async () => {
+    const line = (id, name, ordered, released = null) => ({
+      id, material: { ...material, name }, quantity: '4', ordered, claimed: '0', shortage: null, released,
+    });
+    const requisition = {
+      id: hex('4'), number: 'REQ-2026-0001', sourceType: 'REPLENISHMENT', status: 'PARTLY_ORDERED', version: 3,
+      warehouseName: 'Central', requiredDate: '2030-01-10', requestClosed: false, submissionCount: 1,
+      youWorkedOnIt: false, returned: null, history: [],
+      lines: [line(hex('a'), 'Cement', '4'), line(hex('b'), 'Sand', '0')],
+    };
+    const requests = fakeServer({
+      'GET /auth/me': as(['PM']),
+      [`GET /requisitions/${hex('4')}`]: () => ok(requisition),
+      [`GET /purchase-orders?requisitionId=${hex('4')}&pageSize=100`]: () => ok([]),
+      [`GET /rfqs?requisitionId=${hex('4')}&pageSize=100`]: () => ok([]),
+      [`POST /requisitions/${hex('4')}/release`]: () => ok({ id: hex('4'), status: 'ORDERED', version: 4 }),
+    });
+    openApp(`/requisitions/${hex('4')}`);
+    expect((await screen.findByRole('button', { name: 'Release lines' })).disabled).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: /Cement/ })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Sand/ }));
+    await press('Release lines');
+    await userEvent.type(screen.getByLabelText('Reason'), 'Not needed');
+    await confirm('Release lines');
+    await waitFor(() => expect(sent(requests)).toHaveLength(1));
+    expect(sent(requests)[0].body).toEqual({ version: 3, reason: 'Not needed', lineIds: [hex('b')] });
+    expect(sent(requests)[0].headers['idempotency-key']).toBeTruthy();
+  });
+
+  it('offers no order for a quotation with a released line', async () => {
+    const quotation = {
+      id: QUOTATION, number: 'QT-2026-0001', requisitionCancelled: false, released: true,
+      supplier: { name: 'Lanka Cement' },
+    };
+    fakeServer({
+      'GET /auth/me': as(['PO']),
+      'GET /quotations?status=SELECTED&pageSize=100': () => ok([quotation]),
+      'GET /purchase-orders?pageSize=100': () => ok([]),
+    });
+    openApp('/purchase-orders/new');
+    expect(await screen.findByText('There is no selected quotation without an order.')).toBeTruthy();
+  });
+
   it('tells over budget, with the shortfall only when the server sends it', async () => {
     fakeServer({
       'GET /auth/me': as(['PO']),

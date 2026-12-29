@@ -5,7 +5,7 @@
 **Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock, budgets, material plans, site requests, requisitions, requests for quotation, supplier quotations, purchase orders (on a branch). No receiving, site use or payment feature
 **Coding allowed: YES.** Only the user changes this to YES
 **Manual review:** waits until the complete system is built (D114). Automated tests and GitHub checks continue
-**Next step:** review of the pull request for purchase orders (M1.5) from `m1/purchase-orders`. Not merged: the user approves every merge. Ask about F081 (free stock and shortages) before material issues are built. F070 stays open for the goods receipt part. F077 (one test failed once, cause not proven) is open
+**Next step:** review of pull request 18 (purchase orders, M1.5) again, after its review points were fixed (D152 to D154, F088). Not merged: the user approves every merge. Ask about F081 (free stock and shortages) before material issues are built. F070 stays open for the goods receipt part. F077 (one test failed once, cause not proven) is open
 
 ## Readiness
 

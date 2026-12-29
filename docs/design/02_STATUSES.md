@@ -63,8 +63,11 @@ Every status changes only through an action on the server. The browser never sen
 | SUBMITTED | approve | APPROVED | `procurement.requisition.approve` |
 | SUBMITTED | reject | DRAFT | `procurement.requisition.approve` |
 | DRAFT, APPROVED | cancel | CANCELLED | `procurement.requisition.approve` |
+| PARTLY_ORDERED | release lines | PARTLY_ORDERED or ORDERED | `procurement.requisition.approve` |
 
 Submitting takes the quantity from the open shortage of the site request. Rejecting it, or cancelling an APPROVED one, gives back exactly the `claimedQuantity` in the same transaction and sets it to 0 (D57). A DRAFT claims nothing, so cancelling it gives nothing back. APPROVED becomes PARTLY_ORDERED and ORDERED by itself. Cancel is refused once something is ordered.
+
+Releasing (D153) gives up lines that have no order that is not cancelled and no open RFQ; lines of one selected quotation go together. What they still claim goes back to the shortage once. A released line is never asked for, selected or ordered again. ORDERED means every line that was not released is ordered; cancelling orders moves the status back and released lines stay released. Releasing finishes existing work, so hold and inactive records do not block it.
 
 ### RFQ
 
@@ -97,7 +100,7 @@ The other RECORDED quotations become NOT_SELECTED and the RFQ is CLOSED, in the 
 | ISSUED, PARTLY_RECEIVED | close-short | CLOSED_SHORT | `procurement.order.close` |
 | DRAFT, APPROVED, ISSUED | cancel | CANCELLED | `procurement.order.close` |
 
-ISSUED becomes PARTLY_RECEIVED and RECEIVED by itself. Cancel is refused once something is accepted. Closing short makes the missing quantity a shortage of the site request again (D57), but only while that request is open. If the request was closed, the order stays open as an ordinary stock order (D58).
+ISSUED becomes PARTLY_RECEIVED and RECEIVED by itself. Cancel is refused once something is accepted, or once a line was closed short (D152). Closing short makes the missing quantity a shortage of the site request again (D57), but only while that request is open. If the request was closed, the order stays open as an ordinary stock order (D58).
 
 ### Supplier evaluation
 

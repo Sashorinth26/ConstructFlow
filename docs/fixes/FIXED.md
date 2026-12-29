@@ -193,6 +193,16 @@ Problems that were fixed and tested. Newest first.
 - Files changed: `server/src/modules/finance/records/BudgetRecords.js`, `server/src/modules/procurement/actions/OrderActions.js`, `server/src/modules/site/actions/SiteRequestActions.js`
 - Test that proves it: `server/tests/api/orders.test.js`, "tells the shortfall only to who may see the costs of the project (F080)"
 
+## F088: The same goods could be ordered twice
+
+- Found: review of pull request 18 (user), before merge. Never on `main`.
+- Fixed on: 2026-12-29 (on `m1/purchase-orders`)
+- Module: M1 orders
+- Cause: closing one line short released its claim, but the order stayed ISSUED and could still be cancelled. Cancelling freed the whole quotation, the closed line included, although that quantity had meanwhile been bought again. Result: 240 bags on order for a need of 120, and the budget did not count the extra bags.
+- Fix: D152. Cancel is refused once any line was closed short, and the page does not offer it. Creating, submitting, approving and issuing also need every line of a site order to still hold its full claim.
+- Files changed: `server/src/modules/procurement/actions/OrderActions.js`, `client/src/modules/procurement/pages/OrderPages.jsx`
+- Test that proves it: `server/tests/api/orders.test.js`, "cannot lead to the same goods being ordered twice" (failed before the fix with 240000 instead of 120000), "is refused for a refill order too", "closing one line at the same moment as cancelling", "cannot be ordered: create, submit, approve and issue"
+
 ## Entry format
 
 ```
