@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:52` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:54` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -593,6 +593,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 - It calls: `BudgetRecords.checkAndHold` (M4), `CostingService.getExpectedPrice` (M4), `StockRecords.reserve` and `release` (M2). `RequisitionRecords.endClaims` (M1) at close.
 - It is called by: M1 and M2 use `RequestRecords.getLine`, `RequestRecords.addRequisitioned`, `RequestRecords.addDispatched`. M1 requests for quotation use `getLine` when sent (on `m1/rfqs`).
+- With purchase orders (M1.5, on `m1/purchase-orders`): `getCommitted` also takes the order prices of what issued orders still have to deliver, and M1 calls `removeRequisitioned` when an order is closed short.
 
 **Transaction.** Request, reservation, budget check and audit together. If one part fails, everything is cancelled.
 
@@ -611,8 +612,8 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Give back | `#releasePlan`, `server/src/modules/site/actions/SiteRequestActions.js:329` | Return, cancel and close. Never more than the line still holds |
 | Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:391` | The expected price of each line, or the typed estimate |
 | Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:414` | Budget, price, reservation, shortage and audit entry, or nothing |
-| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:450` | Ends the claims of requisitions and releases the reservation, once |
-| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:155` | Undelivered quantity times expected price |
+| Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:464` | Ends the claims of requisitions and releases the reservation, once |
+| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:157` | Undelivered quantity times expected price |
 
 **Who sees a price.** Only a role with `finance.cost.read` that also covers this request (D121). A site engineer, storekeeper or warehouse manager gets no price from any address. A site engineer of project A who is also project manager of project B sees prices on B only. The budget left needs `finance.budget.read` in the same way. Each is asked with `ScopeService.allows`.
 
@@ -1046,7 +1047,7 @@ Full details of each connection are in `MASTER_SYSTEM_GUIDE.md`, section 9.
 | ID | Action | Started by | Your method that runs |
 |---|---|---|---|
 | I2 | Create a requisition from a shortage | M1 | `RequestRecords.getLine`, `RequestRecords.addRequisitioned` |
-| I3 | Issue a purchase order | M1 | `RequestRecords.setExpectedPrice` |
+| I3 | Issue a purchase order | M1 | `RequestRecords.getCommitted` |
 | I4 | Post a goods receipt | M2 | `RequestRecords.removeRequisitioned`, `RequestRecords.addReserved` |
 | I5 | Reverse a goods receipt | M2 | `RequestRecords.removeReserved`, `RequestRecords.addRequisitioned` |
 | I6 | Dispatch material to a site | M2 | `RequestRecords.addDispatched` |

@@ -1,11 +1,11 @@
 # Project status
 
-**Updated:** 2026-12-28
-**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels, the stock value report and project budgets (without overrides) are Implemented (pull requests 1 to 14, with material plans and site requests). Purchase requisitions are Implemented (pull request 15, merged as `4b24eef`, checks on `main` passed). Requests for quotation are Implemented (pull request 16, merged as `a5937b0`, checks on `main` passed). Supplier quotations and their comparison are built on `m1/quotations`, not merged. **Closing a site is only partly checked** (F058, F060 to F062, D97)
-**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock, budgets, material plans, site requests, requisitions, requests for quotation, supplier quotations (on a branch). No order, receiving, site use or payment feature
+**Updated:** 2026-12-29
+**Current phase:** Phase 2. F1 to F16, F036, F037, IC1, users, materials, warehouses, projects, sites, phases, suppliers, opening stock, stock levels, the stock value report and project budgets (without overrides) are Implemented (pull requests 1 to 14, with material plans and site requests). Purchase requisitions are Implemented (pull request 15, merged as `4b24eef`, checks on `main` passed). Requests for quotation are Implemented (pull request 16, merged as `a5937b0`, checks on `main` passed). Supplier quotations and their comparison are Implemented (pull request 17, merged as `c6dea89`, checks on `main` passed). Purchase orders are built on `m1/purchase-orders`, not merged. **Closing a site is only partly checked** (F058, F060 to F062, D97)
+**Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock, budgets, material plans, site requests, requisitions, requests for quotation, supplier quotations, purchase orders (on a branch). No receiving, site use or payment feature
 **Coding allowed: YES.** Only the user changes this to YES
 **Manual review:** waits until the complete system is built (D114). Automated tests and GitHub checks continue
-**Next step:** review of the pull request for supplier quotations (M1.4) from `m1/quotations`. Not merged: the user approves every merge. Ask about F081 (free stock and shortages) before material issues are built. F077 (one test failed once, cause not proven) is open
+**Next step:** review of pull request 18 (purchase orders, M1.5) again, after its review points were fixed (D152 to D154, F088). Not merged: the user approves every merge. Ask about F081 (free stock and shortages) before material issues are built. F070 stays open for the goods receipt part. F077 (one test failed once, cause not proven) is open
 
 ## Readiness
 
@@ -47,7 +47,7 @@
 | 0 Finish the design | Done |
 | 1 Foundation | Done: F1 to F16 and IC1 |
 | 2 Master data and one thin flow | In progress: users, materials, warehouses, projects, sites, suppliers and opening stock done; budgets done; material plans and site requests done (pull request 14); requisitions done (pull request 15) |
-| 3 Request to purchase order | Started: requests for quotation merged; quotations in a pull request; purchase orders not built |
+| 3 Request to purchase order | Requests for quotation and quotations merged; purchase orders in a pull request |
 | 4 Receive, issue and use | Not started |
 | 5 Invoice, payment and corrections | Not started |
 | 6 Complete the 26 groups | Not started |

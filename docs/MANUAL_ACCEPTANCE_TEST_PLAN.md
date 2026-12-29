@@ -14,12 +14,12 @@ Tests a person performs on the running system. Since D114 the user does them whe
 
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
-| M1 | 30 | 0 | 0 | 3 | 33 |
+| M1 | 39 | 0 | 0 | 3 | 42 |
 | M2 | 15 | 0 | 0 | 2 | 17 |
 | M3 | 30 | 0 | 0 | 2 | 32 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 101 | 0 | 0 | 9 | 110 |
+| All | 110 | 0 | 0 | 9 | 119 |
 
 ## Test users and sample data
 
@@ -1660,6 +1660,146 @@ Tests a person performs on the running system. Since D114 the user does them whe
   1. At phone width add a quotation and record it
   2. Read the comparison and select
 - Expected: Nothing needs sideways scrolling; every value has its label; buttons can be pressed.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+## Purchase orders (M1)
+
+### MT-PO-01: Create, approve and issue a site order (IC3)
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D57, D148 to D150
+- Role: Procurement officer, then procurement manager
+- Preconditions and data: A selected quotation of 120 bags at 1,920 for a site request of 200 with 80 reserved.
+- Steps:
+  1. Open the quotation, press Create purchase order, choose a promised date, save
+  2. Submit; approve as the manager; issue
+  3. Open the requisition and the budget
+- Expected: Prices are copied and cannot be typed. Requisition shows Ordered. The budget goes up only by the price difference and the delivery charge.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-02: Refill order with two materials
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D64, D19
+- Role: Procurement officer and manager
+- Preconditions and data: A selected quotation of a two-line refill requisition.
+- Steps:
+  1. Create, submit, approve and issue the order
+- Expected: Both lines and the total are right. No project budget changes.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-03: Who sees prices
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D149, D121
+- Role: Storekeeper, warehouse manager, project manager, finance officer
+- Preconditions and data: An issued project order.
+- Steps:
+  1. Open the list, the order and its history as each role
+  2. Open the audit log as administrator
+- Expected: Storekeeper, warehouse manager and administrator see no price, total, delivery charge or typed reason. Finance and the project manager of that project see them.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-04: Expired quotation
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D148
+- Role: Procurement officer
+- Preconditions and data: An approved order whose quotation has expired.
+- Steps:
+  1. Press Issue and leave the box empty
+  2. Type how the price was confirmed and issue
+- Expected: Refused without a note. The note, the person and the time are shown.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-05: Over budget and no budget
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D17, D64
+- Role: Procurement manager, project manager
+- Preconditions and data: An approved project order and a budget that is too small.
+- Steps:
+  1. Press Issue
+  2. Compare the message as procurement manager and as a person with cost access
+- Expected: Refused, the order stays Approved. Only cost access shows the amount short.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-06: Return, cancel and close short
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D57, D58, D151
+- Role: Procurement manager
+- Preconditions and data: A submitted order and an issued order.
+- Steps:
+  1. Return one with a reason
+  2. Cancel an issued order and order the quotation again
+  3. Close short an issued order
+  4. Try to cancel a requisition that has an order
+- Expected: Reasons are kept. Ordered quantity goes back once. The message names the order.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-07: Phone width
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: design/06
+- Role: Any
+- Preconditions and data: Any order.
+- Steps:
+  1. At phone width open the list, the new order page and one order
+- Expected: Nothing runs off the screen and every button can be pressed.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-08: Cancel after closing a line short
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D152
+- Role: Procurement manager
+- Preconditions and data: An issued order with two lines.
+- Steps:
+  1. Close one line short
+  2. Look for Cancel order
+  3. Close the other line short
+- Expected: No Cancel button. Closing the second line ends the order as Closed short.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-PO-09: Release requisition lines
+
+- Component: M1 (responsible: the M1 member; one developer for now, D69)
+- Rule: D153
+- Role: Procurement manager
+- Preconditions and data: A requisition with one line ordered and two not.
+- Steps:
+  1. Open the requisition, tick one unordered line, press Release lines, give a reason
+  2. Try to ask for the released line in a new RFQ
+  3. Cancel the order and open the requisition
+- Expected: The shortage gets the quantity back. The released line is shown with date and reason, cannot be asked for, and stays released after the cancel.
 - Actual result:
 - Status: Not Tested
 - Problems found:

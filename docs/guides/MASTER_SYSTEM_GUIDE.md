@@ -370,31 +370,33 @@ sequenceDiagram
 
 **Requests for quotation (M1.3, pull request 16)** use no new connection method and change no other module's data. Sending one asks `ProjectRecords.lockActiveSite`, `StockRecords.lockWarehouse` and `MaterialRecords.requireActive` again, inside its transaction. Each change also writes a counter on the requisition, so it cannot pass a cancellation or the closing of the site request (`endClaims` writes the same record).
 
-**Supplier quotations (M1.4, on `m1/quotations`)** add no connection method either. Selecting asks `ProjectRecords.lockActiveSite`, `StockRecords.lockWarehouse` and `MaterialRecords.requireActive` inside its transaction. Two shared parts changed: `Money.lessPercent` (M4 guide, 1.3) calculates a discount, and `AuditRedactor` now also removes quotation prices and the typed reason from audit entries for a reader without `procurement.quotation.read` (`server/src/modules/procurement/reports/quotationAuditRule.js`).
+**Supplier quotations (M1.4, pull request 17)** add no connection method either. Selecting asks `ProjectRecords.lockActiveSite`, `StockRecords.lockWarehouse` and `MaterialRecords.requireActive` inside its transaction. Two shared parts changed: `Money.lessPercent` (M4 guide, 1.3) calculates a discount, and `AuditRedactor` now also removes quotation prices and the typed reason from audit entries for a reader without `procurement.quotation.read` (`server/src/modules/procurement/reports/quotationAuditRule.js`).
+
+**Releasing requisition lines (D153, on `m1/purchase-orders`)** uses no new connection method: it calls `RequestRecords.removeRequisitioned` for what a released line still claims, in the same transaction.
 
 ### I3 Issue a purchase order
 
 ```mermaid
 sequenceDiagram
-  participant A as PurchaseOrderActions (M1)
+  participant A as OrderActions (M1)
   participant BudgetRecords as BudgetRecords (M4)
   participant RequestRecords as RequestRecords (M3)
   Note over A: open transaction
+  A->>RequestRecords: getCommitted, with the order prices
+  RequestRecords-->>A: result
   A->>BudgetRecords: checkAndHold
   BudgetRecords-->>A: result
-  A->>RequestRecords: setExpectedPrice
-  RequestRecords-->>A: result
   Note over A: write audit log, commit
 ```
 
 | Question | Answer |
 |---|---|
-| Who starts it? | M1, `PurchaseOrderActions.issue` |
+| Who starts it? | M1, `OrderActions.issue` |
 | Who owns the requested data? | M4, M3 |
-| Which methods are called? | `BudgetRecords.checkAndHold` (M4), `RequestRecords.setExpectedPrice` (M3) |
-| What is passed? | Project, extra cost, new price |
+| Which methods are called? | `RequestRecords.getCommitted` (M3), `BudgetRecords.checkAndHold` (M4) |
+| What is passed? | Project, order prices of the ordered quantity, extra cost |
 | What comes back? | Available budget |
-| Which records change? | purchaseOrders, requisitions, budgets, siteRequests |
+| Which records change? | purchaseOrders, requisitions, budgets |
 | Which checks run? | Login, permission. Order is approved, supplier is active, inside budget |
 | What if it fails? | Order stays APPROVED |
 
@@ -643,7 +645,7 @@ sequenceDiagram
 
 ### I13 Show the budget position
 
-**Built so far** (pull request 14): cost and commitments. Unbilled delivery charges are 0 until purchase orders exist (F070). The figures go only to roles with `finance.cost.read`.
+**Built so far** (pull request 14): cost and commitments. With purchase orders (M1.5, on `m1/purchase-orders`): the unbilled delivery charge counts, and what issued orders still have to deliver for a site request counts at the order price (`OrderRecords.getOrderedPrices`). Goods receipts are not built (F070). The figures go only to roles with `finance.cost.read`.
 
 ```mermaid
 sequenceDiagram
@@ -1012,7 +1014,7 @@ Reversing a posted record needs another person, so the company needs at least tw
 | Changing the price in the browser | The server uses its own price |
 | Clicking "Pay" twice | Key that stops repeats |
 
-**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 52): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
+**What exists now (steps F10, F8, F9):** Implemented (pull request 6) and Tested. The explanation with file names is in the M1 guide, 1.2 to 1.4. Order on the server (`server/src/app.js`, `createApp`, line 54): request ID, security headers, size limit, session, origin check; then for each route: logged in, CSRF token, temporary password, permission, validation. The route's code calls the scope check, because only it knows the record. A role is limited only for the kinds of place it is assigned to, and every place of a record is checked (D76).
 
 Details: `design/03_PERMISSIONS.md` and `SECURITY_PLAN.md`.
 
@@ -1306,8 +1308,8 @@ Update this table when a feature changes state. Details are in the member guides
 | M1.1 Suppliers | Yes | Yes, without performance | Yes, the built part |
 | M1.2 Requisitions | Yes | Yes, without ordering | Yes, automated |
 | M1.3 RFQs | Yes | Yes (pull request 16) | Yes, automated |
-| M1.4 Quotations | Yes | No (on `m1/quotations`, not merged) | Yes, automated |
-| M1.5 Purchase orders | Yes | No | No |
+| M1.4 Quotations | Yes | Yes (pull request 17) | Yes, automated |
+| M1.5 Purchase orders | Yes | No (on `m1/purchase-orders`, not merged) | Yes, automated |
 | M1.6 Supplier evaluations | Yes | No | No |
 | M2.1 Materials | Yes | Yes | Yes |
 | M2.2 Warehouses and stock levels | Yes | Yes | Yes |

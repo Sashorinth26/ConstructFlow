@@ -51,7 +51,7 @@ export class RequisitionRecords {
       .lean();
     const unorderedQuantity = found
       .flatMap((requisition) => requisition.lines)
-      .filter((line) => String(line.materialId) === String(materialId))
+      .filter((line) => String(line.materialId) === String(materialId) && !line.releasedAt)
       .reduce((sum, line) => sum + line.quantity - line.orderedQuantity, 0);
     return { unorderedQuantity };
   }

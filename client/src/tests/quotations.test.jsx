@@ -119,6 +119,20 @@ describe('quotation pages', () => {
     expect(requests.some((r) => r.path === `/rfqs/${RFQ}`)).toBe(false);
   });
 
+  it('offers no order where a line was released, and says why', async () => {
+    fakeServer({
+      'GET /auth/me': as(['PO']),
+      [`GET /quotations/${FIRST}`]: () => ok(quotation({ status: 'SELECTED', released: true })),
+      [`GET /rfqs/${RFQ}`]: () => ok(rfq),
+      [`GET /rfqs/${RFQ}/comparison`]: () => ok(comparison([], { selectedId: FIRST })),
+      [`GET /purchase-orders?quotationId=${FIRST}&pageSize=100`]: () => ok([]),
+    });
+    openApp(`/quotations/${FIRST}`);
+    expect(await screen.findByText(/A line was released from the requisition/)).toBeTruthy();
+    // Waited for: the link would appear only after the orders of the quotation are loaded.
+    await expect(screen.findByRole('link', { name: 'Create purchase order' }, { timeout: 500 })).rejects.toThrow();
+  });
+
   it('records and withdraws with the version, and shows that a cancelled requisition blocks an order', async () => {
     const requests = fakeServer({
       'GET /auth/me': as(['PO']),

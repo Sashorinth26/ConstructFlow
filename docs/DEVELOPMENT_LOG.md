@@ -2,6 +2,17 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-29: M1.5 purchase orders
+
+- **Phase:** 3
+- **Member:** Sashorinth Nimalanathan, task M1.5 (owned by M1). Sashorinth set the task and decided D141 to D151; Claude Code wrote the code, tests and documents. Claude Code merged pull request 17 (`c6dea89`) with their approval.
+- **Done, on `m1/purchase-orders`, not merged:** orders from a selected quotation with every step up to cancel and close short; budget check at issue; the real `OrderRecords`; list, new and details pages. F086 and F080 fixed; F070 fixed for orders only.
+- **Files of other owners changed** (the user approves them, D69): M4 `BudgetRecords.js`; M3 `RequestRecords.js`, `SiteRequestActions.js`; shared `AuditRedactor.js`, `app.js`, `container.js`, website `ReasonDialog.jsx`, `useSteps.jsx`, `HistoryList.jsx`, test setup.
+- **Fixed on the way:** a partly ordered requisition could not get a new request for quotation or a selection for its other lines.
+- **Tested on one Windows laptop:** 1355 tests pass, 2 signal tests skipped; 30 browser tests pass in Chrome and Edge. 32 rules were switched off one at a time and tests failed. A budget lock on cancel and close short was removed: no test could show a difference, because cancel reads nothing that a budget check writes.
+- **Not done:** PDF, export, goods receipts, invoices, budget overrides.
+- **After the user's review of pull request 18:** fixed F088 (goods could be ordered twice; reproduced by a failing test first) and added releasing of requisition lines (D153). The user accepted the earlier choices (D154). Files of other owners changed: M3 shared `HistoryList.jsx`. 22 new rules, and the three locks that the release tests rely on, were switched off one at a time; each was caught in the end.
+
 ## 2026-12-25: F11 document numbers, F12 repeat protection
 
 - **Phase:** 1

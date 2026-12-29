@@ -28,7 +28,8 @@ export class FakeBudgetRecords {
     const budget = this.budgets.find((b) => b.projectId === projectId);
     if (!budget) throw new ConflictError('WRONG_STATUS', 'This project has no approved budget.');
     const figures = await this.costing.getProjectFigures(projectId, session);
-    const committed = await this.requests.getCommitted(projectId, session);
+    const ordered = (await this.orders.getOrderedPrices(projectId, session)).lines;
+    const committed = await this.requests.getCommitted(projectId, session, ordered);
     const delivery = await this.orders.getUnbilledDelivery(projectId, session);
     const left =
       budget.totalCents - figures.projectTotalCostCents - committed.committedCents - delivery.unbilledCents - extraCents;

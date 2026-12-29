@@ -1,5 +1,5 @@
 // Purchase requisitions (M1.2; design/06): the list, a new one and one requisition. No
-// price and no budget figure. Orders are not built, so nothing is ordered. Owner: M1.
+// price and no budget figure. What is ordered is set by purchase orders. Owner: M1.
 import { REQUISITION_SOURCES, REQUISITION_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 import { can } from '@constructflow/shared/src/roles.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
 import { requisitionApi } from '../api/requisitionApi.js';
 import { RequisitionStatus } from '../components/badges.jsx';
 import { RefillRequisitionForm, SiteRequisitionForm } from '../components/RequisitionForm.jsx';
+import { RequisitionOrders } from '../components/RequisitionOrders.jsx';
 import { RequisitionRfqs } from '../components/RequisitionRfqs.jsx';
 
 const forWhat = (r) => (r.sourceType === 'REPLENISHMENT' ? 'Refill' : r.projectName);
@@ -105,6 +106,14 @@ const STEPS = {
   approve: { title: 'Approve this requisition?', message: 'It can then be bought. The budget is checked later, when an order is issued.', label: 'Approve', done: 'Approved.' },
   reject: { title: 'Return this requisition?', message: 'It goes back to draft, with your reason. The shortage gets the quantities back.', label: 'Return', reason: true, done: 'Returned.' },
   cancel: { title: 'Cancel this requisition?', message: 'It stays visible. What it still holds goes back to the shortage.', label: 'Cancel requisition', reason: true, done: 'Cancelled.' },
+  release: {
+    title: 'Release these lines?',
+    message:
+      'They are not bought from this requisition any more. What they hold goes back to the shortage. Lines of one selected quotation are released together. This cannot be undone.',
+    label: 'Release lines',
+    reason: true,
+    done: 'Released.',
+  },
   remove: { title: 'Delete this draft?', message: 'It was never submitted, so it is removed.', label: 'Delete', leave: true },
 };
 
@@ -115,8 +124,13 @@ export function RequisitionDetailPage() {
   const { onDirty, dialog: unsaved } = useUnsavedGuard();
   const detail = useQuery({ queryKey: ['requisitions', 'detail', id], queryFn: () => requisitionApi.get(id) });
   const version = detail.data?.version;
+  // The lines a person ticked for releasing.
+  const [ticked, setTicked] = useState(() => new Set());
+  const releasable = detail.data?.lines.filter((line) => Number(line.ordered) === 0 && !line.released) ?? [];
+  const lineIds = releasable.filter((line) => ticked.has(line.id)).map((line) => line.id);
   const send = (name, reason, key) => {
     if (name === 'remove') return requisitionApi.remove(id, version);
+    if (name === 'release') return requisitionApi.step(id, name, { version, reason, lineIds }, key);
     return requisitionApi.step(id, name, { version, reason }, name === 'approve' ? undefined : key);
   };
   const steps = useSteps({
@@ -126,6 +140,7 @@ export function RequisitionDetailPage() {
     listPath: '/requisitions',
     onSaved: () => {
       onDirty(false);
+      setTicked(new Set());
       setParams({});
     },
   });
@@ -140,8 +155,8 @@ export function RequisitionDetailPage() {
   const prepare = can(user.roles, 'procurement.requisition.prepare');
   const decide = can(user.roles, 'procurement.requisition.approve');
   const editing = draft && prepare && open && params.get('panel') === 'edit';
-  const button = (name, label, style = secondaryButton) => (
-    <button type="button" className={style} disabled={steps.busy} onClick={() => steps.ask(name)}>
+  const button = (name, label, style = secondaryButton, disabled = false) => (
+    <button type="button" className={style} disabled={steps.busy || disabled} onClick={() => steps.ask(name)}>
       {label}
     </button>
   );
@@ -228,6 +243,12 @@ export function RequisitionDetailPage() {
               columns={[
                 { key: 'material', label: 'Material', render: (line) => line.material.name },
                 { key: 'quantity', label: 'Requested', numeric: true, render: amount('quantity') },
+                { key: 'ordered', label: 'Ordered', numeric: true, render: amount('ordered') },
+                made.lines.some((line) => line.released) && {
+                  key: 'released',
+                  label: 'Released',
+                  render: (line) => (line.released ? `${day(line.released.at)}: ${line.released.reason}` : '–'),
+                },
                 site && { key: 'claimed', label: 'Taken from shortage', numeric: true, render: amount('claimed') },
                 site && { key: 'shortage', label: 'Still short', numeric: true, render: amount('shortage') },
                 made.lines.some((line) => 'available' in line) && {
@@ -238,8 +259,33 @@ export function RequisitionDetailPage() {
                 },
               ].filter(Boolean)}
             />
-            <p className="mt-3 text-sm text-muted">Ordering is not built yet.</p>
           </section>
+          {decide && status === 'PARTLY_ORDERED' && releasable.length > 0 && (
+            <section className={card} aria-label="Release lines">
+              <h2 className="mb-1 font-bold">Release lines</h2>
+              <p className="mb-2 text-sm text-muted">Tick the lines that will not be bought from this requisition.</p>
+              <ul className="mb-3 space-y-1">
+                {releasable.map((line) => (
+                  <li key={line.id}>
+                    <label className="flex min-h-8 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={ticked.has(line.id)}
+                        onChange={() => {
+                          const next = new Set(ticked);
+                          if (!next.delete(line.id)) next.add(line.id);
+                          setTicked(next);
+                        }}
+                      />
+                      {line.material.name}: {line.quantity} {line.material.unit}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              {button('release', 'Release lines', secondaryButton, lineIds.length === 0)}
+            </section>
+          )}
+          {can(user.roles, 'procurement.order.read') && <RequisitionOrders requisition={made} />}
           {can(user.roles, 'procurement.rfq.read') && <RequisitionRfqs requisition={made} user={user} />}
           <section className={card}>
             <HistoryList history={made.history} ownCard />

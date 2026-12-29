@@ -1,5 +1,5 @@
 // The statuses of a requisition, a request for quotation and a quotation. Owner: M1.
-import { QUOTATION_STATUSES, REQUISITION_STATUSES, RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
+import { ORDER_STATUSES, QUOTATION_STATUSES, REQUISITION_STATUSES, RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 
 import { StatusBadge } from '../../../shared/ui/StatusBadge.jsx';
 
@@ -34,3 +34,16 @@ export const QuotationMarks = ({ quotation }) => (
     {quotation.expired && <StatusBadge label="Expired" tone="warning" />}
   </>
 );
+
+const ORDER_TONES = {
+  DRAFT: 'muted',
+  SUBMITTED: 'warning',
+  APPROVED: 'positive',
+  ISSUED: 'info',
+  PARTLY_RECEIVED: 'info',
+  RECEIVED: 'positive',
+  CLOSED_SHORT: 'muted',
+  CANCELLED: 'muted',
+};
+
+export const OrderStatus = ({ status }) => <StatusBadge label={ORDER_STATUSES[status]} tone={ORDER_TONES[status]} />;

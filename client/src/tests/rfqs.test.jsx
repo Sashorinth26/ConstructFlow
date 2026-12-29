@@ -43,7 +43,15 @@ describe('request for quotation pages', () => {
     const requests = fakeServer({
       'GET /auth/me': as(['PO']),
       'GET /requisitions?status=APPROVED&pageSize=100': () => ok([requisition]),
-      [`GET /requisitions/${REQUISITION}`]: () => ok(requisition),
+      'GET /requisitions?status=PARTLY_ORDERED&pageSize=100': () => ok([]),
+      [`GET /requisitions/${REQUISITION}`]: () =>
+        ok({
+          ...requisition,
+          lines: [
+            ...requisition.lines,
+            { id: hex('f'), materialId: 'm1', material: { name: 'Gravel', unit: 'M3' }, quantity: '1', released: {} },
+          ],
+        }),
       [`GET /rfqs?requisitionId=${REQUISITION}&pageSize=100`]: () => ok([taken]),
       'GET /suppliers?active=true&pageSize=100': () =>
         ok([supplier(LANKA, 'Lanka Cement', 'CEMENT_CONCRETE'), supplier(STEEL, 'City Steel', 'STEEL')]),
@@ -56,6 +64,8 @@ describe('request for quotation pages', () => {
     expect((await screen.findByRole('checkbox', { name: 'Cement: 50 BAG' })).checked).toBe(true);
     expect(screen.getByText('Sand is already in RFQ-2026-0007.')).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Sand/ })).toBeNull();
+    // A released line is never asked for again (D153).
+    expect(screen.queryByRole('checkbox', { name: /Gravel/ })).toBeNull();
     expect(await screen.findByRole('checkbox', { name: /City Steel.*No chosen line is in these categories/ })).toBeTruthy();
     await userEvent.click(screen.getByRole('checkbox', { name: /Lanka Cement: Cement and concrete$/ }));
     expect(screen.getByText(/Only one supplier is invited/)).toBeTruthy();

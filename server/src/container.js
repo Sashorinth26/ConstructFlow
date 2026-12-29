@@ -21,12 +21,14 @@ import { MaterialActions } from './modules/inventory/actions/MaterialActions.js'
 import { StockActions } from './modules/inventory/actions/StockActions.js';
 import { WarehouseActions } from './modules/inventory/actions/WarehouseActions.js';
 import { MaterialRecords, StockRecords } from './modules/inventory/index.js';
+import { OrderActions } from './modules/procurement/actions/OrderActions.js';
+import { orderAuditRule } from './modules/procurement/reports/orderAuditRule.js';
 import { QuotationActions } from './modules/procurement/actions/QuotationActions.js';
 import { quotationAuditRule } from './modules/procurement/reports/quotationAuditRule.js';
 import { RequisitionActions } from './modules/procurement/actions/RequisitionActions.js';
 import { RfqActions } from './modules/procurement/actions/RfqActions.js';
 import { SupplierActions } from './modules/procurement/actions/SupplierActions.js';
-import { RequisitionRecords, SupplierRecords } from './modules/procurement/index.js';
+import { OrderRecords, RequisitionRecords, SupplierRecords } from './modules/procurement/index.js';
 import { MaterialPlanActions } from './modules/site/actions/MaterialPlanActions.js';
 import { ProjectActions } from './modules/site/actions/ProjectActions.js';
 import { SiteRequestActions } from './modules/site/actions/SiteRequestActions.js';
@@ -74,8 +76,8 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
   });
   const stockValueReport = new StockValueReport({ costing, stockRecords, materialRecords, scope });
   const requestRecords = new RequestRecords({ connection });
-  // No orderRecords: purchase orders are not built, so nothing is unbilled.
-  const budgetRecords = new BudgetRecords({ connection, costing, requestRecords });
+  const orderRecords = new OrderRecords({ connection });
+  const budgetRecords = new BudgetRecords({ connection, costing, requestRecords, orderRecords });
   const budgetActions = new BudgetActions({ ...master, scope, projectRecords, budgetRecords });
   const materialPlanActions = new MaterialPlanActions({ ...master, scope, projectRecords, materialRecords });
   const requisitionRecords = new RequisitionRecords({ connection });
@@ -108,6 +110,19 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
     materialRecords,
     stockRecords,
   });
+  const orderActions = new OrderActions({
+    ...master,
+    repeats,
+    scope,
+    now,
+    supplierRecords,
+    requestRecords,
+    projectRecords,
+    materialRecords,
+    stockRecords,
+    budgetRecords,
+    orderRecords,
+  });
   const siteRequestActions = new SiteRequestActions({
     ...master,
     repeats,
@@ -119,12 +134,12 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
     budgetRecords,
     requisitionRecords,
   });
-  const auditRedactor = new AuditRedactor({ scope, rules: [budgetAuditRule(budgetRecords), quotationAuditRule()] });
+  const auditRedactor = new AuditRedactor({ scope, rules: [budgetAuditRule(budgetRecords), quotationAuditRule(), orderAuditRule(orderRecords)] });
   const services = {
     auditRedactor,
     transactions, repeats, numbers, audit, history, sessions, scope, userActions, authActions,
     materialRecords, stockRecords, materialActions, warehouseActions, projectRecords, projectActions, supplierRecords, supplierActions, costing, stockActions, stockValueReport, budgetRecords, budgetActions,
-    requestRecords, materialPlanActions, siteRequestActions, requisitionRecords, requisitionActions, rfqActions, quotationActions,
+    requestRecords, materialPlanActions, siteRequestActions, requisitionRecords, requisitionActions, rfqActions, quotationActions, orderRecords, orderActions,
   };
 
   return {
@@ -146,7 +161,7 @@ export function createContainer(connection, { now = () => new Date(), sitesOfPro
             'Give each its own name in the database, then start again. Nothing was changed.',
         );
       }
-      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare(), budgetActions.prepare(), stockRecords.prepare(), materialPlanActions.prepare(), siteRequestActions.prepare(), requisitionActions.prepare(), rfqActions.prepare(), quotationActions.prepare()]);
+      await Promise.all([audit.prepare(), sessions.prepare(), userActions.prepare(), numbers.prepare(), repeats.prepare(), materialActions.prepare(), warehouseActions.prepare(), projectActions.prepare(), supplierActions.prepare(), costing.prepare(), stockActions.prepare(), budgetActions.prepare(), stockRecords.prepare(), materialPlanActions.prepare(), siteRequestActions.prepare(), requisitionActions.prepare(), rfqActions.prepare(), quotationActions.prepare(), orderActions.prepare()]);
     },
   };
 }

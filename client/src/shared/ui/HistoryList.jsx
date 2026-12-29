@@ -25,6 +25,12 @@ const ACTIONS = {
   withdraw: 'Withdrawn',
   select: 'Selected',
   notSelected: 'Not selected: another offer was chosen',
+  issue: 'Issued',
+  closeShort: 'Closed short',
+  closeIssuedLines: 'Lines closed short',
+  closeReceivingLines: 'Lines closed short',
+  release: 'Lines released',
+  releaseRest: 'Lines released',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 
@@ -45,6 +51,7 @@ export function HistoryList({ history, ownCard }) {
               </span>
             )}
             {entry.reason && <span className="block break-words">Reason: {entry.reason}</span>}
+            {entry.reasonHidden && <span className="block text-muted">Reason given. You may not see its text.</span>}
           </li>
         ))}
       </ul>

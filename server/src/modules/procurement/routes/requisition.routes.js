@@ -24,7 +24,7 @@ export function requisitionRoutes({ requisitionActions: actions }) {
     handler,
     ...more,
   });
-  // submit, reject and cancel take an Idempotency-Key: they claim or release quantity.
+  // submit, reject, cancel and release take an Idempotency-Key: they claim or release quantity.
   const keyed = (action, name, more = {}) =>
     post(
       `/requisitions/:id/${action}`,
@@ -70,5 +70,13 @@ export function requisitionRoutes({ requisitionActions: actions }) {
     }),
     keyed('reject', 'approve', { reason }),
     keyed('cancel', 'approve', { reason }),
+    keyed('release', 'approve', {
+      reason,
+      lineIds: z
+        .array(id)
+        .min(1, 'Choose at least one line.')
+        .max(20)
+        .refine((list) => new Set(list).size === list.length, 'A line appears once.'),
+    }),
   ];
 }

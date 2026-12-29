@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { ReasonDialog } from './ReasonDialog.jsx';
 
-// steps: { name: { title, message, label, reason, done, leave } }.
+// steps: { name: { title, message, label, reason, reasonLabel, done, leave } }.
 // send(name, reason, key) does the call. listPath: where a deleted draft leads.
 export function useSteps({ steps, send, queryKey, listPath, onSaved }) {
   const queryClient = useQueryClient();
@@ -54,7 +54,7 @@ export function useSteps({ steps, send, queryKey, listPath, onSaved }) {
   const dialog =
     step &&
     (step.reason ? (
-      <ReasonDialog title={step.title} message={step.message} confirmLabel={step.label} busy={action.isPending} onCancel={() => setAsking(null)} onConfirm={confirm} />
+      <ReasonDialog title={step.title} message={step.message} confirmLabel={step.label} label={step.reasonLabel} busy={action.isPending} onCancel={() => setAsking(null)} onConfirm={confirm} />
     ) : (
       <ConfirmDialog title={step.title} message={step.message} confirmLabel={step.label} busy={action.isPending} onCancel={() => setAsking(null)} onConfirm={() => confirm()} />
     ));

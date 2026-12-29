@@ -12,4 +12,9 @@ export const PROCUREMENT_PERMISSIONS = Object.freeze({
   'procurement.quotation.read': Object.freeze(['PO', 'PM', 'FM', 'AU']),
   'procurement.quotation.record': Object.freeze(['PO']),
   'procurement.quotation.select': Object.freeze(['PO']),
+  'procurement.order.read': Object.freeze(['PO', 'PM', 'SK', 'WM', 'PJ', 'FO', 'FM', 'AU']),
+  'procurement.order.prepare': Object.freeze(['PO']),
+  'procurement.order.approve': Object.freeze(['PM']),
+  'procurement.order.issue': Object.freeze(['PO', 'PM']),
+  'procurement.order.close': Object.freeze(['PM']),
 });

@@ -437,7 +437,7 @@ Unique and search indexes: code.
 | requiredDate | date |
 | status | status |
 | approval | by, time, reason |
-| **lines** | siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; quantity; claimedQuantity, active allocation for the site request (D57); allocationEnded, true once the site request is closed (D58); orderedQuantity |
+| **lines** | siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; quantity; claimedQuantity, active allocation for the site request (D57); allocationEnded, true once the site request is closed (D58); orderedQuantity; releasedAt, releasedBy, releaseReason, when the line was given up (D153) |
 
 Unique and search indexes: number; status + warehouse.
 
@@ -492,10 +492,12 @@ Unique and search indexes: number; RFQ + supplier (not withdrawn); requisition l
 | promisedDate | date |
 | deliveryChargeCents | money |
 | billedDeliveryCents | money |
+| totalCents | money, copied from the quotation |
+| priceConfirmation | by, at, note; only when issued from an expired quotation (D148) |
 | status | status |
 | approval | by, time, reason |
 | issuedAt | time |
-| **lines** | quotationLineId; requisitionLineId; siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; orderedQuantity; netUnitPriceCents; acceptedQuantity; billedQuantity; closedQuantity |
+| **lines** | quotationLineId; requisitionLineId; siteRequestLineId, only for a site request; materialId → materials; materialSnapshot code, name, unit; orderedQuantity; netUnitPriceCents; lineTotalCents; acceptedQuantity; billedQuantity; closedQuantity |
 
 Unique and search indexes: number; quotation (active); supplier + status.
 

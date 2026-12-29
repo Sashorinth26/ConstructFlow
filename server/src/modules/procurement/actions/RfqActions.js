@@ -4,7 +4,7 @@
 // records it: the system sends no email (D130). Its quotations are in QuotationActions.js;
 // no answer of a request holds a price.
 import { businessDay } from '@constructflow/shared/src/dates.js';
-import { OPEN_RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
+import { BUYABLE_REQUISITION_STATUSES, OPEN_RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 
 import { noPlace } from '../../../common/auth/access.js';
 import { statusChange } from '../../../common/auth/statusChange.js';
@@ -89,7 +89,7 @@ export class RfqActions {
 
   // New asking is only for an approved requisition of an open site request (D58).
   #requireBuyable(requisition) {
-    if (requisition.status !== 'APPROVED') {
+    if (!BUYABLE_REQUISITION_STATUSES.includes(requisition.status)) {
       throw new ConflictError('WRONG_STATUS', 'Only an approved requisition can be asked for.');
     }
     if (requisition.lines.some((line) => line.allocationEnded)) {
@@ -123,6 +123,10 @@ export class RfqActions {
     if (other) {
       const taken = other.lines.find((line) => lineIds.includes(String(line.requisitionLineId)));
       throw new ConflictError('HAS_DEPENDENT_RECORDS', `${taken.material.name} is already in ${other.number}.`);
+    }
+    const released = lines.find((line) => line.releasedAt);
+    if (released) {
+      throw new ConflictError('WRONG_STATUS', `${released.material.name} was released from ${requisition.number}.`);
     }
     // A line that has its selected quotation is never asked again (D138).
     const chosen = await this.#quotations

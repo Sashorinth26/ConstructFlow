@@ -121,3 +121,12 @@ export function discountHundredths(text) {
   const [whole, fraction = ''] = text.split('.');
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
+
+// Purchase orders (M1.5). The client sends only the quotation and the promised date. The
+// server copies supplier, project, warehouse, lines, quantities, prices and the delivery
+// charge from the saved records; anything else is refused.
+export const orderSchema = z.strictObject({
+  quotationId: chosen('Choose a selected quotation.'),
+  promisedDate: day,
+});
+export const orderChangeSchema = z.strictObject({ promisedDate: day });

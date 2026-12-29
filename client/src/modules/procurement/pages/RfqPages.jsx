@@ -1,7 +1,7 @@
 // Requests for quotation (M1.3; design/06): the list, a new one and one request. Sending
 // only records it. A sent request takes quotations, compared below it. Owner: M1.
 import { MATERIAL_CATEGORIES } from '@constructflow/shared/src/inventory/categories.js';
-import { RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
+import { BUYABLE_REQUISITION_STATUSES, RFQ_STATUSES } from '@constructflow/shared/src/procurement/statuses.js';
 import { can } from '@constructflow/shared/src/roles.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
@@ -122,7 +122,7 @@ export function RfqDetailPage() {
   const draft = status === 'DRAFT';
   const manage = can(user.roles, 'procurement.rfq.manage');
   const weigh = can(user.roles, 'procurement.rfq.setWeights');
-  const sendable = made.requisitionStatus === 'APPROVED' && !made.requestClosed;
+  const sendable = BUYABLE_REQUISITION_STATUSES.includes(made.requisitionStatus) && !made.requestClosed;
   const editing = draft && manage && params.get('panel') === 'edit';
   const button = (name, label, style = secondaryButton) => (
     <button type="button" className={style} disabled={steps.busy} onClick={() => steps.ask(name)}>

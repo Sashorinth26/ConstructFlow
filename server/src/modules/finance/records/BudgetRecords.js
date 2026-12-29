@@ -1,7 +1,6 @@
 // What other modules may ask about budgets (05_API_CONTRACT.md, section 5). Owner: M4.
-// NOT BUILT: overrides. Unbilled delivery charges are 0 until purchase orders exist: then
-// M1's service is given as orderRecords.
-import { Money } from '@constructflow/shared/src/money.js';
+// NOT BUILT: overrides. M1's OrderRecords gives the order prices and the delivery charges
+// that are not billed yet.
 import { isObjectIdOrHexString } from 'mongoose';
 
 import { ConflictError } from '../../../common/errors/errors.js';
@@ -40,20 +39,24 @@ export class BudgetRecords {
   }
 
   // In: project. Out: { budgetId, totalCents, committedCents, usedCents, availableCents }
-  // of the APPROVED budget (design/08, section 13). "used" is cost, expenses, commitments
-  // and delivery charges. Read only. Errors: WRONG_STATUS without an approved budget.
+  // of the APPROVED budget (design/08, section 13). "committed" is what is approved and not
+  // delivered, at the order price once ordered, and the delivery charges not yet billed;
+  // "used" is cost, expenses and commitments. Read only. Errors: WRONG_STATUS without an approved budget.
   async getPosition(projectId, session) {
     const { budgetId, totalCents } = await this.requireApprovedBudget(projectId, session);
     const figures = await this.#costing.getProjectFigures(projectId, session);
-    const { committedCents } = await this.#requests.getCommitted(projectId, session);
+    const ordered = (await this.#orders?.getOrderedPrices(projectId, session))?.lines;
+    const requested = await this.#requests.getCommitted(projectId, session, ordered);
     const unbilled = (await this.#orders?.getUnbilledDelivery(projectId, session))?.unbilledCents ?? 0;
-    const usedCents = figures.projectTotalCostCents + committedCents + unbilled;
+    const committedCents = requested.committedCents + unbilled;
+    const usedCents = figures.projectTotalCostCents + committedCents;
     return { budgetId, totalCents, committedCents, usedCents, availableCents: totalCents - usedCents };
   }
 
-  // In: project, the cents about to be committed, source { sourceType, sourceId }.
+  // In: project, the cents about to be committed (may be below zero), source { sourceType, sourceId }.
   // Out: { availableCents } left after them. Never called for a refill order (D64).
-  // Errors: BUDGET_EXCEEDED, with error.shortfallCents; WRONG_STATUS without an approved budget.
+  // Errors: BUDGET_EXCEEDED, with error.shortfallCents and no amount in its message (the
+  // caller says it only to who may see it, D121); WRONG_STATUS without an approved budget.
   async checkAndHold(projectId, extraCents, source, session) {
     if (!session?.inTransaction()) throw new Error('checkAndHold needs the session of an open transaction.');
     // First: another check of the same budget at the same moment now has to wait and repeat.
@@ -61,10 +64,7 @@ export class BudgetRecords {
     const { availableCents } = await this.getPosition(projectId, session);
     const left = availableCents - extraCents;
     if (left < 0) {
-      const error = new ConflictError(
-        'BUDGET_EXCEEDED',
-        `This is more than the budget has left. Short by LKR ${Money.fromCents(-left).toText()}.`,
-      );
+      const error = new ConflictError('BUDGET_EXCEEDED', 'This is more than the budget has left.');
       error.shortfallCents = -left;
       throw error;
     }

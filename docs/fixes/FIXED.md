@@ -175,6 +175,34 @@ Problems that were fixed and tested. Newest first.
 - Files changed: `docs/design/08_MATERIAL_COSTING.md`, `docs/DECISIONS.md`
 - Test that proves it: none needed for the documents. The behaviour is tested by `server/tests/api/stock.test.js`, "takes quantity and value back, keeps both records, and allows a new opening".
 
+## F086: A selected quotation of a cancelled requisition must never become an order
+
+- Fixed on: 2026-12-29 (on `m1/purchase-orders`)
+- Module: M1 orders
+- Cause: a condition set for purchase orders (D139); nothing created orders before.
+- Fix: creating, submitting, approving and issuing an order lock the requisition and require it APPROVED or PARTLY_ORDERED. A requisition with an order cannot be cancelled (D151).
+- Files changed: `server/src/modules/procurement/actions/OrderActions.js`, `server/src/modules/procurement/actions/RequisitionActions.js`
+- Test that proves it: `server/tests/api/orders.test.js`, "never orders a selected quotation of a cancelled requisition (D139, F086)" and "an order against cancelling its requisition: never both"
+
+## F080: The budget shortfall could be read by somebody who may not see costs
+
+- Fixed on: 2026-12-29 (on `m1/purchase-orders`)
+- Module: M1 orders, M4 budget
+- Cause: the `BUDGET_EXCEEDED` message held the shortfall in LKR for every caller.
+- Fix: the message of `BudgetRecords` holds no amount. The caller adds it only for a reader with `finance.cost.read` for the project.
+- Files changed: `server/src/modules/finance/records/BudgetRecords.js`, `server/src/modules/procurement/actions/OrderActions.js`, `server/src/modules/site/actions/SiteRequestActions.js`
+- Test that proves it: `server/tests/api/orders.test.js`, "tells the shortfall only to who may see the costs of the project (F080)"
+
+## F088: The same goods could be ordered twice
+
+- Found: review of pull request 18 (user), before merge. Never on `main`.
+- Fixed on: 2026-12-29 (on `m1/purchase-orders`)
+- Module: M1 orders
+- Cause: closing one line short released its claim, but the order stayed ISSUED and could still be cancelled. Cancelling freed the whole quotation, the closed line included, although that quantity had meanwhile been bought again. Result: 240 bags on order for a need of 120, and the budget did not count the extra bags.
+- Fix: D152. Cancel is refused once any line was closed short, and the page does not offer it. Creating, submitting, approving and issuing also need every line of a site order to still hold its full claim.
+- Files changed: `server/src/modules/procurement/actions/OrderActions.js`, `client/src/modules/procurement/pages/OrderPages.jsx`
+- Test that proves it: `server/tests/api/orders.test.js`, "cannot lead to the same goods being ordered twice" (failed before the fix with 240000 instead of 120000), "is refused for a refill order too", "closing one line at the same moment as cancelling", "cannot be ordered: create, submit, approve and issue"
+
 ## Entry format
 
 ```

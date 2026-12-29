@@ -3,7 +3,7 @@ import { copy, requireSession } from '../fake.js';
 
 export class FakeRequisitionRecords {
   // lines: { siteRequestLineId (null for refill), claimedQuantity, sourceType, status,
-  //   warehouseId, materialId, quantity, orderedQuantity, allocationEnded }
+  //   warehouseId, materialId, quantity, orderedQuantity, allocationEnded, releasedAt }
   constructor({ lines } = {}) {
     this.lines = copy(lines);
   }
@@ -29,7 +29,7 @@ export class FakeRequisitionRecords {
   async getUnorderedRefill(warehouseId, materialId) {
     const unorderedQuantity = this.lines
       .filter((line) => line.sourceType === 'REPLENISHMENT' && ['APPROVED', 'PARTLY_ORDERED'].includes(line.status))
-      .filter((line) => line.warehouseId === warehouseId && line.materialId === materialId)
+      .filter((line) => line.warehouseId === warehouseId && line.materialId === materialId && !line.releasedAt)
       .reduce((sum, line) => sum + line.quantity - line.orderedQuantity, 0);
     return { unorderedQuantity };
   }
