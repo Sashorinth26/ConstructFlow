@@ -16,10 +16,10 @@ import { ErrorState, LoadingState } from '../../../shared/ui/states.jsx';
 import { card, primaryButton, secondaryButton } from '../../../shared/ui/styles.js';
 import { useSteps } from '../../../shared/ui/useSteps.jsx';
 import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
-import { issueApi, openRequests, requestOf } from '../api/issueApi.js';
+import { issueApi, openRequests, receiptsOf, requestOf } from '../api/issueApi.js';
 import { IssueForm } from '../components/IssueForm.jsx';
 
-const TONES = { DRAFT: 'muted', DISPATCHED: 'positive', REVERSED: 'warning' };
+const TONES = { DRAFT: 'muted', DISPATCHED: 'positive', CONFIRMED: 'positive', REVERSED: 'warning' };
 const IssueStatus = ({ status }) => <StatusBadge label={ISSUE_STATUSES[status]} tone={TONES[status]} />;
 const OPEN = ['APPROVED', 'PARTLY_DELIVERED'];
 
@@ -66,6 +66,8 @@ export function IssueNewPage() {
   const requestId = params.get('request') ?? '';
   // Set when this is the correct entry for a reversed dispatch.
   const correctsId = params.get('corrects') ?? undefined;
+  // Set when this sends again what was lost or brought back (D166).
+  const replacesDiscrepancyId = params.get('replaces') ?? undefined;
   const { onDirty, dialog } = useUnsavedGuard();
   const requests = useQuery({ queryKey: ['site-requests', 'open'], queryFn: openRequests });
   const request = useQuery({
@@ -74,7 +76,7 @@ export function IssueNewPage() {
     enabled: Boolean(requestId),
   });
   const save = useMutation({
-    mutationFn: (input) => issueApi.create({ siteRequestId: requestId, correctsId, ...input }),
+    mutationFn: (input) => issueApi.create({ siteRequestId: requestId, correctsId, replacesDiscrepancyId, ...input }),
     onSuccess: async (made) => {
       onDirty(false);
       await queryClient.invalidateQueries({ queryKey: ['materialIssues'] });
@@ -92,6 +94,9 @@ export function IssueNewPage() {
       ) : (
         <div className="space-y-4">
           {correctsId && <Alert>This is the correct entry for a reversed dispatch.</Alert>}
+          {replacesDiscrepancyId && (
+            <Alert>This replaces a missing delivery: one line, at most the missing quantity.</Alert>
+          )}
           <div className="max-w-md">
             <SelectField
               label="Site request"
@@ -195,7 +200,10 @@ export function IssueDetailPage() {
         {status === 'DRAFT' && may('dispatch') && !issue.youWorkedOnIt && button('dispatch', 'Dispatch', primaryButton)}
         {status === 'DISPATCHED' && may('reverse') && !issue.youWorkedOnIt && button('reverse', 'Reverse')}
         {status === 'REVERSED' && may('prepare') && OPEN.includes(issue.requestStatus) && (
-          <Link to={`/material-issues/new?request=${issue.siteRequestId}&corrects=${issue.id}`} className={secondaryButton}>
+          <Link
+            to={`/material-issues/new?request=${issue.siteRequestId}&corrects=${issue.id}${issue.replaces ? `&replaces=${issue.replaces.id}` : ''}`}
+            className={secondaryButton}
+          >
             Enter the correct dispatch
           </Link>
         )}
@@ -242,6 +250,16 @@ export function IssueDetailPage() {
                 ['From warehouse', issue.warehouseName],
                 ['Vehicle', issue.vehicleNumber],
                 ['Corrects', issue.correctsId ? 'A reversed dispatch' : '–'],
+                [
+                  'Replaces',
+                  issue.replaces ? (
+                    <Link key="replaces" to={`/transit-discrepancies?record=${issue.replaces.id}`} className="text-positive underline">
+                      {issue.replaces.number}
+                    </Link>
+                  ) : (
+                    '–'
+                  ),
+                ],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-sm text-muted">{label}</dt>
@@ -257,10 +275,17 @@ export function IssueDetailPage() {
               columns={[
                 { key: 'material', label: 'Material', render: (l) => l.material.name },
                 { key: 'quantity', label: 'Quantity', numeric: true, render: (l) => `${l.quantity} ${l.material.unit}` },
+                ...(status === 'CONFIRMED'
+                  ? [
+                      { key: 'received', label: 'Received', numeric: true, render: (l) => `${l.received} ${l.material.unit}` },
+                      { key: 'missing', label: 'Missing', numeric: true, render: (l) => `${l.missing} ${l.material.unit}` },
+                    ]
+                  : []),
                 { key: 'effect', label: 'Stock effect', render: (l) => effect(status, l) },
               ]}
             />
           </section>
+          {status === 'CONFIRMED' && can(user.roles, 'site.receipt.read') && <SiteReceiptLink issueId={issue.id} />}
           <section className={card}>
             <HistoryList history={issue.history} ownCard />
           </section>
@@ -272,9 +297,25 @@ export function IssueDetailPage() {
   );
 }
 
+function SiteReceiptLink({ issueId }) {
+  const found = useQuery({ queryKey: ['siteReceipts', 'of', issueId], queryFn: () => receiptsOf(issueId) });
+  const receipt = found.data?.items[0];
+  if (found.error) return <ErrorState error={found.error} />;
+  if (!receipt) return null;
+  return (
+    <p>
+      Site receipt:{' '}
+      <Link to={`/site-receipts/${receipt.id}`} className="font-semibold text-positive underline">
+        {receipt.number}
+      </Link>
+    </p>
+  );
+}
+
 function effect(status, line) {
   const amount = `${line.quantity} ${line.material.unit}`;
   if (status === 'REVERSED') return 'Back in the warehouse';
+  if (status === 'CONFIRMED') return 'Confirmed at the site';
   if (status === 'DRAFT') return `${amount} leave the warehouse when dispatched`;
   return `${amount} on the way to the site`;
 }

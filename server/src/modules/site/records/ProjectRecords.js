@@ -55,8 +55,10 @@ export class ProjectRecords {
   }
 
   // In: project. Out: { projectId, code, name, status }. Read only. Errors: NOT_FOUND.
-  async get(projectId) {
-    const project = await this.#read(this.#projects, projectId);
+  async get(projectId, session) {
+    const project =
+      isObjectIdOrHexString(projectId) && (await this.#projects.findById(projectId).session(session ?? null).lean());
+    if (!project) throw new NotFoundError();
     return { projectId: String(project._id), code: project.code, name: project.name, status: project.status };
   }
 
@@ -108,6 +110,23 @@ export class ProjectRecords {
     );
     if (result.matchedCount !== 1) throw wrongStatus('This project is not active.');
     if (site.status !== 'ACTIVE') throw wrongStatus('This site is not active.');
+    return site;
+  }
+
+  // For finishing and correcting what is on the way to a site: confirming a delivery,
+  // deciding about missing goods, and reversing them. The project may be on hold; the site
+  // may be open for correction (D59). It conflicts with closing the site at the same moment.
+  // Errors: NOT_FOUND, WRONG_STATUS (site closed, or project completed).
+  async lockOpenSite(siteId, session) {
+    if (!session?.inTransaction()) throw new Error('lockOpenSite needs the session of an open transaction.');
+    const site = await this.getSite(siteId, session);
+    const result = await this.#projects.updateOne(
+      { _id: site.projectId, status: { $in: ['ACTIVE', 'ON_HOLD'] } },
+      { $inc: { activityVersion: 1 } },
+      { session },
+    );
+    if (result.matchedCount !== 1) throw wrongStatus('This project is not open.');
+    if (!['ACTIVE', 'UNDER_CORRECTION'].includes(site.status)) throw wrongStatus('This site is closed.');
     return site;
   }
 

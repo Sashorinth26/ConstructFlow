@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:58` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:62` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -358,12 +358,12 @@ Every request also needs login and, where it applies, an assigned project, site 
 | The list | `ProjectListPage`, `client/src/modules/site/pages/ProjectListPage.jsx:20` | Uses the shared list; a row opens the project's own page |
 | The project page | `ProjectDetailPage`, `client/src/modules/site/pages/ProjectDetailPage.jsx:57` | Facts, sites, phases, status buttons, history |
 | The addresses | `projectRoutes`, `server/src/modules/site/routes/project.routes.js:26` | Login, permission, input check. The place is checked in the action |
-| Create | `create`, `server/src/modules/site/actions/ProjectActions.js:282` | Project `PRJ-0001` and its first site `SITE-01` in one transaction |
-| Add a site | `addSite`, `server/src/modules/site/actions/ProjectActions.js:377` | The next number is counted on the project, inside the transaction |
-| The lock | `#touch`, `server/src/modules/site/actions/ProjectActions.js:267` | Every site change writes to its project first, so a project cannot be completed while a site is added or opened |
-| Status | `changeStatus`, `server/src/modules/site/actions/ProjectActions.js:339` | Uses `statusChange` with a reason. `#requireAllClosed` refuses completing with an open site |
-| Close and correct | `#changeSite`, `server/src/modules/site/actions/ProjectActions.js:420` | Close, or open for correction, each with a reason |
-| Phases | `checkPhases`, `server/src/modules/site/actions/ProjectActions.js:62` | Planned is 0, completed is 100; names differ; none is removed |
+| Create | `create`, `server/src/modules/site/actions/ProjectActions.js:286` | Project `PRJ-0001` and its first site `SITE-01` in one transaction |
+| Add a site | `addSite`, `server/src/modules/site/actions/ProjectActions.js:381` | The next number is counted on the project, inside the transaction |
+| The lock | `#touch`, `server/src/modules/site/actions/ProjectActions.js:271` | Every site change writes to its project first, so a project cannot be completed while a site is added or opened |
+| Status | `changeStatus`, `server/src/modules/site/actions/ProjectActions.js:343` | Uses `statusChange` with a reason. `#requireAllClosed` refuses completing with an open site |
+| Close and correct | `#changeSite`, `server/src/modules/site/actions/ProjectActions.js:424` | Close, or open for correction, each with a reason |
+| Phases | `checkPhases`, `server/src/modules/site/actions/ProjectActions.js:64` | Planned is 0, completed is 100; names differ; none is removed |
 | Other code | `requireAssignableProject`, `server/src/modules/site/records/ProjectRecords.js:51` | Only open places can be given to a user. `sitesOfProjects` and `projectsOfSites` tell `ScopeService` who sees what |
 
 **Who sees what (D92).** A project manager sees their projects and all their sites. A site engineer sees only projects that have one of their sites, and in them only their sites. Other projects answer 404.
@@ -503,7 +503,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Stock on the request page.** For readers of stock, each line of an open request shows free stock, reserved, being bought, unclaimed shortage and sent (`client/src/modules/site/components/StockForRequest.jsx`, `StockForRequest`, line 15). The warehouse manager reserves free stock there (D159).
 
-**Goods on the way.** `removeDispatched`, `server/src/modules/site/records/RequestRecords.js` line 153, takes a reversed dispatch off the request. For a closed request the quantity is given up and goes back to the material plan (`#giveBackToPlan`, line 168). A site cannot be closed while goods are on the way: `#requireNothingOnTheWay`, `server/src/modules/site/actions/ProjectActions.js` line 450.
+**Goods on the way.** `removeDispatched`, `server/src/modules/site/records/RequestRecords.js` line 163, takes a reversed dispatch off the request. For a closed request the quantity is given up and goes back to the material plan (`#giveBackToPlan`, line 178). A site cannot be closed while goods are on the way: `#requireNothingOnTheWay`, `server/src/modules/site/actions/ProjectActions.js` line 453.
 
 **Rules and calculations.** A request takes its lines from one approved plan and never more than the plan has left, not even with a reason (D120). The plan quantity is taken at **submit** and given back by return or cancel; close gives back what is not delivered (D117). The manager approves the full quantity or rejects with a reason. Both submissions stay in the history (D65). Approval needs an approved budget (D64), checks what is left of it, reserves the stock there is and saves the rest as a shortage, all in one transaction. The expected price is the latest purchase price, else the opening stock cost (D119); for a material never bought the manager types an estimate (D54). Closing releases what is still reserved. Priority is Normal or Urgent (D119).
 
@@ -617,7 +617,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:391` | The expected price of each line, or the typed estimate |
 | Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:414` | Budget, price, reservation, shortage and audit entry, or nothing |
 | Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:464` | Ends the claims of requisitions and releases the reservation, once |
-| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:208` | Undelivered quantity times expected price |
+| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:294` | Undelivered quantity times expected price |
 
 **Who sees a price.** Only a role with `finance.cost.read` that also covers this request (D121). A site engineer, storekeeper or warehouse manager gets no price from any address. A site engineer of project A who is also project manager of project B sees prices on B only. The budget left needs `finance.budget.read` in the same way. Each is asked with `ScopeService.allows`.
 
@@ -625,76 +625,86 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | No (on `m3/site-receipts`, not merged) | Yes, automated | branch `m3/site-receipts` |
 
 - **Problem:** The warehouse says 100 were sent, but the site says 95 arrived.
 - **Why we need it:** The site balance and project cost must use what really arrived.
-- **How to use it:** Open the dispatched issue. Press "Confirm delivery". Enter accepted, missing and reason.
+- **How to use it:** Open "Site receipts". The deliveries on the way are at the top. Press one, say what was accepted and what is missing for every line, and confirm.
 
-**Rules and calculations.** accepted + missing = dispatched. One confirmation for each dispatch. This is the moment the project is charged.
+**Rules and calculations.**
 
-> **Example:** 100 dispatched, 95 accepted, 5 missing. The project is charged for 95 only.
+- accepted + missing = sent, on every line. Goods damaged on the way count as missing. Missing goods need a reason.
+- One confirmation counts for each dispatch. It is posted at once.
+- The received date is today or earlier, and not before the day of the dispatch (D161).
+- **Only accepted goods** enter site stock and become project cost, once. From then on they are no longer "committed budget" (F071).
+- Missing goods stay in transit in a missing-delivery record (M2's guide, M2.4).
+- Only the project manager reverses a receipt, with a reason, and never the person who confirmed it. It is refused when the site no longer holds the goods, or the finance manager already decided about the missing ones. An undecided missing-delivery record becomes **Cancelled** (D162, D163).
+- A project on hold still accepts deliveries. A site open for correction too (D59). A closed site does not.
+- A site cannot close while it holds material (F058), or while anything is on the way or missing without a decision (F061).
+
+> **Example:** 100 sent, 95 accepted, 5 missing. The site holds 95, the project is charged for 95, and 5 are still "on the way" until the finance manager decides.
 
 **Screens**
 
 | Screen | Address | Type |
 |---|---|---|
-| Site receipts | `/site-receipts` | List |
+| Site receipts | `/site-receipts` | Waiting deliveries, then the list |
 | Confirm delivery | `/site-receipts/new` | Multi-line form |
-| Site receipt details | `/site-receipts/:id` | Details |
+| Site receipt details | `/site-receipts/:id` | Details + reverse |
+| Site stock | `/site-stock` | List: site, material, on site |
+
+Site stock does not yet show used, wasted or returned: those features are not built. Export is not built (F073).
 
 **What a user can do**
 
 | Action | Request | Input | Repeat key |
 |---|---|---|---|
-| See site receipts | `GET /api/v1/site-receipts` | - | - |
+| See site receipts | `GET /api/v1/site-receipts` | status, materialIssueId | - |
 | Details | `GET /api/v1/site-receipts/:id` | - | - |
-| Create site receipts (confirms and posts in one step) | `POST /api/v1/site-receipts` | materialIssueId, receivedDate, lines[issueLineId, accepted, missing, reason] | Yes |
-| Reverse (POSTED to REVERSED) | `POST /api/v1/site-receipts/:id/reverse` | reason | Yes |
-| See site balances | `GET /api/v1/site-balances` | - | - |
+| Confirm a delivery (confirms and posts in one step) | `POST /api/v1/site-receipts` | materialIssueId, receivedDate, lines[issueLineId, accepted, missing, reason] | Yes |
+| Reverse (POSTED to REVERSED) | `POST /api/v1/site-receipts/:id/reverse` | version, reason | Yes |
+| See site balances | `GET /api/v1/site-balances` | page, pageSize | - |
 
 **Example request:** `POST /api/v1/site-receipts`
 
 ```json
-{ "materialIssueId": "...", "receivedDate": "2026-12-26",
-  "lines": [{ "issueLineId": "...", "accepted": "95", "missing": "5", "reason": "NOT_ON_VEHICLE" }] }
+{ "materialIssueId": "...", "receivedDate": "2026-12-30",
+  "lines": [{ "issueLineId": "...", "accepted": "95", "missing": "5", "reason": "Not on the vehicle" }] }
 ```
 
-**Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
+**Answer:** `{ "data": { "id": "...", "status": "POSTED", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
-| Pages | `client/src/modules/site/pages/` | The screens above |
-| Calls to the server | `client/src/modules/site/api/siteReceiptApi.js` | Sends requests and refreshes lists |
+| Pages | `client/src/modules/site/pages/SiteReceiptPages.jsx` | List, confirm, details, site stock |
+| Calls to the server | `client/src/modules/site/api/siteReceiptApi.js` | Sends requests |
 | Input rules | `shared/src/site/schemas.js` | Refuses wrong input, in the browser and on the server |
 | Route | `server/src/modules/site/routes/siteReceipt.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/site/controllers/siteReceipt.controller.js` | Reads the request and calls one action |
-| Action service | `server/src/modules/site/actions/SiteReceiptActions.js` | Class `SiteReceiptActions`. Runs each action in one transaction |
-| Model | `server/src/modules/site/models/siteReceipt.model.js` | Shape of the record in MongoDB |
+| Action service | `server/src/modules/site/actions/SiteReceiptActions.js` | Class `SiteReceiptActions`. Each action is one transaction |
+| Record service | `server/src/modules/site/records/SiteStockRecords.js` | The only place that changes site quantities |
+| Models | `server/src/modules/site/models/siteReceipt.model.js`, `siteBalance.model.js` | Shape of the records in MongoDB |
 
 **Database**
 
-`siteReceipts`: what really arrived at a site. Must be unique or fast to find: number; issue (active).
+`siteReceipts`: what really arrived at a site. Unique: the number; one active receipt for each material issue.
 
 | Field | Type |
 |---|---|
 | `number` | text, unique |
-| `materialIssueId` | link to materialIssues |
-| `siteId` | link to sites |
-| `projectId` | link to projects |
+| `materialIssueId`, `siteRequestId` | links |
+| `siteId`, `projectId`, `warehouseId` | links |
 | `receivedDate` | date |
-| `status` | status |
-| `lines` | 1 to 20 material lines: issueLineId; materialId (link to materials) and a copy of its code, name and unit; acceptedQuantity; missingQuantity; missingReason |
+| `status`, `active` | POSTED or REVERSED; active is false once reversed |
+| `lines` | 1 to 20: issueLineId, requestLineId, materialId and a copy of its code, name and unit, sentQuantity, acceptedQuantity, missingQuantity, missingReason |
 
-`siteBalances`: how much is at each site now. Must be unique or fast to find: site + material.
+`siteBalances`: how much is at each site now. Unique: site + material.
 
 | Field | Type |
 |---|---|
-| `siteId` | link to sites |
-| `materialId` | link to materials |
-| `onHandQuantity` | quantity |
+| `siteId`, `projectId`, `materialId` | links |
+| `onHandQuantity` | quantity, never below zero |
 
 **Security**
 
@@ -705,30 +715,41 @@ Every request also needs login and, where it applies, an assigned project, site 
 | `site.receipt.reverse` | Project manager. Not the person who did the previous step |
 | `site.stock.read` | Site engineer / supervisor, Project manager, Finance manager, Owner / auditor |
 
-Every request also needs login and, where it applies, an assigned project, site or warehouse.
+Every request also needs login and an assigned project, site or warehouse. No answer, history or audit entry of these pages holds a price or value.
 
 **Common errors**
 
 | Code | Meaning |
 |---|---|
-| `WRONG_STATUS` | This step is not possible in the current status |
-| `INVALID_INPUT` | A field is missing or wrong |
-| `DUPLICATE_NUMBER` | This number or record already exists |
+| `WRONG_STATUS` | The dispatch is not on the way, or the site is closed |
+| `INVALID_INPUT` | A field is missing or wrong, or the numbers do not add up |
+| `HAS_DEPENDENT_RECORDS` | A later step depends on the receipt |
+| `SAME_PERSON` | Another person must reverse it |
 
-**OOP.** **Composition:** one action coordinates services of three modules.
+**OOP.** **Composition:** one action coordinates services of three modules. It never touches their data itself.
 
 **Other modules**
 
-- It calls: `TransitRecords.confirmIssue`, `CostingService.record`.
-- It is called by: None.
+- Confirm calls: `TransitRecords.getIssue` and `confirmIssue` (M2), `ProjectRecords.lockOpenSite`, `RequestRecords.addReceived`, `SiteStockRecords.receive` (M3), `CostingService.record` (M4).
+- Reverse calls: `TransitRecords.undoConfirm` (M2), `SiteStockRecords.reverseReceipt`, `RequestRecords.removeReceived` (M3), `CostingService.reverse` (M4).
 
-**Transaction.** Issue, discrepancy, site balance, request, value and audit together. If one part fails, everything is cancelled.
+**Transaction.** Issue, missing-delivery records, site balance, request, value and audit together. If one part fails, everything is cancelled.
 
-**Test it alone.** Use fake `TransitRecords`. Confirm the same issue twice: second is refused.
+**Test it.** `server/tests/api/siteReceipts.test.js`, `server/tests/api/siteReceipts.random.test.js` (random mixes with fixed seeds; need Docker) and `client/src/tests/siteReceipts.test.jsx`.
 
-**Show it in the viva.** Confirm 95 of 100 and show both sides.
+**Show it in the viva.** Confirm 95 of 100: show the request, site stock and budget, then try to close the site.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough: confirming**
+
+1. The route gets `POST /site-receipts` and checks login, permission and input (`server/src/modules/site/routes/siteReceipt.routes.js`).
+2. `create`, `server/src/modules/site/actions/SiteReceiptActions.js` line 134, checks the places, then runs one transaction with the repeat key.
+3. `#lines` (line 105) checks that accepted plus missing is what was sent.
+4. `confirmIssue`, `server/src/modules/inventory/records/TransitRecords.js` line 77, makes the issue Confirmed and records what is missing.
+5. `#arrive` (line 206 of the action) counts the accepted goods: `addReceived`, `receive` and `record`.
+
+**Code walkthrough: reversing.** `reverse`, `server/src/modules/site/actions/SiteReceiptActions.js` line 232: `undoConfirm` (`server/src/modules/inventory/records/TransitRecords.js` line 138), then `#takeBack` (line 269 of the action) for each line.
+
+> **Ask yourself:** why does the project manager get `HAS_DEPENDENT_RECORDS` after a loss was authorized? Because the finance manager's decision was made from this receipt.
 
 ### M3.5 Consumption
 
@@ -1321,3 +1342,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | M3.1 walkthrough |
 | 2026-12-26 | `ProjectRecords.get` and `lockOpenProject`, used by budgets: the second marks the project as used and refuses a completed one |
 | 2026-12-29 | With material issues (on `m2/material-issues`): stock and reserving on the request page, sent quantities, closing a site with goods on the way. Written by Claude Code, directed by Sashorinth Nimalanathan |
+| 2026-12-30 | M3.4 site receipts and site stock built (on `m3/site-receipts`) |

@@ -15,11 +15,11 @@ Tests a person performs on the running system. Since D114 the user does them whe
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
 | M1 | 39 | 0 | 0 | 3 | 42 |
-| M2 | 26 | 0 | 0 | 2 | 28 |
-| M3 | 30 | 0 | 0 | 2 | 32 |
+| M2 | 30 | 0 | 0 | 1 | 31 |
+| M3 | 34 | 0 | 0 | 2 | 36 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 121 | 0 | 0 | 9 | 130 |
+| All | 129 | 0 | 0 | 8 | 137 |
 
 ## Test users and sample data
 
@@ -1988,6 +1988,114 @@ Tests a person performs on the running system. Since D114 the user does them whe
 - Problems found:
 - Retest result:
 
+### MT-SRC-01: Confirm a delivery with something missing
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D11, D161
+- Role: Site engineer
+- Preconditions and data: A dispatched issue of 80 bags of cement.
+- Steps:
+  1. Open Site receipts and press the waiting delivery
+  2. Type 75 accepted, 5 missing and a reason
+  3. Confirm
+- Expected: The issue is Confirmed, site stock shows 75, the request is Partly delivered and a missing delivery of 5 exists. No price is shown.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-SRC-02: Numbers that do not add up
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: design/09
+- Role: Site engineer
+- Preconditions and data: A dispatched issue of 80 bags.
+- Steps:
+  1. Type 70 accepted and 5 missing
+  2. Confirm
+  3. Type 75 and 5 without a reason and confirm
+- Expected: Both are refused with a message beside the field, and nothing changes.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-SRC-03: Reverse a site receipt
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D10, D162, D163
+- Role: Project manager
+- Preconditions and data: MT-SRC-01, with no decision yet.
+- Steps:
+  1. Open the site receipt
+  2. Press Reverse and give a reason
+- Expected: The receipt is Reversed, the missing delivery Cancelled, the issue Dispatched again and site stock 0.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-TD-01: Authorize a loss and send a replacement
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D11, D166
+- Role: Finance manager, storekeeper, warehouse manager
+- Preconditions and data: An open missing delivery of 5 bags.
+- Steps:
+  1. As finance manager open Missing deliveries and authorize the loss
+  2. Reserve 5 bags for the request
+  3. As storekeeper press Send a replacement and send 5
+  4. Dispatch it
+- Expected: The loss is shown; only one replacement is allowed, with at most 5 bags.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-TD-02: Found goods return to stock
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D165
+- Role: Warehouse manager, finance manager
+- Preconditions and data: An open missing delivery for an open request.
+- Steps:
+  1. Confirm found
+  2. As finance manager press Return to stock
+- Expected: Warehouse stock rises by the missing quantity and it is reserved for the request again.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-TD-03: A second finance manager reverses a loss
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D52
+- Role: Two finance managers
+- Preconditions and data: An authorized loss that was not replaced.
+- Steps:
+  1. As the same finance manager look for Reverse loss
+  2. As the other finance manager reverse it
+- Expected: The first has no button; the second reverses it and the goods are Found.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-TD-04: A closed site
+
+- Component: M3 (responsible: the M3 member; one developer for now, D69)
+- Rule: D58, F058, F061
+- Role: Project manager
+- Preconditions and data: A site with goods on site, or a missing delivery without a decision.
+- Steps:
+  1. Try to close the site
+- Expected: Closing is refused and the message says why.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
 ## Complete flow from site request to payment (not built)
 
 ### MT-FLOW-01: Material plan and site request
@@ -2064,10 +2172,10 @@ Tests a person performs on the running system. Since D114 the user does them whe
   2. Check the figures of each module it touches
 - Expected: Stock leaves the warehouse, and material becomes project cost once, at the receipt.
 - Actual result:
-- Status: Blocked
+- Status: Not Tested
 - Problems found:
 - Retest result:
-- Note: The feature does not exist yet.
+- Note: Built with M3.4.
 
 ### MT-FLOW-06: Use, waste and returns
 

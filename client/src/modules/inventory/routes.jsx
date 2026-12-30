@@ -1,6 +1,7 @@
 // The pages of the inventory module. Owner: M2.
 // The guard only hides: the server refuses the requests with 403 as well.
 import { PermissionGuard } from '../../auth/PermissionGuard.jsx';
+import { DiscrepancyListPage } from './pages/DiscrepancyPage.jsx';
 import { IssueDetailPage, IssueListPage, IssueNewPage } from './pages/IssuePages.jsx';
 import { MaterialListPage } from './pages/MaterialListPage.jsx';
 import { ReceiptDetailPage, ReceiptListPage, ReceiptNewPage } from './pages/ReceiptPages.jsx';
@@ -54,6 +55,14 @@ export const inventoryRoutes = [
     element: (
       <PermissionGuard permission="inventory.issue.read">
         <IssueDetailPage />
+      </PermissionGuard>
+    ),
+  },
+  {
+    path: '/transit-discrepancies',
+    element: (
+      <PermissionGuard permission="inventory.discrepancy.read">
+        <DiscrepancyListPage />
       </PermissionGuard>
     ),
   },

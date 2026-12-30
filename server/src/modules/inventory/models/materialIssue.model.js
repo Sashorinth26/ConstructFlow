@@ -33,6 +33,8 @@ const schema = new mongoose.Schema(
     vehicleNumber: { type: String, required: true },
     // The reversed dispatch this one enters correctly (D62).
     correctsId: { type: ObjectId, immutable: true },
+    // The missing delivery this dispatch replaces (D166).
+    replacesDiscrepancyId: { type: ObjectId, immutable: true },
     // False once this issue is reversed: its original may then be corrected again.
     active: { type: Boolean, default: true },
     lines: { type: [line], validate: (list) => list.length >= 1 && list.length <= 20 },
@@ -53,6 +55,11 @@ const schema = new mongoose.Schema(
 schema.index(
   { correctsId: 1 },
   { name: 'oneCorrection', unique: true, partialFilterExpression: { correctsId: { $exists: true }, active: true } },
+);
+// One replacement that counts for each missing delivery (D166).
+schema.index(
+  { replacesDiscrepancyId: 1 },
+  { name: 'oneReplacement', unique: true, partialFilterExpression: { replacesDiscrepancyId: { $exists: true }, active: true } },
 );
 schema.index({ siteRequestId: 1 });
 schema.index({ siteId: 1, status: 1 });

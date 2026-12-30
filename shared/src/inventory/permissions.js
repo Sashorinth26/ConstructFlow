@@ -16,4 +16,9 @@ export const INVENTORY_PERMISSIONS = Object.freeze({
   'inventory.issue.prepare': Object.freeze(['SK']),
   'inventory.issue.dispatch': Object.freeze(['WM']),
   'inventory.issue.reverse': Object.freeze(['WM']),
+  // Missing deliveries. The finance manager decides about them (D11, D52).
+  'inventory.discrepancy.read': Object.freeze(['SK', 'WM', 'SE', 'PJ', 'FM', 'AU']),
+  'inventory.discrepancy.confirmFound': Object.freeze(['WM']),
+  'inventory.discrepancy.decide': Object.freeze(['FM']),
+  'inventory.discrepancy.reverse': Object.freeze(['FM']),
 });

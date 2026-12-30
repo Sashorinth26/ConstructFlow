@@ -11,7 +11,8 @@ import { stockMovementModel } from '../models/stockMovement.model.js';
 import { warehouseModel } from '../models/warehouse.model.js';
 
 // Which movement each kind of source document makes.
-const MOVEMENT_OF = { OPENING_STOCK: 'OPENING', GRN: 'GOODS_RECEIPT' };
+// TD: missing goods that were found come back (design/08, section 5).
+const MOVEMENT_OF = { OPENING_STOCK: 'OPENING', GRN: 'GOODS_RECEIPT', TD: 'TRANSIT_RETURN' };
 const notEnough = () => new ConflictError('INSUFFICIENT_STOCK', 'Not enough stock in this warehouse.');
 
 function requireSession(session) {

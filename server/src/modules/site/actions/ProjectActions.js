@@ -11,7 +11,9 @@ import { SAME_NAME } from '../../../common/database/uniqueName.js';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../common/errors/errors.js';
 import { projectModel } from '../models/project.model.js';
 import { siteModel } from '../models/site.model.js';
+import { siteBalanceModel } from '../models/siteBalance.model.js';
 import { siteRequestModel } from '../models/siteRequest.model.js';
+import { onTheWay } from '../records/RequestRecords.js';
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const asDay = (date) => (date ? date.toISOString().slice(0, 10) : null);
@@ -81,6 +83,7 @@ export class ProjectActions {
   #projects;
   #sites;
   #requests;
+  #balances;
   #transactions;
   #audit;
   #numbers;
@@ -93,6 +96,7 @@ export class ProjectActions {
     this.#projects = projectModel(connection);
     this.#sites = siteModel(connection);
     this.#requests = siteRequestModel(connection);
+    this.#balances = siteBalanceModel(connection);
     this.#transactions = transactions;
     this.#audit = audit;
     this.#numbers = numbers;
@@ -429,9 +433,8 @@ export class ProjectActions {
         await this.#requireNoOpenRequests(site._id, session);
         await this.#requireNothingOnTheWay(site._id, session);
       }
-      // NOT CHECKED YET (D97, F058, F061, F062): material on the site, missing quantities
-      // and returns. Each feature adds its check here before it
-      // counts as complete.
+      if (action === 'close') await this.#requireNoMaterial(site._id, session);
+      // NOT CHECKED YET (D97, F062): returns on the way. Built with site returns.
       await this.#siteStatus.apply({
         action,
         actor,
@@ -449,11 +452,19 @@ export class ProjectActions {
   // goods on the way: they were sent before it was closed.
   async #requireNothingOnTheWay(siteId, session) {
     const requests = await this.#requests.find({ siteId }).sort('number').session(session).lean();
-    const onTheWay = (line) => line.dispatchedQuantity - line.lostQuantity - line.receivedQuantity > 0;
-    const numbers = requests.filter((request) => request.lines.some(onTheWay)).map((request) => request.number);
+    const numbers = requests.filter((request) => request.lines.some((line) => onTheWay(line) > 0)).map((request) => request.number);
     if (numbers.length > 0) {
-      const message = `A delivery is still on the way for these requests: ${numbers.join(', ')}.`;
+      const message = `A delivery is still on the way, or missing without a decision, for these requests: ${numbers.join(', ')}.`;
       throw new ConflictError('HAS_DEPENDENT_RECORDS', message);
+    }
+  }
+
+  // A site that holds material stays open (D58, F058).
+  async #requireNoMaterial(siteId, session) {
+    const held = await this.#balances.find({ siteId, onHandQuantity: { $gt: 0 } }).sort({ _id: 1 }).session(session).lean();
+    if (held.length > 0) {
+      const names = held.map((balance) => balance.material?.name ?? 'material').join(', ');
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', `The site still holds material: ${names}.`);
     }
   }
 

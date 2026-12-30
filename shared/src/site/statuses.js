@@ -43,6 +43,9 @@ export const REQUEST_STATUSES = Object.freeze({
   CANCELLED: 'Cancelled',
 });
 
+// A site receipt is created as posted (design/02).
+export const SITE_RECEIPT_STATUSES = Object.freeze({ POSTED: 'Posted', REVERSED: 'Reversed' });
+
 // D119.
 export const REQUEST_PRIORITIES = Object.freeze({ NORMAL: 'Normal', URGENT: 'Urgent' });
 

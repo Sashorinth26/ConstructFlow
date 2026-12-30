@@ -2,6 +2,47 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F058: a site could be closed while it held material
+- Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
+- Module: M3 projects and site stock. Severity High
+- Cause: there was no site stock, so closing did not look for it.
+- Fix: `ProjectActions` refuses to close a site whose balance is above zero.
+- Test that proves it: `server/tests/api/siteReceipts.test.js`, "is refused while it holds material (F058)".
+- Run on 2026-12-30: passed.
+
+### F061: a site could be closed while a missing quantity had no decision
+- Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
+- Module: M2 missing deliveries, M3 projects. Severity High
+- Cause: missing deliveries did not exist.
+- Fix: a missing quantity stays "on the way" on its request line until the finance manager decides, and closing refuses anything on the way.
+- Test that proves it: `server/tests/api/siteReceipts.test.js`, "is refused while missing goods have no decision (F061), and keeps nothing open after".
+- Run on 2026-12-30: passed.
+
+### F071: goods sent to a site were never received
+- Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
+- Module: M3 site receipts. Severity Medium
+- Cause: site receipts were not built.
+- Fix: site receipts: the issue becomes Confirmed, accepted goods enter site stock and project cost once, and the request counts them. Its dispatch can then not be reversed.
+- Test that proves it: `server/tests/api/siteReceipts.test.js`, "counts what arrived: request, site stock and project cost, once" and "end as cost, and nothing is left committed".
+- Run on 2026-12-30: passed.
+- Limit: what is still committed is priced by quantity. Which single bag came from stock and which from the order is not tracked, so after a part delivery the split between order price and expected price follows the rule of D154, not the physical bags.
+
+### F089: missing quantities of a closed request were not given up
+- Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
+- Module: M2 missing deliveries. Severity Medium
+- Cause: transit discrepancies were not built.
+- Fix: `addLost` and `addBroughtBack` of a closed request add to `closedQuantity` and give the quantity back to the material plan; a dispatch with an undecided missing quantity is refused with `DISCREPANCY_OPEN`; a replacement is a new issue with `replacesDiscrepancyId`.
+- Test that proves it: `server/tests/api/siteReceipts.test.js`, "of a closed request, lost: given up and back to the plan (F089)" and "brought back".
+- Run on 2026-12-30: passed.
+
+### F092: a receipt test did not put a shared user back when it failed
+- Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
+- Module: M2 tests. Severity Low
+- Cause: `server/tests/api/receipts.test.js` changed the warehouse of `wm` and put it back only when the test passed. The entry also named `requisitions.test.js`; that was wrong: it restores every user in `afterEach`.
+- Fix: the change is put back in `finally` (commit `6a2d3ba`).
+- Test that proves it: `server/tests/api/receipts.test.js` and `requisitions.test.js`, 92 passed.
+- Run on 2026-12-30: passed.
+
 ### F081: free stock that arrived after an approval could not be reserved
 - Fixed on: 2026-12-29 (M2.4, branch `m2/material-issues`)
 - Module: M1 requisitions, M2 issues. Severity High

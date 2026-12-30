@@ -35,6 +35,11 @@ const ACTIONS = {
   reverse: 'Reversed',
   dispatch: 'Dispatched',
   reserve: 'Free stock reserved',
+  confirm: 'Delivery confirmed',
+  confirmFound: 'Marked as found',
+  authorizeLoss: 'Loss authorized',
+  returnToStock: 'Returned to stock',
+  reverseLoss: 'Loss reversed',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 

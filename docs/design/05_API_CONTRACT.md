@@ -550,7 +550,11 @@ Rules for all of them:
 | `StockRecords.dispatch(event, session)` | New balance and `releasedReservation`. Uses the reservation of the request line first, then free stock | `INSUFFICIENT_STOCK`, `DUPLICATE_NUMBER` | M2 |
 | `StockRecords.reverseDispatch(source, session)` (added with M2.4) | New balance. Brings one dispatched line back as free stock | `NOT_FOUND`, `ALREADY_REVERSED` | M2 |
 | `TransitRecords.confirmIssue(issueId, lines, session)` | Discrepancies created | `WRONG_STATUS`, `EXCEEDS_REQUEST` | M3 |
-| `TransitRecords.undoConfirm(issueId, session)` | | `HAS_DEPENDENT_RECORDS` | M3 |
+| `TransitRecords.undoConfirm(issueId, session)` | Nothing. Cancels the missing-delivery records without a decision (D162, D163) | `HAS_DEPENDENT_RECORDS` | M3 |
+| `TransitRecords.getIssue(issueId, session)` (added with M3.4) | Status, places, dispatcher and lines. Read only | `NOT_FOUND` | M3 |
+| `TransitRecords.getReported(siteReceiptId)` (added with M3.4) | The missing-delivery records of one site receipt. Read only | | M3 |
+| `SiteStockRecords.reverseReceipt(event, session)` (added with M3.4) | New site balance | `HAS_DEPENDENT_RECORDS` | M3 |
+| `ProjectRecords.lockOpenSite(siteId, session)` (added with M3.4) | The site. For finishing or correcting what is on the way: project active or on hold, site active or under correction. Conflicts with closing | `NOT_FOUND`, `WRONG_STATUS` | M2, M3 |
 
 ### M3 ProjectRecords, RequestRecords, SiteStockRecords, SiteReturnRecords
 

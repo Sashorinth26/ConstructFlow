@@ -9,7 +9,7 @@ const place = new mongoose.Schema({ type: { type: String }, id: ObjectId }, { _i
 const schema = new mongoose.Schema(
   {
     entryNumber: { type: Number, required: true, unique: true },
-    type: { type: String, enum: ['OPENING_STOCK', 'OPENING_REVERSAL', 'GOODS_RECEIPT', 'GOODS_RECEIPT_REVERSAL', 'ISSUE_SENT', 'ISSUE_SENT_REVERSAL'], required: true },
+    type: { type: String, enum: ['OPENING_STOCK', 'OPENING_REVERSAL', 'GOODS_RECEIPT', 'GOODS_RECEIPT_REVERSAL', 'ISSUE_SENT', 'ISSUE_SENT_REVERSAL', 'SITE_RECEIPT', 'SITE_RECEIPT_REVERSAL', 'TRANSIT_LOSS', 'TRANSIT_LOSS_REVERSAL', 'TRANSIT_RETURN'], required: true },
     sourceType: { type: String, required: true },
     sourceId: { type: ObjectId, required: true },
     sourceLineId: { type: ObjectId, required: true },

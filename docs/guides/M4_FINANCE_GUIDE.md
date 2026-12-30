@@ -159,18 +159,25 @@ Opening stock is the only costing event that carries a price, `unitCostCents` (D
 
 | Step | Code | What happens |
 |---|---|---|
-| Cost of an opening stock | `record`, `server/src/modules/finance/records/CostingService.js:46` | Refuses any other price; writes one cost entry and the value balance |
-| Its reversal | `reverse`, `server/src/modules/finance/records/CostingService.js:193` | Takes exactly the original value back |
-| For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:306` | Quantity and value of warehouse stock |
+| Cost of an opening stock | `record`, `server/src/modules/finance/records/CostingService.js:48` | Refuses any other price; writes one cost entry and the value balance |
+| Its reversal | `reverse`, `server/src/modules/finance/records/CostingService.js:278` | Takes exactly the original value back |
+| For the report | `getStockValues`, `server/src/modules/finance/records/CostingService.js:400` | Quantity and value of warehouse stock |
 | The report | `run`, `server/src/modules/finance/reports/StockValueReport.js:20` | Average price and total, only the places the user may see |
 | The address | `financeReportRoutes`, `server/src/modules/finance/routes/report.routes.js:8` | Needs `finance.cost.read` |
 | The page | `StockValuePage`, `client/src/modules/finance/pages/StockValuePage.jsx:20` | Only shows what the server calculated |
 
 **Built with M2.3 (on `m2/goods-receipts`):** costing of goods receipts and their reversal. `record` reads the order price from M1 itself and rounds the running total, so partial receipts end at the value of the whole (design/08, section 9). `reverse` takes the original value back, or the current average once material left the warehouse, and keeps the difference.
 
-**Sending to a site** (M2.4, on `m2/material-issues`): `#send`, `server/src/modules/finance/records/CostingService.js` line 87, moves the value from the warehouse to "in transit" at the average cost; `#comeBack` (line 135) returns exactly that value on reversal. It is not yet a project cost.
+**Sending to a site** (M2.4): `#send`, `server/src/modules/finance/records/CostingService.js` line 91, moves the value from the warehouse to "in transit" at the average cost; `#comeBack` (line 220) returns exactly that value on reversal. It is not yet a project cost.
 
-**Not built:** costing of site receipts, use, waste, transfers, returns and counts (F064).
+**Confirmed at the site and missing goods** (M3.4, on `m3/site-receipts`, not merged):
+
+- `#arrive`, `server/src/modules/finance/records/CostingService.js` line 129, splits the value in transit: the missing part is calculated first and stays; the accepted part takes the rest, so the two always add up. Only the accepted part becomes project cost, here and nowhere else.
+- `#settle` (line 151) moves missing goods to a **company loss** (no project), or back to the warehouse at the same value.
+- `#backToTransit` (line 183) reverses a site receipt or a loss with exactly its value. When use and waste are built, reversing a site receipt must follow the average-cost rule of goods receipts.
+- `getProjectFigures` counts site receipts less reversed ones.
+
+**Not built:** costing of use, waste, transfers, returns and counts (F064).
 
 ## 2. What happens when you click a button
 
@@ -257,8 +264,8 @@ Every feature has the same headings, so you can find answers quickly. API answer
 |---|---|---|
 | The figures | `getPosition`, `server/src/modules/finance/records/BudgetRecords.js:45` | Total less cost, commitments and delivery charges |
 | The check | `checkAndHold`, `server/src/modules/finance/records/BudgetRecords.js:60` | Writes `checkNumber` first, so two approvals cannot use the same money |
-| Expected price | `getExpectedPrice`, `server/src/modules/finance/records/CostingService.js:265` | Latest purchase price, else opening stock cost (D119) |
-| Project cost | `getProjectFigures`, `server/src/modules/finance/records/CostingService.js:287` | Cost of site receipts; 0 until they are built |
+| Expected price | `getExpectedPrice`, `server/src/modules/finance/records/CostingService.js:351` | Latest purchase price, else opening stock cost (D119) |
+| Project cost | `getProjectFigures`, `server/src/modules/finance/records/CostingService.js:374` | Cost of site receipts, less reversed ones |
 
 > **Example:** Budget 1,000,000. Net cost 363,280. No commitments or expenses: available = 636,720.
 
@@ -1185,3 +1192,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Every step sends the version (D112); budget amounts in the audit log only for who may see the budget (D113) |
 | 2026-12-29 | Costing of goods receipts and reversals, with M2.3 |
 | 2026-12-29 | Costing of goods sent to a site and its reversal, with M2.4 (on `m2/material-issues`) |
+| 2026-12-30 | Costing of site receipts, losses, returned found goods and their reversals (M3.4, on `m3/site-receipts`) |

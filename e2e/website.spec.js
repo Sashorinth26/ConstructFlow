@@ -95,7 +95,7 @@ test('log in, change the temporary password, see the permitted menu, log out', a
   await picture(page, testInfo, 'overview-computer');
 
   const menu = page.getByRole('navigation', { name: 'Main menu' });
-  await expect(menu.getByRole('link')).toHaveText(['Overview', 'My profile', 'Materials', 'Warehouses', 'Material issues', 'Projects', 'Material plans', 'Site requests']);
+  await expect(menu.getByRole('link')).toHaveText(['Overview', 'My profile', 'Materials', 'Warehouses', 'Material issues', 'Missing deliveries', 'Projects', 'Material plans', 'Site requests', 'Site receipts', 'Site stock']);
 
   // The menu only hides. The server itself refuses a site engineer.
   expect(await request(page, 'GET', '/users')).toMatchObject({ status: 403, code: 'NOT_ALLOWED' });

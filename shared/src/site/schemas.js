@@ -90,3 +90,18 @@ export const estimatesSchema = z
   .array(z.strictObject({ lineId: id, price: amount('Enter the estimated price.') }))
   .max(20);
 
+
+// Confirming a delivery (M3.4). One entry for every line of the dispatch; accepted plus
+// missing is what was sent. The server checks the totals.
+export const siteReceiptSchema = z.strictObject({
+  materialIssueId: id,
+  receivedDate: day,
+  lines: lines(
+    z.strictObject({
+      issueLineId: id,
+      accepted: amount('Enter the accepted quantity, or 0.'),
+      missing: amount('Enter the missing quantity, or 0.'),
+      reason: z.string().trim().max(500, 'Use at most 500 characters.').optional(),
+    }),
+  ),
+});
