@@ -54,7 +54,7 @@ flowchart LR
 | Step | Code | What it does |
 |---|---|---|
 | 1 | `requestId`, `server/src/common/http/requestId.js:4` | Makes the ID and puts it in the `X-Request-Id` header. An ID sent by the browser is ignored |
-| 2 | `createApp`, `server/src/app.js:56` | Reads JSON up to 100 kB |
+| 2 | `createApp`, `server/src/app.js:58` | Reads JSON up to 100 kB |
 | 3 | `validate`, `server/src/common/http/validate.js:9` | Checks address parts, query and body. The controller reads `req.valid` |
 | 4 | `createApp` | An unknown address throws `NotFoundError` |
 | 5 | `createErrorHandler`, `server/src/common/errors/errorHandler.js:36` | Turns every error into the same answer |
@@ -245,7 +245,7 @@ Every feature has the same headings, so you can find answers quickly. API answer
 - **Why we need it:** Material, cost and access all depend on project and site.
 - **How to use it:** The administrator creates the project with its first site. The project manager adds sites and phases.
 
-**Closing a site is only partly checked.** An unfinished request blocks it (F059, built with M3.3). Material on the site, deliveries, missing quantities and returns are not checked, because those features do not exist yet (F058, F060 to F062, D97).
+**Closing a site is only partly checked.** An unfinished request blocks it (F059, built with M3.3), and so does a delivery on the way (F060, built with M2.4). Material on the site, missing quantities and returns are not checked, because those features do not exist yet (F058, F060 to F062, D97).
 
 **Rules and calculations.** A project has one or more sites (D30). Staff see only assigned sites. A site cannot be closed while it holds material or has an unfinished request, delivery or return. After closing, its records can no longer be posted or reversed (D58). For a genuine error, the project manager opens the site for correction with a reason, and closes it again (D59). A project on hold accepts no new work, but deliveries on the way, use, returns and corrections can be finished (D62).
 
@@ -349,7 +349,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 #### M3.1 code walkthrough
 
-**Closing a site is only partly checked.** An unfinished request blocks it (F059, built with M3.3). Material on the site, deliveries, missing quantities and returns are not checked, because those features do not exist yet (F058, F060 to F062, D97).
+**Closing a site is only partly checked.** An unfinished request blocks it (F059, built with M3.3), and so does a delivery on the way (F060, built with M2.4). Material on the site, missing quantities and returns are not checked, because those features do not exist yet (F058, F060 to F062, D97).
 
 **State:** Implemented (pull request 11) and Tested. Tests: `server/tests/api/projects.test.js`, `server/tests/contracts/ProjectRecords.contract.test.js`, `client/src/tests/projects.test.jsx`, `e2e/projects.spec.js`.
 
@@ -499,7 +499,11 @@ Every request also needs login and, where it applies, an assigned project, site 
 - **Why we need it:** A request starts the complete ConstructFlow process.
 - **How to use it:** Choose the plan, warehouse, date and quantity. Submit. The project manager approves.
 
-**What is built:** draft, submit, approve, return, cancel and close. A shortage can be requisitioned (M1.2); nothing is ordered, sent or received yet (F071).
+**What is built:** draft, submit, approve, return, cancel and close. A shortage can be requisitioned (M1.2), ordered and received into the warehouse, and sent to the site (M2.4, on `m2/material-issues`). Site receipts are not built yet (F071).
+
+**Stock on the request page.** For readers of stock, each line of an open request shows free stock, reserved, being bought, unclaimed shortage and sent (`client/src/modules/site/components/StockForRequest.jsx`, `StockForRequest`, line 15). The warehouse manager reserves free stock there (D159).
+
+**Goods on the way.** `removeDispatched`, `server/src/modules/site/records/RequestRecords.js` line 153, takes a reversed dispatch off the request. For a closed request the quantity is given up and goes back to the material plan (`#giveBackToPlan`, line 168). A site cannot be closed while goods are on the way: `#requireNothingOnTheWay`, `server/src/modules/site/actions/ProjectActions.js` line 450.
 
 **Rules and calculations.** A request takes its lines from one approved plan and never more than the plan has left, not even with a reason (D120). The plan quantity is taken at **submit** and given back by return or cancel; close gives back what is not delivered (D117). The manager approves the full quantity or rejects with a reason. Both submissions stay in the history (D65). Approval needs an approved budget (D64), checks what is left of it, reserves the stock there is and saves the rest as a shortage, all in one transaction. The expected price is the latest purchase price, else the opening stock cost (D119); for a material never bought the manager types an estimate (D54). Closing releases what is still reserved. Priority is Normal or Urgent (D119).
 
@@ -613,7 +617,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Prices | `#priceLines`, `server/src/modules/site/actions/SiteRequestActions.js:391` | The expected price of each line, or the typed estimate |
 | Approve | `approve`, `server/src/modules/site/actions/SiteRequestActions.js:414` | Budget, price, reservation, shortage and audit entry, or nothing |
 | Close | `close`, `server/src/modules/site/actions/SiteRequestActions.js:464` | Ends the claims of requisitions and releases the reservation, once |
-| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:157` | Undelivered quantity times expected price |
+| Quantities for other modules | `getCommitted`, `server/src/modules/site/records/RequestRecords.js:208` | Undelivered quantity times expected price |
 
 **Who sees a price.** Only a role with `finance.cost.read` that also covers this request (D121). A site engineer, storekeeper or warehouse manager gets no price from any address. A site engineer of project A who is also project manager of project B sees prices on B only. The budget left needs `finance.budget.read` in the same way. Each is asked with `ScopeService.allows`.
 
@@ -1316,3 +1320,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | Added section 1.4 about the list components |
 | 2026-12-26 | M3.1 walkthrough |
 | 2026-12-26 | `ProjectRecords.get` and `lockOpenProject`, used by budgets: the second marks the project as used and refuses a completed one |
+| 2026-12-29 | With material issues (on `m2/material-issues`): stock and reserving on the request page, sent quantities, closing a site with goods on the way. Written by Claude Code, directed by Sashorinth Nimalanathan |

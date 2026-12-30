@@ -1309,3 +1309,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-29 | M1.5 purchase orders written from the code; M1.4 marked merged |
 | 2026-12-29 | After review: no cancel after a close short (D152), releasing lines (D153) |
 | 2026-12-29 | Goods receipts (M2.3): the order keeps what arrived for its site request, which the budget counts at the order price until it reaches the site (F070); the order page lists its receipts |
+| 2026-12-29 | With material issues (on `m2/material-issues`): the warehouse can reserve free stock for the unclaimed shortage of a request (D159). What it reserves can no longer be requisitioned; what a submitted requisition claims cannot be reserved. No code of M1 changed |

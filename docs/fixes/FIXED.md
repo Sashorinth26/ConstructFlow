@@ -2,6 +2,22 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F081: free stock that arrived after an approval could not be reserved
+- Fixed on: 2026-12-29 (M2.4, branch `m2/material-issues`)
+- Module: M1 requisitions, M2 issues. Severity High
+- Cause: stock was reserved only at approval and at goods receipt, so a shortage could be met from stock by nobody, or bought although stock was there.
+- Fix: the warehouse manager reserves free stock for the unclaimed shortage (D159): `ReservationActions.reserve`.
+- Test that proves it: `server/tests/api/issues.test.js`, "reserving free stock for the shortage of a request".
+- Run on 2026-12-30: passed, in a full run of the server group. On 2026-12-29 the file still failed because of a test fault (a test did not give a user's warehouse back); corrected before the pull request.
+
+### F060: a site could be closed while a delivery was on the way
+- Fixed on: 2026-12-29 (M2.4, branch `m2/material-issues`)
+- Module: M3 projects, with M2 material issues. Severity High
+- Cause: material issues did not exist, so closing a site did not look for goods on the way.
+- Fix: `ProjectActions` refuses to close a site while a request has goods sent and not yet confirmed or lost.
+- Test that proves it: `server/tests/api/issues.test.js`, "keeps a site open while a delivery is on the way".
+- Run on 2026-12-30: passed, in a full run of the server group. On 2026-12-29 the file still failed because of a test fault (a test did not give a user's warehouse back); corrected before the pull request.
+
 ### F082: the website address check did not see pages written with `guarded(...)`
 - Fixed on: 2026-12-27 (found while building M1.2)
 - Module: M1 shared check. Severity Low

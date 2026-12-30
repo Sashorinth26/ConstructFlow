@@ -42,7 +42,14 @@ export class FakeRequestRecords {
   async getLine(lineId) {
     const { unit, ...line } = this.#line(lineId);
     void unit;
-    return { ...line, shortageQuantity: shortage(line) };
+    return { ...line, requestVersion: line.requestVersion ?? 1, shortageQuantity: shortage(line) };
+  }
+
+  // Every line of one request, each as getLine gives it. Errors: NOT_FOUND.
+  async getLines(siteRequestId) {
+    find(this.lines, 'siteRequestId', siteRequestId);
+    const mine = this.lines.filter((line) => line.siteRequestId === siteRequestId);
+    return Promise.all(mine.map((line) => this.getLine(line.siteRequestLineId)));
   }
 
   // Goods are now being bought. In: line, thousandths. Out: { shortageQuantity } left.
@@ -86,6 +93,19 @@ export class FakeRequestRecords {
     return { openQuantity: toSend(this.#add(lineId, 'dispatchedQuantity', quantity, toSend, session)) };
   }
 
+  // A dispatch is reversed. Of a closed request the quantity is given up. Out:
+  // { openQuantity } that can still be sent. Errors: EXCEEDS_REQUEST.
+  async removeDispatched(lineId, quantity, session) {
+    requireSession(session);
+    const line = this.#line(lineId);
+    if (quantity > line.dispatchedQuantity - line.lostQuantity - line.receivedQuantity) {
+      throw new ConflictError('EXCEEDS_REQUEST', 'More than is on the way.');
+    }
+    line.dispatchedQuantity -= quantity;
+    if (line.requestStatus === 'CLOSED') line.closedQuantity += quantity;
+    return { openQuantity: line.requestedQuantity - line.closedQuantity - sent(line) };
+  }
+
   // Confirmed at the site. Out: { openQuantity } still on the way.
   // Errors: EXCEEDS_REQUEST (more than is on the way).
   async addReceived(lineId, quantity, session) {
@@ -105,7 +125,7 @@ export class FakeRequestRecords {
   async getCommitted(projectId) {
     let total = Money.zero();
     for (const line of this.lines) {
-      if (line.projectId !== projectId || !['APPROVED', 'PARTLY_DELIVERED'].includes(line.requestStatus)) continue;
+      if (line.projectId !== projectId || !['APPROVED', 'PARTLY_DELIVERED', 'CLOSED'].includes(line.requestStatus)) continue;
       const open = line.requestedQuantity - line.closedQuantity - line.receivedQuantity;
       const quantity = Quantity.fromThousandths(Math.max(0, open), { unit: line.unit });
       total = total.add(Money.fromCents(line.expectedUnitPriceCents).times(quantity));

@@ -353,28 +353,30 @@ export class GoodsReceiptActions {
     const orderLineId = String(line.orderLineId);
     const released = line.releasedQuantity;
     const source = sourceOf(record, line);
-    if (released > 0) await this.#unreserve(record, line, released, session);
+    // Of what this receipt reserved, what is still held for the request. The rest was sent:
+    // it stays counted as sent, so it is not bought again, and free stock stands in (D158).
+    const taken = released > 0 ? await this.#unreserve(record, line, released, session) : 0;
     // Refused when what is not reserved is less than what came in.
     await this.#stock.reverseReceipt({ ...source, userId: actor.id }, session);
     // Refused when the goods are billed.
-    const { restored } = await this.#orders.removeAccepted(orderLineId, quantity, released, session);
+    const { restored } = await this.#orders.removeAccepted(orderLineId, quantity, taken, session);
     if (restored > 0) await this.#requests.addRequisitioned(String(line.siteRequestLineId), restored, session);
     await this.#costing.reverse(source, session);
   }
 
-  // The reservation this receipt made. A closed request holds nothing any more (D58).
+  // The reservation this receipt made, as far as it is still held. A closed request holds
+  // nothing any more (D58). Gives back how much of the receipt no longer counts for it.
   async #unreserve(record, line, released, session) {
     const siteRequestLineId = String(line.siteRequestLineId);
     const { siteRequestId, requestStatus } = await this.#requests.getLine(siteRequestLineId, session);
-    if (requestStatus === 'CLOSED') return;
+    if (requestStatus === 'CLOSED') return released;
     const { warehouseId } = record;
     const held = { siteRequestId, siteRequestLineId, warehouseId, materialId: line.materialId };
-    try {
-      await this.#stock.release(held, released, session);
-    } catch (error) {
-      if (error.code !== 'EXCEEDS_REQUEST') throw error;
-      throw new ConflictError('INSUFFICIENT_STOCK', 'The stock of this receipt is no longer held for the request.');
-    }
-    await this.#requests.removeReserved(siteRequestLineId, released, session);
+    const { reservedQuantity } = await this.#stock.release(held, 0, session);
+    const taken = Math.min(released, reservedQuantity);
+    if (taken === 0) return 0;
+    await this.#stock.release(held, taken, session);
+    await this.#requests.removeReserved(siteRequestLineId, taken, session);
+    return taken;
   }
 }

@@ -1,6 +1,6 @@
 // Site requests (M3.3; design/06): the list, a new request and one request. Prices and
-// the budget are shown only when the server sends them. Orders, issues and site receipts
-// are not built, so nothing is delivered yet. Owner: M3.
+// the budget are shown only when the server sends them. Site receipts are not built,
+// so nothing is delivered yet. Owner: M3.
 import { can } from '@constructflow/shared/src/roles.js';
 import { REQUEST_PRIORITIES, REQUEST_STATUSES } from '@constructflow/shared/src/site/statuses.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ import { useUnsavedGuard } from '../../../shared/ui/useUnsavedGuard.jsx';
 import { requestApi } from '../api/documentApi.js';
 import { RequestStatus } from '../components/badges.jsx';
 import { RequestForm } from '../components/DocumentForms.jsx';
+import { StockForRequest } from '../components/StockForRequest.jsx';
 import { useSteps } from '../../../shared/ui/useSteps.jsx';
 
 const columns = [
@@ -129,7 +130,8 @@ export function RequestDetailPage() {
   const waiting = status === 'SUBMITTED';
   const prepare = can(user.roles, 'site.request.prepare');
   const decide = can(user.roles, 'site.request.approve');
-  const close = can(user.roles, 'site.request.close') && ['APPROVED', 'PARTLY_DELIVERED'].includes(status);
+  const open = ['APPROVED', 'PARTLY_DELIVERED'].includes(status);
+  const close = can(user.roles, 'site.request.close') && open;
   const editing = draft && prepare && params.get('panel') === 'edit';
   const noBudget = request.budget?.approved === false;
   const button = (name, label, style = secondaryButton, disabled = false) => (
@@ -164,6 +166,11 @@ export function RequestDetailPage() {
           </>
         )}
         {close && button('close', 'Close request')}
+        {open && can(user.roles, 'inventory.issue.prepare') && (
+          <Link to={`/material-issues/new?request=${request.id}`} className={secondaryButton}>
+            Send goods
+          </Link>
+        )}
       </div>
       <div className="mb-4 space-y-2 empty:hidden">
         {waiting && decide && request.youWorkedOnIt && (
@@ -228,10 +235,9 @@ export function RequestDetailPage() {
                 },
               ].filter(Boolean)}
             />
-            <p className="mt-3 text-sm text-muted">
-              Buying the short quantity, sending and receiving are not built yet.
-            </p>
+            <p className="mt-3 text-sm text-muted">Receiving at the site is not built yet.</p>
           </section>
+          {open && can(user.roles, 'inventory.stock.read') && <StockForRequest requestId={id} roles={user.roles} />}
           {waiting && decide && unpriced.length > 0 && (
             <section className={`${card} max-w-md space-y-3`} aria-label="Estimated prices">
               <p>These materials were never bought. Enter the expected price of one unit before you approve.</p>

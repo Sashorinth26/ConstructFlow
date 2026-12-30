@@ -610,7 +610,9 @@ Unique and search indexes: number; order and delivery note.
 | replacesDiscrepancyId | → transitDiscrepancies, optional |
 | correctsId | → materialIssues, optional |
 | status | status |
-| **lines** | requestLineId; materialId → materials; materialSnapshot code, name, unit; dispatchedQuantity; receivedQuantity; missingQuantity |
+| active | false once reversed, so another issue may correct the same record |
+| postedBy, postedAt, reversedBy, reversedAt | user and time |
+| **lines** | requestLineId; materialId → materials; materialSnapshot code, name, unit, decimals; dispatchedQuantity; receivedQuantity; missingQuantity |
 
 Unique and search indexes: number; request; site + status; corrected record (active).
 
@@ -907,8 +909,8 @@ Unique and search indexes: invoice, for delivery charges (active); project.
 
 | Field | Type |
 |---|---|
-| locationType | WAREHOUSE or SITE |
-| locationId | warehouse or site |
+| locationType | WAREHOUSE, SITE or IN_TRANSIT |
+| locationId | warehouse or site; for IN_TRANSIT the line of the material issue |
 | materialId | → materials |
 | quantity | quantity |
 | valueCents | money |

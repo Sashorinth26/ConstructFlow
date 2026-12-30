@@ -499,10 +499,10 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 |---|---|---|
 | The stock page | `StockPage`, `client/src/modules/inventory/pages/StockPage.jsx:35` | List, filters, panel; one key for each posting |
 | The forms | `OpeningForm`, `client/src/modules/inventory/components/StockForms.jsx:71` | Warehouse, material, quantity, unit cost |
-| Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:35` | Every change, newest first |
+| Movements | `StockMovementsPage`, `client/src/modules/inventory/pages/StockMovementsPage.jsx:37` | Every change, newest first |
 | The addresses | `stockRoutes`, `server/src/modules/inventory/routes/stock.routes.js:19` | Permission, warehouse scope, input check, key |
 | Posting | `postOpening`, `server/src/modules/inventory/actions/StockActions.js:166` | The one transaction |
-| The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:125` | Balance and movement; the same source counts once |
+| The quantity | `receive`, `server/src/modules/inventory/records/StockRecords.js:126` | Balance and movement; the same source counts once |
 | Reversal | `reverseOpening`, `server/src/modules/inventory/actions/StockActions.js:237` | Another manager, a reason, quantity and value back |
 | Levels | `setLevels`, `server/src/modules/inventory/actions/StockActions.js:271` | Target never below reorder (D106) |
 | Warehouse with stock | `beforeDeactivate`, `server/src/modules/inventory/actions/WarehouseActions.js:17` | Refuses the deactivation (F054) |
@@ -514,7 +514,7 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (pull request 19, not merged) | Yes | 1d71671 |
+| Yes | Yes (pull request 19, merged as `57fdd30`) | Yes | 57fdd30 |
 
 - **Problem:** Deliveries are signed without checking, and damaged goods enter stock.
 - **Why we need it:** Only good material that was ordered should become stock.
@@ -528,7 +528,7 @@ A double click sends the same **Idempotency-Key** (a label of this one attempt),
 - One delivery note number for each order, ignoring case and extra spaces, until its receipt is reversed (D156).
 - A receipt where everything was rejected can be posted. It changes nothing else (D157).
 - Receiving is allowed for a project on hold and for inactive records, because it finishes existing work.
-- Reversing gives back exactly what that receipt added, once. It is refused when the goods are billed or the stock is used or held for someone else.
+- Reversing gives back exactly what that receipt added, once. It is refused when the goods are billed or the stock is used or held for someone else. If some of the reserved goods were already sent to the site, the rest is taken from free stock, and only what was still reserved is bought again (D158).
 
 **Screens**
 
@@ -643,15 +643,24 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No | No | - |
+| Yes | No (on `m2/material-issues`, not merged) | Yes, automated | branch `m2/material-issues` |
 
 - **Problem:** Material leaves the warehouse without a record, or never arrives.
 - **Why we need it:** The company must know where every bag is.
-- **How to use it:** The storekeeper opens an approved request and prepares the issue. The warehouse manager dispatches it. Missing quantity appears under Transit discrepancies.
+- **How to use it:** The storekeeper opens an approved request, presses "Send goods" and types the vehicle number and the quantities. A warehouse manager dispatches it. Free stock that arrived later is first reserved by the warehouse manager on the request page. Site receipts and missing quantities are not built yet.
 
-**Rules and calculations.** Cannot send more than on hand or approved. Missing material stays in transit until the finance manager decides. A replacement is a new issue after the decision (D11). A project on hold gets no new dispatch. The correct entry after a reversal is allowed, if it names the reversed issue (D62).
+**Rules and calculations (built).**
 
-> **Example:** 100 sent, 95 arrive. 5 stay in transit. After the loss is authorized, 5 more can be sent. The project pays for 100, the company loss is 5.
+- Only what is **reserved** for the request line can be sent. A draft changes nothing; the dispatch checks again.
+- After dispatch the goods are **on the way**: not in the warehouse, not at the site, and not yet a project cost.
+- The value leaves the warehouse at the **average cost**. The last units take all that is left, so no cents stay behind.
+- Reversing (only before the site confirms) gives back exactly the quantity and value. An open request gets the reservation back; after a closed one the goods are free stock.
+- A project on hold gets no new dispatch, except the correct entry after a reversal (D62). The vehicle number is required (D160).
+- **Unclaimed shortage** = approved - closed - (sent - lost - brought back) - reserved - being bought. The warehouse manager can reserve at most the smaller of this and the free stock (D159).
+
+> **Example:** 200 needed, 80 reserved, 50 bags arrive and nothing is claimed. The manager reserves 50; only 70 can still be bought. If a requisition for all 120 was already submitted, nothing can be reserved.
+
+**Still planned:** missing deliveries stay in transit until the finance manager decides, and a replacement is a new issue after the decision (D11).
 
 **Screens**
 
@@ -660,7 +669,8 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Material issues | `/material-issues` | List |
 | Material issue form | `/material-issues/new` | Multi-line form |
 | Material issue details | `/material-issues/:id` | Details + dispatch |
-| Transit discrepancies | `/transit-discrepancies` | List + decision panel |
+| Site request details (stock of its warehouse, reserve) | `/site-requests/:id` | A part of M3's page |
+| Transit discrepancies (planned) | `/transit-discrepancies` | List + decision panel |
 
 **What a user can do**
 
@@ -668,13 +678,14 @@ Every request also needs login and, where it applies, an assigned project, site 
 |---|---|---|---|
 | List, search, filter, page | `GET /api/v1/material-issues` | - | - |
 | Details | `GET /api/v1/material-issues/:id` | - | - |
-| Create draft | `POST /api/v1/material-issues` | siteRequestId, vehicleNumber, replacesDiscrepancyId, correctsId, lines[requestLineId, quantity] | - |
+| Create draft | `POST /api/v1/material-issues` | siteRequestId, vehicleNumber, correctsId, lines[requestLineId, quantity] | - |
 | Edit draft | `PATCH /api/v1/material-issues/:id` | changed fields, version | - |
 | Delete a draft that was never submitted | `DELETE /api/v1/material-issues/:id` | version | - |
-| Dispatch (DRAFT to DISPATCHED) | `POST /api/v1/material-issues/:id/dispatch` | - | Yes |
-| Reverse (DISPATCHED to REVERSED) | `POST /api/v1/material-issues/:id/reverse` | reason | Yes |
-| See reservations | `GET /api/v1/reservations` | - | - |
-| See transit discrepancies | `GET /api/v1/transit-discrepancies` | - | - |
+| Dispatch (DRAFT to DISPATCHED) | `POST /api/v1/material-issues/:id/dispatch` | version | Yes |
+| Reverse (DISPATCHED to REVERSED) | `POST /api/v1/material-issues/:id/reverse` | version, reason | Yes |
+| Stock of one request | `GET /api/v1/reservations/requests/:id` | - | - |
+| Reserve free stock | `POST /api/v1/reservations` | siteRequestLineId, quantity, version | Yes |
+| (Planned) See transit discrepancies | `GET /api/v1/transit-discrepancies` | - | - |
 | Details | `GET /api/v1/transit-discrepancies/:id` | - | - |
 | Confirm found (OPEN to FOUND) | `POST /api/v1/transit-discrepancies/:id/confirm-found` | note | Yes |
 | Decide (OPEN, FOUND to LOSS_AUTHORIZED or RETURNED_TO_STOCK) | `POST /api/v1/transit-discrepancies/:id/decide` | decision, note | Yes |
@@ -688,16 +699,17 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Answer:** `{ "data": { "id": "...", "number": "...", "status": "...", "version": 1 }, "meta": { "requestId": "..." } }`
 
-**Files (planned paths)**
+**Files**
 
 | Layer | File | Job |
 |---|---|---|
-| Pages | `client/src/modules/inventory/pages/` | The screens above |
-| Calls to the server | `client/src/modules/inventory/api/materialIssueApi.js` | Sends requests and refreshes lists |
+| Pages | `client/src/modules/inventory/pages/IssuePages.jsx` | List, new and details |
+| Form | `client/src/modules/inventory/components/IssueForm.jsx` | Vehicle number and quantities |
+| Calls to the server | `client/src/modules/inventory/api/issueApi.js` | Sends requests |
+| Stock of a request (M3's page) | `client/src/modules/site/components/StockForRequest.jsx` | The figures and "Reserve free stock" |
 | Input rules | `shared/src/inventory/schemas.js` | Refuses wrong input, in the browser and on the server |
-| Route | `server/src/modules/inventory/routes/materialIssue.routes.js` | Login, permission and validation for each address |
-| Controller | `server/src/modules/inventory/controllers/materialIssue.controller.js` | Reads the request and calls one action |
-| Action service | `server/src/modules/inventory/actions/MaterialIssueActions.js` | Class `MaterialIssueActions`. Runs each action in one transaction |
+| Route | `server/src/modules/inventory/routes/issue.routes.js` | Login, permission and validation for each address |
+| Action services | `server/src/modules/inventory/actions/IssueActions.js`, `ReservationActions.js` | Classes `IssueActions` and `ReservationActions`. Each action is one transaction |
 | Model | `server/src/modules/inventory/models/materialIssue.model.js` | Shape of the record in MongoDB |
 
 **Database**
@@ -741,6 +753,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | `inventory.issue.prepare` | Storekeeper |
 | `inventory.issue.dispatch` | Warehouse manager. Not the person who did the previous step |
 | `inventory.issue.reverse` | Warehouse manager. Not the person who did the previous step |
+| `inventory.stock.reserve` | Warehouse manager |
 | `inventory.stock.read` | Procurement officer, Procurement manager, Storekeeper, Warehouse manager, Project manager, Finance manager, Owner / auditor |
 | `inventory.discrepancy.read` | Storekeeper, Warehouse manager, Site engineer / supervisor, Project manager, Finance manager, Owner / auditor |
 | `inventory.discrepancy.confirmFound` | Warehouse manager |
@@ -757,20 +770,34 @@ Every request also needs login and, where it applies, an assigned project, site 
 | `EXCEEDS_REQUEST` | More than the request or plan allows |
 | `DISCREPANCY_OPEN` | Missing material is not decided yet |
 
-**OOP.** **Abstraction:** M3 calls `confirmIssue` and does not know how discrepancies are stored.
+**OOP.** **Composition and dependency injection:** `IssueActions` is built from the services of the other modules. It never touches their data itself.
 
 **Other modules**
 
-- It calls: `RequestRecords.addDispatched`, `RequestRecords.addLost`, `CostingService.record`.
-- It is called by: M3 uses `TransitRecords.confirmIssue`.
+- Dispatch calls: `ProjectRecords.lockActiveSite` (M3), `StockRecords.lockWarehouse` and `dispatch` (M2), `RequestRecords.getLine`, `removeReserved`, `addDispatched` (M3), `CostingService.record` (M4).
+- Reverse calls: `RequestRecords.removeDispatched`, `addReserved` (M3), `StockRecords.reverseDispatch` and `reserve` (M2), `CostingService.reverse` (M4).
+- Reserving calls: `RequestRecords.getLine`, `addReserved` (M3), `ProjectRecords.lockActiveSite` (M3), `StockRecords.reserve` (M2).
+- Planned: M3's site receipt calls `TransitRecords.confirmIssue`.
 
-**Transaction.** Stock, reservation, request line, value and audit together. If one part fails, everything is cancelled.
+**Transaction.** Stock, reservation, movement, request line, value and audit together. If one part fails, everything is cancelled.
 
-**Test it alone.** Send two issues of 8 from 10 available at the same moment: one must fail.
+**Test it.** `server/tests/api/issues.test.js`, `server/tests/api/issues.random.test.js` (random mixes with fixed seeds; need Docker) and `client/src/tests/issues.test.jsx`.
 
-**Show it in the viva.** Send 100, receive 95, then try a replacement before the decision.
+**Show it in the viva.** Reserve free stock, send a part, show stock, request and movement; then let another manager reverse it.
 
-**Code walkthrough.** *Not written yet. It is added after this feature is implemented and tested, using the template in `design/12_CODING_STANDARDS.md`, section 9.*
+**Code walkthrough: dispatch**
+
+1. The route gets `POST /material-issues/:id/dispatch` and checks login, permission and input (`server/src/modules/inventory/routes/issue.routes.js`, line 16).
+2. `dispatch`, `server/src/modules/inventory/actions/IssueActions.js` line 326. It runs inside `#decide` (line 295): access check, repeat key, status step (other person, version), then the work, all in one transaction.
+3. `#send` (line 340) does one line: the request is open, no more than is reserved.
+4. `dispatch`, `server/src/modules/inventory/records/StockRecords.js` line 173, takes the stock and writes the movement.
+5. `record` (`server/src/modules/finance/records/CostingService.js` line 46) moves the value from the warehouse to "in transit" (`#send`, line 87).
+
+**Code walkthrough: reversing.** `#bringBack`, `server/src/modules/inventory/actions/IssueActions.js` line 386: `removeDispatched` (`server/src/modules/site/records/RequestRecords.js` line 153), `reverseDispatch` (`server/src/modules/inventory/records/StockRecords.js` line 227), reserve again if the request is open, and take the value back.
+
+**Code walkthrough: reserving.** `reserve`, `server/src/modules/inventory/actions/ReservationActions.js` line 68: the request is open and unchanged, the project is not on hold, then both limits are read inside the transaction.
+
+> **Ask yourself:** why is the shortage read again on the server, although the page already shows it? Because a requisition may have claimed it since the page was opened.
 
 ### M2.5 Warehouse transfers
 
@@ -1345,6 +1372,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | M2.1 materials and the warehouse records of M2.2 | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M2.2 stock, levels, movements and opening stock | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-29 | M2.3 goods receipts | Owned by M2. Sashorinth Nimalanathan set the task and decided D155 to D157; Claude Code wrote the code and tests | 19 | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-29 | M2.4 material issues and reserving free stock | Owned by M2. Sashorinth Nimalanathan set the task and decided D158 to D160; Claude Code wrote the code and tests | 20 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 
@@ -1358,3 +1386,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | M2.2: stock and opening stock |
 | 2026-12-26 | Opening stock and its reversal give their access check to `repeats.run` (D115); the active material and warehouse are now checked inside the work, so an honest repeat gets its first answer |
 | 2026-12-29 | M2.3 goods receipts: as built, with walkthroughs (on `m2/goods-receipts`) |
+| 2026-12-29 | M2.4 material issues: as built, with walkthroughs (on `m2/material-issues`) |

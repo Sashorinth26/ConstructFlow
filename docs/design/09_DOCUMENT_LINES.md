@@ -62,6 +62,7 @@ Delivered above the order is recorded as rejected (D18). Totals change only thro
 - Approving a request reserves the stock that is available. The rest is the shortage to buy.
 - When goods bought **for a request** are accepted, they are reserved for that request automatically. Otherwise another site could take them.
 - Available = on hand - reserved. Dispatch uses the reservation. Cancelling or closing releases it.
+- Free stock that arrives later is reserved by the warehouse manager, at most for the unclaimed shortage below (D159).
 - Transfers, adjustments and new requests can use only available stock.
 
 ### Allocation state (D57)

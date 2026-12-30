@@ -100,7 +100,7 @@ They become named theme colours. Components use the names, never the codes.
 | Goods receipt details (M2.3) | `/goods-receipts/:id` | `inventory.receipt.read` | Lines, stock effect, history, linked reversal | Edit draft, post, reverse | new 6 |
 | Material issues (M2.4) | `/material-issues` | `inventory.issue.read` | Number, request, site, date, status | Create, export | new 13 |
 | Material issue form (M2.4) | `/material-issues/new` | `inventory.issue.prepare` | Approved request, vehicle, lines with approved, reserved, in stock and quantity to send | Save draft | new 6 |
-| Material issue details (M2.4) | `/material-issues/:id` | `inventory.issue.read` | Lines sent, received and missing, site receipt, replacement link | Edit draft, dispatch, reverse | new 5 |
+| Material issue details (M2.4) | `/material-issues/:id` | `inventory.issue.read` | Lines sent, received and missing, site receipt, replacement link (built without the last three) | Edit draft, dispatch, reverse, enter the correct dispatch | new 5 |
 | Transit discrepancies (M2.4) | `/transit-discrepancies` | `inventory.discrepancy.read` | Source, material, missing quantity, days open, status, decision panel | Confirm found, authorize loss, return to stock, reverse | new 8 |
 | Warehouse transfers (M2.5) | `/warehouse-transfers` | `inventory.transfer.read` | From, to, material, quantity, status | Create, edit draft, export | new 13 |
 | Transfer details (M2.5) | `/warehouse-transfers/:id` | `inventory.transfer.read` | Both warehouses before and after, sent, received, missing | Dispatch, receive, reverse | new 7 |
@@ -120,7 +120,7 @@ They become named theme colours. Components use the names, never the codes.
 | Material plan details and revision (M3.2) | `/material-plans/:id` | `site.plan.read` | Planned, requested and free quantity, earlier versions | Edit, submit, approve, reject, cancel draft, request and decide revision | new 3, new 15 |
 | Site requests (M3.3) | `/site-requests` | `site.request.read` | Number, site, needed by, priority, status | Create, export | new 13 |
 | Site request form (M3.3) | `/site-requests/new` | `site.request.prepare` | Site, plan, warehouse, date, lines with free plan quantity | Add line, save, submit | new 2 |
-| Site request details (M3.3) | `/site-requests/:id` | `site.request.read` | Lines from requested to received, being bought, budget result for the approver, linked documents | Edit, submit, approve, reject, cancel, close | new 3, new 15 |
+| Site request details (M3.3) | `/site-requests/:id` | `site.request.read` | Lines from requested to received, being bought, budget result for the approver, linked documents | Edit, submit, approve, reject, cancel, close, send goods. For readers of stock: free stock, reserved, being bought, unclaimed shortage and sent of each line, with "Reserve free stock" for the warehouse manager (D159) | new 3, new 15 |
 | Site receipts (M3.4) | `/site-receipts` | `site.receipt.read` | Deliveries waiting for confirmation first, then confirmed ones | Confirm, export | new 13 |
 | Confirm delivery (M3.4) | `/site-receipts/new` | `site.receipt.confirm` | Issue lines with sent, accepted, missing and reason | Confirm delivery | new 7, new 14 |
 | Site receipt details (M3.4) | `/site-receipts/:id` | `site.receipt.read` | Accepted and missing, linked missing delivery | Reverse | new 5 |

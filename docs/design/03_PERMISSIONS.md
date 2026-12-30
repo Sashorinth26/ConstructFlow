@@ -66,6 +66,7 @@ A record outside the user's scope returns 404, so its existence is not revealed.
 | `inventory.warehouse.manage` |  |  |  |  |  |  |  |  | ✔ |  |  |
 | `inventory.stock.read` | ✔ | ✔ | ✔ | ✔ |  | ✔ |  | ✔ |  | ✔ |  |
 | `inventory.stock.configure` |  |  |  | ✔ |  |  |  |  |  |  |  |
+| `inventory.stock.reserve` |  |  |  | ✔ |  |  |  |  |  |  |  |
 | `inventory.receipt.read` | ✔ | ✔ | ✔ | ✔ |  |  | ✔ | ✔ |  | ✔ |  |
 | `inventory.receipt.prepare` |  |  | ✔ |  |  |  |  |  |  |  |  |
 | `inventory.receipt.post` |  |  |  | ✔ |  |  |  |  |  |  | Yes |

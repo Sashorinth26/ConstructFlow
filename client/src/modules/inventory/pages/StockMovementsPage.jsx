@@ -16,6 +16,8 @@ const TYPES = {
   OPENING_REVERSAL: 'Opening reversed',
   GOODS_RECEIPT: 'Goods receipt',
   GOODS_RECEIPT_REVERSAL: 'Goods receipt reversed',
+  ISSUE: 'Sent to site',
+  ISSUE_REVERSAL: 'Dispatch reversed',
 };
 const columns = [
   { key: 'material', label: 'Material', render: (m) => m.material.name },

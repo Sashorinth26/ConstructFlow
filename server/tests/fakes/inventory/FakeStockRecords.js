@@ -6,6 +6,7 @@ export class FakeStockRecords {
   // warehouses: { warehouseId, code, name, active }
   // balances:   { warehouseId, materialId, onHandQuantity, reservedQuantity }
   constructor({ warehouses, balances } = {}) {
+    this.sent = new Map();
     this.warehouses = copy(warehouses);
     this.balances = copy(balances);
     this.reservations = new Map(); // "request line|warehouse|material" -> thousandths
@@ -115,6 +116,8 @@ export class FakeStockRecords {
     }
     this.#once(event);
     const used = Math.min(own, event.quantity);
+    const { sourceType, sourceId, sourceLineId, warehouseId, materialId, quantity } = event;
+    this.sent.set(`${sourceType}|${sourceId}|${sourceLineId}`, { warehouseId, materialId, quantity });
     this.reservations.set(key, own - used);
     balance.reservedQuantity -= used;
     balance.onHandQuantity -= event.quantity;
@@ -123,6 +126,19 @@ export class FakeStockRecords {
       reservedQuantity: balance.reservedQuantity,
       releasedReservation: used,
     };
+  }
+
+  // Brings a dispatched line back; the stock is free. In: { sourceType, sourceId,
+  // sourceLineId }. Out: the new balance. Errors: NOT_FOUND, ALREADY_REVERSED.
+  async reverseDispatch({ sourceType, sourceId, sourceLineId }, session) {
+    requireSession(session);
+    const sent = this.sent.get(`${sourceType}|${sourceId}|${sourceLineId}`);
+    if (!sent) throw new NotFoundError();
+    if (sent.reversed) throw new ConflictError('ALREADY_REVERSED', 'This dispatch is already reversed.');
+    const balance = this.#balance(sent);
+    sent.reversed = true;
+    balance.onHandQuantity += sent.quantity;
+    return { onHandQuantity: balance.onHandQuantity, reservedQuantity: balance.reservedQuantity };
   }
 
   // Read only, for reconciliation. Out: { balances: [{ warehouseId, materialId,
