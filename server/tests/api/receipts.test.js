@@ -771,10 +771,14 @@ describe('who may do what', () => {
     expect((await send1()).status).toBe(200);
     const where = { email: 'wm@example.test' };
     const { warehouseIds } = await db('users').findOne(where);
-    await db('users').updateOne(where, { $set: { warehouseIds: [oid(remote.id)] } });
-    await refused(send1, 404, 'NOT_FOUND');
-    await refused(() => reverse(receipt, users.WMR), 404, 'NOT_FOUND');
-    await db('users').updateOne(where, { $set: { warehouseIds } });
+    // Put back also when this fails: the other tests use this user (F092).
+    try {
+      await db('users').updateOne(where, { $set: { warehouseIds: [oid(remote.id)] } });
+      await refused(send1, 404, 'NOT_FOUND');
+      await refused(() => reverse(receipt, users.WMR), 404, 'NOT_FOUND');
+    } finally {
+      await db('users').updateOne(where, { $set: { warehouseIds } });
+    }
     await done(reverse(receipt));
   });
 

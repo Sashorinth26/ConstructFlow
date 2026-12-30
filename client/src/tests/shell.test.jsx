@@ -21,8 +21,8 @@ const labels = (roles) => visibleItems(roles).map((item) => item.label);
 
 describe('menu and permissions', () => {
   it.each([
-    ['SE', ['Materials', 'Warehouses', 'Material issues', 'Projects', 'Material plans', 'Site requests']],
-    ['WM', ['Requisitions', 'Purchase orders', 'Suppliers', 'Materials', 'Warehouses', 'Goods receipts', 'Material issues', 'Stock', 'Stock movements', 'Projects', 'Site requests']],
+    ['SE', ['Materials', 'Warehouses', 'Material issues', 'Missing deliveries', 'Projects', 'Material plans', 'Site requests', 'Site receipts', 'Site stock']],
+    ['WM', ['Requisitions', 'Purchase orders', 'Suppliers', 'Materials', 'Warehouses', 'Goods receipts', 'Material issues', 'Missing deliveries', 'Stock', 'Stock movements', 'Projects', 'Site requests', 'Site receipts']],
     ['FO', ['Purchase orders', 'Suppliers', 'Materials', 'Goods receipts', 'Projects', 'Budgets', 'Stock value']],
     ['AD', ['Warehouses', 'Projects', 'Users']],
   ])('shows %s only the pages it may open', (role, pages) => {
@@ -63,9 +63,12 @@ describe('menu and permissions', () => {
       'Materials',
       'Warehouses',
       'Material issues',
+      'Missing deliveries',
       'Projects',
       'Material plans',
       'Site requests',
+      'Site receipts',
+      'Site stock',
     ]);
   });
 });

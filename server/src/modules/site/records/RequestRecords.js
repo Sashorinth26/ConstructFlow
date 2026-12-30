@@ -19,7 +19,17 @@ const sent = (line) => line.dispatchedQuantity - line.lostQuantity - line.brough
 export const shortageOf = (line) =>
   Math.max(0, line.requestedQuantity - line.closedQuantity - sent(line) - line.reservedQuantity - line.requisitionedQuantity);
 const toSend = (line) => line.requestedQuantity - line.closedQuantity - sent(line);
-const onTheWay = (line) => line.dispatchedQuantity - line.lostQuantity - line.receivedQuantity;
+// Sent and not yet received, lost or brought back: also what is missing without a decision.
+export const onTheWay = (line) =>
+  line.dispatchedQuantity - line.lostQuantity - line.broughtBackQuantity - line.receivedQuantity;
+// The status of a request after the site received goods, or a receipt was reversed.
+const deliveryStatus = (request) => {
+  if (![...OPEN, 'DELIVERED'].includes(request.status)) return request.status;
+  if (request.lines.every((line) => line.receivedQuantity >= line.requestedQuantity - line.closedQuantity)) {
+    return 'DELIVERED';
+  }
+  return request.lines.some((line) => line.receivedQuantity > 0) ? 'PARTLY_DELIVERED' : 'APPROVED';
+};
 
 const requireOpen = (request) => {
   if (request.status === 'CLOSED') throw new ConflictError('WRONG_STATUS', 'The request is closed.');
@@ -184,13 +194,89 @@ export class RequestRecords {
   // Confirmed at the site: the request becomes partly delivered or delivered by itself.
   // Out: { openQuantity } still on the way. Errors: EXCEEDS_REQUEST.
   async addReceived(lineId, quantity, session) {
-    const status = (request) => {
-      if (!OPEN.includes(request.status)) return request.status;
-      const all = request.lines.every((line) => line.receivedQuantity >= line.requestedQuantity - line.closedQuantity);
-      return all ? 'DELIVERED' : 'PARTLY_DELIVERED';
-    };
-    const line = await this.#add(lineId, 'receivedQuantity', quantity, onTheWay, session, { status });
+    const line = await this.#add(lineId, 'receivedQuantity', quantity, onTheWay, session, { status: deliveryStatus });
     return { openQuantity: onTheWay(line) };
+  }
+
+  // A site receipt is reversed: the goods are on the way again.
+  // Out: { openQuantity } on the way. Errors: EXCEEDS_REQUEST (more than was received).
+  async removeReceived(lineId, quantity, session) {
+    const line = await this.#change(
+      lineId,
+      session,
+      (found) => {
+        if (quantity > found.receivedQuantity) throw new ConflictError('EXCEEDS_REQUEST', 'More than was received.');
+        found.receivedQuantity -= quantity;
+      },
+      deliveryStatus,
+    );
+    return { openQuantity: onTheWay(line) };
+  }
+
+  // Missing goods leave "on the way": lost, or brought back to the warehouse. Of a closed
+  // request they are given up and go back to the plan, once (D58, F089).
+  async #settle(lineId, field, quantity, session) {
+    let givenUp = false;
+    const line = await this.#change(lineId, session, (found, request) => {
+      if (quantity > onTheWay(found)) throw new ConflictError('EXCEEDS_REQUEST', 'More than is on the way.');
+      found[field] += quantity;
+      if (request.status === 'CLOSED') {
+        found.closedQuantity += quantity;
+        givenUp = true;
+      }
+    });
+    if (givenUp) await this.#giveBackToPlan(lineId, quantity, session);
+    return { openQuantity: toSend(line) };
+  }
+
+  // Out: { openQuantity } that can still be sent. Errors: EXCEEDS_REQUEST.
+  async addLost(lineId, quantity, session) {
+    return this.#settle(lineId, 'lostQuantity', quantity, session);
+  }
+
+  // As addLost, for found goods that are back in the warehouse.
+  async addBroughtBack(lineId, quantity, session) {
+    return this.#settle(lineId, 'broughtBackQuantity', quantity, session);
+  }
+
+  // An authorized loss is reversed: the goods are on the way again. Refused when what was
+  // short is meanwhile reserved, being bought or sent again, or, for a closed request, when
+  // the plan has no room to hold it again. Out: { openQuantity }. Errors: EXCEEDS_REQUEST.
+  async removeLost(lineId, quantity, session) {
+    const taken = () =>
+      new ConflictError('EXCEEDS_REQUEST', 'These goods were meanwhile reserved, bought, sent or planned again.');
+    let closed = false;
+    const line = await this.#change(lineId, session, (found, request) => {
+      if (quantity > found.lostQuantity) throw taken();
+      found.lostQuantity -= quantity;
+      closed = request.status === 'CLOSED';
+      if (closed) {
+        if (quantity > found.closedQuantity) throw taken();
+        found.closedQuantity -= quantity;
+      }
+      const short =
+        found.requestedQuantity - found.closedQuantity - sent(found) - found.reservedQuantity - found.requisitionedQuantity;
+      if (short < 0) throw taken();
+    });
+    if (closed) await this.#takeFromPlan(lineId, quantity, session, taken);
+    return { openQuantity: toSend(line) };
+  }
+
+  // The reverse of #giveBackToPlan.
+  async #takeFromPlan(lineId, quantity, session, refused) {
+    const { request, line } = await this.#find(lineId, session);
+    const plan = await this.#plans.findById(request.materialPlanId).session(session).lean();
+    const planned = plan.lines.find((entry) => String(entry._id) === String(line.planLineId));
+    if (planned.requestedQuantity + quantity > planned.plannedQuantity) throw refused();
+    planned.requestedQuantity += quantity;
+    line.planHeldQuantity += quantity;
+    await this.#requests.updateOne({ _id: request._id }, { $set: { lines: request.lines } }, { session });
+    const result = await this.#plans.updateOne(
+      { _id: plan._id, version: plan.version },
+      { $set: { lines: plan.lines } },
+      { session },
+    );
+    if (result.matchedCount !== 1) throw new ConflictError('OLD_VERSION', 'The plan changed. Try again.');
   }
 
   // In: line, price of one unit in cents. Errors: NOT_FOUND.

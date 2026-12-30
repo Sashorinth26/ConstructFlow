@@ -189,7 +189,7 @@ D10 applies: a linked reversal, a reason, a permitted approver, only once.
 | Goods receipt | Original value if none of that material has left the warehouse since. Otherwise the current average, and the difference is shown as **purchase correction difference** | Remaining accepted would be below billed, or not enough unreserved stock |
 | Issue or transfer sent | Original value | Already confirmed at the destination |
 | Site receipt | Goes back to "in transit", using the same rule as a goods receipt | Site no longer holds the quantity, or its missing quantity already has a decision |
-| Authorized loss | Original value goes back to "in transit", then it is marked as found | Already reversed |
+| Authorized loss | Original value goes back to "in transit". The missing record returns to its state before the decision: found only if a warehouse manager had confirmed the goods, otherwise open (D167) | Already reversed, or the goods were meanwhile replaced, reserved, bought or planned again |
 | Use or waste | Original value goes back to the site | Already reversed |
 | Return sent | Original value | Warehouse already received it |
 | Return or transfer received | Same rule as a goods receipt | Not enough unreserved stock |

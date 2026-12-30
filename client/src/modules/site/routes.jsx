@@ -5,6 +5,12 @@ import { PlanDetailPage, PlanListPage, PlanNewPage } from './pages/MaterialPlanP
 import { RequestDetailPage, RequestListPage, RequestNewPage } from './pages/SiteRequestPages.jsx';
 import { ProjectDetailPage } from './pages/ProjectDetailPage.jsx';
 import { ProjectListPage } from './pages/ProjectListPage.jsx';
+import {
+  SiteReceiptDetailPage,
+  SiteReceiptListPage,
+  SiteReceiptNewPage,
+  SiteStockPage,
+} from './pages/SiteReceiptPages.jsx';
 
 const guarded = (path, permission, page) => ({
   path,
@@ -18,6 +24,10 @@ export const siteRoutes = [
   guarded('/site-requests', 'site.request.read', <RequestListPage />),
   guarded('/site-requests/new', 'site.request.prepare', <RequestNewPage />),
   guarded('/site-requests/:id', 'site.request.read', <RequestDetailPage />),
+  guarded('/site-receipts', 'site.receipt.read', <SiteReceiptListPage />),
+  guarded('/site-receipts/new', 'site.receipt.confirm', <SiteReceiptNewPage />),
+  guarded('/site-receipts/:id', 'site.receipt.read', <SiteReceiptDetailPage />),
+  guarded('/site-stock', 'site.stock.read', <SiteStockPage />),
   {
     path: '/projects',
     element: (

@@ -10,6 +10,10 @@ export const issueApi = {
     api('POST', `/material-issues/${id}/${action}`, input, { 'idempotency-key': key }),
 };
 
+// Read only: the site receipt that counts for a confirmed issue.
+export const receiptsOf = (materialIssueId) =>
+  recordApi('/site-receipts').list({ materialIssueId, status: 'POSTED' });
+
 // Read only: the requests that goods can still be sent for.
 const requests = recordApi('/site-requests');
 export const requestOf = (id) => requests.get(id);

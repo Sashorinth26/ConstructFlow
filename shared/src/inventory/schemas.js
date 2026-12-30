@@ -79,6 +79,8 @@ export const issueSchema = z.strictObject({
   siteRequestId: id,
   vehicleNumber: vehicle,
   correctsId: id.optional(),
+  // The missing delivery this dispatch replaces (D166).
+  replacesDiscrepancyId: id.optional(),
   lines: issueLines,
 });
 export const issueChangeSchema = z.strictObject({ vehicleNumber: vehicle, lines: issueLines });
@@ -89,4 +91,13 @@ export const reserveSchema = z.strictObject({
   quantity: amountText('Enter the quantity.'),
   // The request the person was looking at (D112).
   version: z.int().positive(),
+});
+
+// Missing deliveries. The version is the record the person was looking at (D112).
+const why = text(500, 'Give a note.');
+export const foundSchema = z.strictObject({ version: z.int().positive(), note: why });
+export const decisionSchema = z.strictObject({
+  version: z.int().positive(),
+  decision: z.enum(['LOSS_AUTHORIZED', 'RETURNED_TO_STOCK'], 'Choose the decision.'),
+  note: why,
 });

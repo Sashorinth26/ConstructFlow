@@ -214,7 +214,7 @@ export async function startSupply() {
 export async function freshSupply() {
   const clear = ['materials', 'suppliers', 'stockBalances', 'stockMovements', 'costEntries', 'materialCostBalances',
     'idempotencyKeys', 'auditLogs', 'budgets', 'materialPlans', 'siteRequests', 'reservations', 'requisitions', 'rfqs',
-    'quotations', 'purchaseOrders', 'goodsReceipts', 'materialIssues'];
+    'quotations', 'purchaseOrders', 'goodsReceipts', 'materialIssues', 'siteReceipts', 'siteBalances', 'transitDiscrepancies'];
   for (const name of clear) await db(name).deleteMany({});
   await db('projects').updateMany({}, { $set: { status: 'ACTIVE' } });
   await db('warehouses').updateMany({}, { $set: { active: true } });

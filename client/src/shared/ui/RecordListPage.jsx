@@ -40,6 +40,8 @@ export function RecordListPage({
   newPath,
   // null for a list that cannot be searched.
   searchLabel = 'Search',
+  // Shown between the title and the list.
+  above,
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -61,6 +63,7 @@ export function RecordListPage({
   return (
     <>
       <PageHeader title={title} description={description} />
+      {above}
       {canManage && (
         <p className="mb-4">
           <button type="button" className={primaryButton} onClick={() => (newPath ? navigate(newPath) : open('new'))}>

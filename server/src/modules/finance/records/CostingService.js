@@ -1,8 +1,8 @@
 // The value of stock (05_API_CONTRACT.md, section 5; design/08). Owner: M4.
 // Finance owns the value; it never changes a quantity of another module.
-// BUILT: opening stock, goods receipts, issues sent to a site, their reversals, the
-// expected price and the project figures. NOT BUILT: costing of a site receipt, use,
-// waste, transfer, return, count and loss.
+// BUILT: opening stock, goods receipts, issues sent to a site, site receipts, missing
+// goods (lost or brought back), their reversals, the expected price and the project
+// figures. NOT BUILT: costing of use, waste, transfer, return and count.
 import { Money } from '@constructflow/shared/src/money.js';
 import { Quantity } from '@constructflow/shared/src/quantity.js';
 
@@ -12,6 +12,8 @@ import { materialCostBalanceModel } from '../models/materialCostBalance.model.js
 
 // Fields that would let a caller name a price or a value (design/08, rule 1).
 const PRICES = ['netUnitPriceCents', 'valueCents', 'unitPriceCents'];
+// What can be taken back with reverse(). A return of found goods is never reversed.
+const REVERSIBLE = ['OPENING_STOCK', 'GOODS_RECEIPT', 'ISSUE_SENT', 'SITE_RECEIPT', 'TRANSIT_LOSS'];
 // Any unit with three decimals: the value depends only on the thousandths.
 const amount = (thousandths) => Quantity.fromThousandths(thousandths, { unit: 'KG' });
 const refuse = (message = 'This costing event is not valid.') => new ValidationError(message);
@@ -46,6 +48,8 @@ export class CostingService {
   async record(event, session) {
     requireSession(session);
     if (event.type === 'ISSUE_SENT') return this.#send(event, session);
+    if (event.type === 'SITE_RECEIPT') return this.#arrive(event, session);
+    if (event.type === 'TRANSIT_LOSS' || event.type === 'TRANSIT_RETURN') return this.#settle(event, session);
     const opening = event.type === 'OPENING_STOCK';
     if (PRICES.some((name) => name in event) || 'unitCostCents' in event !== opening) throw refuse();
     if (!opening && event.type !== 'GOODS_RECEIPT') throw refuse('This costing event is not built yet.');
@@ -114,6 +118,87 @@ export class CostingService {
       { locationType: 'IN_TRANSIT', locationId: event.to.id, materialId: event.materialId },
       { $inc: { quantity: event.quantity, valueCents: value.cents } },
       { upsert: true, session },
+    );
+    return { costEntryId: String(entry._id) };
+  }
+
+  // The site confirms a delivery: { quantity (sent), accepted, missing, from: IN_TRANSIT,
+  // to: SITE, projectId }. The missing part is calculated first and stays in transit; the
+  // accepted part takes the rest, so the two always add up (design/08, section 9). Only what
+  // was accepted becomes project cost, here and nowhere else.
+  async #arrive(event, session) {
+    const { accepted, missing, quantity } = event;
+    if (PRICES.some((name) => name in event) || 'unitCostCents' in event) throw refuse();
+    const whole = (value) => Number.isSafeInteger(value) && value >= 0;
+    if (!whole(accepted) || !whole(missing) || accepted === 0 || accepted + missing !== quantity) throw refuse();
+    const place = { locationType: 'IN_TRANSIT', locationId: event.from.id, materialId: event.materialId };
+    const balance = await this.#balances.findOne(place).session(session).lean();
+    if (!balance || balance.quantity !== quantity) {
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', 'This delivery is no longer on the way.');
+    }
+    const held = Money.fromCents(balance.valueCents);
+    const kept = missing === 0 ? Money.zero() : held.portion(amount(missing), amount(quantity));
+    const value = held.subtract(kept);
+    const entry = await this.#add(this.#entryOf(event, accepted, value.cents), session);
+    await this.#move(place, balance, -accepted, -value.cents, {}, session);
+    await this.#put(event.to, event.materialId, accepted, value.cents, session);
+    return { costEntryId: String(entry._id) };
+  }
+
+  // Missing goods leave transit: { quantity, from: IN_TRANSIT, to: COMPANY_LOSS or
+  // WAREHOUSE }. They take all the value that is left there. A loss is a company loss, never
+  // a project cost.
+  async #settle(event, session) {
+    if (PRICES.some((name) => name in event) || 'unitCostCents' in event || 'projectId' in event) throw refuse();
+    if (!Number.isSafeInteger(event.quantity) || event.quantity <= 0) throw refuse();
+    const place = { locationType: 'IN_TRANSIT', locationId: event.from.id, materialId: event.materialId };
+    const balance = await this.#balances.findOne(place).session(session).lean();
+    if (!balance || balance.quantity !== event.quantity) {
+      throw new ConflictError('HAS_DEPENDENT_RECORDS', 'These goods are no longer missing on the way.');
+    }
+    const entry = await this.#add(this.#entryOf(event, event.quantity, balance.valueCents), session);
+    await this.#move(place, balance, -event.quantity, -balance.valueCents, {}, session);
+    if (event.to.type === 'WAREHOUSE') {
+      await this.#put(event.to, event.materialId, event.quantity, balance.valueCents, session);
+    }
+    return { costEntryId: String(entry._id) };
+  }
+
+  #entryOf(event, quantity, valueCents) {
+    const { type, sourceType, sourceId, sourceLineId, materialId, from, to, projectId } = event;
+    return { type, sourceType, sourceId, sourceLineId, materialId, from, to, quantity, valueCents, projectId };
+  }
+
+  async #put(place, materialId, quantity, valueCents, session) {
+    await this.#balances.updateOne(
+      { locationType: place.type, locationId: place.id, materialId },
+      { $inc: { quantity, valueCents } },
+      { upsert: true, session },
+    );
+  }
+
+  // A site receipt or an authorized loss is reversed: exactly its value goes back to
+  // transit (design/08, section 10). Nothing takes material out of a site yet; when use and
+  // waste are built, a site receipt follows the rule of a goods receipt instead.
+  async #backToTransit(original, session) {
+    const loss = original.type === 'TRANSIT_LOSS';
+    const { materialId, quantity, valueCents } = original;
+    if (!loss) {
+      const place = { locationType: 'SITE', locationId: original.to.id, materialId };
+      const balance = await this.#balances.findOne(place).session(session).lean();
+      if (!balance || balance.quantity < quantity || balance.valueCents < valueCents) {
+        throw new ConflictError('HAS_DEPENDENT_RECORDS', 'The site no longer holds these goods.');
+      }
+      await this.#move(place, balance, -quantity, -valueCents, {}, session);
+    }
+    await this.#put(original.from, materialId, quantity, valueCents, session);
+    const entry = await this.#add(
+      {
+        ...this.#entryOf({ ...original, from: original.to, to: original.from }, quantity, valueCents),
+        type: `${original.type}_REVERSAL`,
+        reversesId: original._id,
+      },
+      session,
     );
     return { costEntryId: String(entry._id) };
   }
@@ -193,7 +278,7 @@ export class CostingService {
   async reverse({ sourceType, sourceId, sourceLineId }, session) {
     requireSession(session);
     const original = await this.#entries
-      .findOne({ sourceType, sourceId, sourceLineId, type: { $in: ['OPENING_STOCK', 'GOODS_RECEIPT', 'ISSUE_SENT'] } })
+      .findOne({ sourceType, sourceId, sourceLineId, type: { $in: REVERSIBLE } })
       .session(session)
       .lean();
     if (!original) throw new NotFoundError();
@@ -201,6 +286,7 @@ export class CostingService {
       throw new ConflictError('ALREADY_REVERSED', 'This value is already reversed.');
     }
     if (original.type === 'ISSUE_SENT') return this.#comeBack(original, session);
+    if (['SITE_RECEIPT', 'TRANSIT_LOSS'].includes(original.type)) return this.#backToTransit(original, session);
     const place = { locationType: 'WAREHOUSE', locationId: original.to.id, materialId: original.materialId };
     const balance = await this.#balances.findOne(place).session(session).lean();
     const dependent = () =>
@@ -282,11 +368,19 @@ export class CostingService {
   }
 
   // In: project. Out: the figures of design/08, section 7, in cents. Material becomes
-  // project cost only when a site confirms receipt. Use, waste, returns, expenses and
+  // project cost only when a site confirms receipt, less the receipts that were reversed.
+  // Use, waste, returns, expenses and
   // payments are not built, so no record can exist and they are 0. Read only.
   async getProjectFigures(projectId, session) {
-    const receipts = await this.#entries.find({ projectId, type: 'SITE_RECEIPT' }).session(session ?? null).lean();
-    const allocated = receipts.reduce((sum, entry) => sum.add(Money.fromCents(entry.valueCents)), Money.zero()).cents;
+    const entries = await this.#entries
+      .find({ projectId, type: { $in: ['SITE_RECEIPT', 'SITE_RECEIPT_REVERSAL'] } })
+      .session(session ?? null)
+      .lean();
+    const total = (type) =>
+      entries
+        .filter((entry) => entry.type === type)
+        .reduce((sum, entry) => sum.add(Money.fromCents(entry.valueCents)), Money.zero());
+    const allocated = total('SITE_RECEIPT').subtract(total('SITE_RECEIPT_REVERSAL')).cents;
     return {
       allocatedMaterialCostCents: allocated,
       usableReturnCents: 0,

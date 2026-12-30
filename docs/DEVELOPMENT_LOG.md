@@ -444,3 +444,19 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Switch-off checks:** 36 rules, each caught by a test. Three first attempts did not count: one test of the tie rule was too weak (corrected), and two switch-offs of the version check were not real (repeated properly).
 - **Not done:** purchase orders, export, file upload; no manual test. The pull request is not merged.
 - **Checked:** see `AUTOMATED_TEST_RESULTS.md`.
+
+## 2026-12-30: Site receipts and missing deliveries (M3.4 and the rest of M2.4)
+
+- **Phase:** 3. Pull request 20 was squash merged as `ff585f7` and the checks on `main` passed before this work.
+- **Member:** M3 (site receipts, site stock, closing), M2 (missing deliveries, replacements), M4 (costing), shared. Sashorinth Nimalanathan set the task and decided D161 to D166; Claude Code wrote the code, tests and documents.
+- **Done:** confirming a delivery, reversing a site receipt, site stock, missing deliveries (found, loss, return to stock, reversal of a loss), replacements, the D164 limit, the site-closing checks (F058, F061), F089, F071, F092, five website pages.
+- **Choices made by Claude Code, not by the user** (derived from D10, D52 and design/08): a loss is not reversed once the goods were replaced, reserved, bought or planned again; reversing an authorized loss keeps who found the goods; a site engineer may confirm while the site is under correction; delivery reversal takes back exact values until consumption exists (F093); the missing-delivery page is one address with a panel.
+- **Found by the new tests:** reversing a loss recorded the finance manager as finder, so a single finance manager could never decide again. Fixed.
+- **Not done:** consumption, waste, returns, warehouse transfers, export; no manual test. The pull request is not merged.
+- **Checked:** see `AUTOMATED_TEST_RESULTS.md`.
+
+## 2026-12-30: Review fix for pull request 21 (work in progress)
+
+- **Member:** M2 (missing deliveries). Sashorinth Nimalanathan reviewed, found the gap and decided D167 and D168; Claude Code wrote the fix, tests and documents.
+- **Done:** a reversed loss returns to Open or Found as it was; a return to stock needs a warehouse confirmation (F094); days only while undecided (F095); Claude Code's own leftover test container removed.
+- **Not done:** the checks listed as not run in `AUTOMATED_TEST_RESULTS.md`, and waiting for the GitHub checks of the new commit. Pull request 21 is not merged.

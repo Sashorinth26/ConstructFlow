@@ -56,6 +56,14 @@ export class NumberService {
     return counter.next - 1;
   }
 
+  // A document number for a record that another record's transaction creates, such as a
+  // missing delivery. It is taken as nextEntry takes one: a repeat takes the next number.
+  async nextInside(type) {
+    if (!Object.hasOwn(DOCUMENT_PREFIXES, type)) throw new Error(`No document number for "${type}".`);
+    const name = `${DOCUMENT_PREFIXES[type]}-${yearFormat.format(this.#now())}`;
+    return `${name}-${String(await this.nextEntry(name)).padStart(4, '0')}`;
+  }
+
   async #take(name) {
     if (inTransaction()) {
       // Inside, everyone would wait for one counter, and a repeat would take another number.
