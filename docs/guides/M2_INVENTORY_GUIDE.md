@@ -1372,7 +1372,7 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-26 | M2.1 materials and the warehouse records of M2.2 | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 10 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-26 | M2.2 stock, levels, movements and opening stock | Owned by M2. Sashorinth Nimalanathan directed and decided; Claude Code wrote the code and tests | 12 | Claude Code: code, tests and this text | Not checked yet |
 | 2026-12-29 | M2.3 goods receipts | Owned by M2. Sashorinth Nimalanathan set the task and decided D155 to D157; Claude Code wrote the code and tests | 19 | Claude Code: code, tests and this text | Not checked yet |
-| 2026-12-29 | M2.4 material issues and reserving free stock | Owned by M2. Sashorinth Nimalanathan set the task and decided D158 to D160; Claude Code wrote the code and tests | On `m2/material-issues` | Claude Code: code, tests and this text | Not checked yet |
+| 2026-12-29 | M2.4 material issues and reserving free stock | Owned by M2. Sashorinth Nimalanathan set the task and decided D158 to D160; Claude Code wrote the code and tests | 20 | Claude Code: code, tests and this text | Not checked yet |
 
 ## 10. Changes to this guide
 

@@ -5,7 +5,7 @@
 **Application code:** login, users, permissions, audit log, website shell, shared helpers and components, materials, warehouses, projects, sites, suppliers, stock, budgets, material plans, site requests, requisitions, requests for quotation, supplier quotations, purchase orders, goods receipts, material issues and reserving free stock (on a branch). No site receipt, site use or payment feature
 **Coding allowed: YES.** Only the user changes this to YES
 **Manual review:** waits until the complete system is built (D114). Automated tests and GitHub checks continue
-**Next step:** review of the pull request for material issues (M2.4) from `m2/material-issues`. Not merged: the user approves every merge. Conditions for later features: F071 (site receipts), F089 (missing deliveries), F090 (transfers and adjustments). F077 (one test failed once, cause not proven), F091 and F092 are open
+**Next step:** review of pull request 20, material issues (M2.4), from `m2/material-issues`. Not merged: the user approves every merge. Conditions for later features: F071 (site receipts), F089 (missing deliveries), F090 (transfers and adjustments). F077 (one test failed once, cause not proven), F091 and F092 are open
 
 ## Readiness
 
