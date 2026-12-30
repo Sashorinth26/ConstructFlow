@@ -214,10 +214,11 @@ export async function startSupply() {
 export async function freshSupply() {
   const clear = ['materials', 'suppliers', 'stockBalances', 'stockMovements', 'costEntries', 'materialCostBalances',
     'idempotencyKeys', 'auditLogs', 'budgets', 'materialPlans', 'siteRequests', 'reservations', 'requisitions', 'rfqs',
-    'quotations', 'purchaseOrders', 'goodsReceipts'];
+    'quotations', 'purchaseOrders', 'goodsReceipts', 'materialIssues'];
   for (const name of clear) await db(name).deleteMany({});
   await db('projects').updateMany({}, { $set: { status: 'ACTIVE' } });
   await db('warehouses').updateMany({}, { $set: { active: true } });
+  await db('sites').updateMany({}, { $set: { status: 'ACTIVE' } });
   const material = (name, unit, category, decimals) => must(201, 'POST', '/materials', users.WM, { name, category, unit, decimals });
   cement = await material('Cement', 'BAG', 'CEMENT_CONCRETE', 0);
   sand = await material('Sand', 'M3', 'AGGREGATES', 2);

@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuditService } from '../../src/common/audit/AuditService.js';
+import { IdempotencyService } from '../../src/common/transactions/IdempotencyService.js';
 import { CostingService } from '../../src/modules/finance/index.js';
 import { StockRecords } from '../../src/modules/inventory/index.js';
 import { RequestRecords } from '../../src/modules/site/index.js';
@@ -31,6 +32,17 @@ const figures = async (request) => {
   };
 };
 const request200 = () => approvedSiteRequest('200');
+
+// Users are shared by every test of this file: the warehouses are put back even on failure.
+const withoutWarehouses = async (user, work) => {
+  const where = { _id: oid(user.user.id) };
+  const { warehouseIds } = await db('users').findOne(where);
+  try {
+    await work(() => db('users').updateOne(where, { $set: { warehouseIds: [] } }));
+  } finally {
+    await db('users').updateOne(where, { $set: { warehouseIds } });
+  }
+};
 
 // Free cement arrives in the central warehouse, at the price given.
 const arrives = async (quantity, unitCostCents = 190_000) => {
@@ -279,6 +291,31 @@ describe('reserving free stock for the shortage of a request', () => {
     expect(history.map((entry) => entry.action)).toContain('reserve');
   });
 
+  it('checks access once more when the warehouse is lost while a repeat is on its way (D115)', async () => {
+    const request = await request200();
+    await arrives(10);
+    const given = { key: newKey(), at: await version('siteRequests', request.id) };
+    expect((await reserve(request, '10', given)).status).toBe(200);
+    await withoutWarehouses(users.WM, async (takeAway) => {
+      // The check before the work still passes; the warehouse goes right after it.
+      const run = IdempotencyService.prototype.run;
+      vi.spyOn(IdempotencyService.prototype, 'run').mockImplementation(async function (...passed) {
+        await takeAway();
+        return run.apply(this, passed);
+      });
+      const answer = await reserve(request, '10', given);
+      expect(answer.status, answer.text).toBe(404);
+    });
+  });
+
+  it('names the shortage as the limit, also when no free stock is left', async () => {
+    const request = await request200();
+    await submitted(request, '120');
+    const refused = await reserve(request, '1');
+    expect(refused.error.code, refused.text).toBe('EXCEEDS_REQUEST');
+    expect(refused.error.message).toBe('Only 0 is short and not being bought.');
+  });
+
   it('is blocked on hold and allowed for an inactive material and warehouse', async () => {
     const request = await request200();
     await arrives(50);
@@ -373,9 +410,11 @@ describe('a material issue', () => {
     const once = () =>
       send('POST', `/material-issues/${issue.id}/dispatch`, users.WM, { version: 1 }, { 'idempotency-key': dispatchKey });
     expect((await once()).status).toBe(200);
-    await db('users').updateOne({ _id: oid(users.WM.user.id) }, { $set: { warehouseIds: [] } });
-    expect((await reserve(request, '10', { key: reserveKey, at })).status).toBe(404);
-    expect((await once()).status).toBe(404);
+    await withoutWarehouses(users.WM, async (takeAway) => {
+      await takeAway();
+      expect((await reserve(request, '10', { key: reserveKey, at })).status).toBe(404);
+      expect((await once()).status).toBe(404);
+    });
   });
 
   it('dispatches: every module changes once', async () => {
@@ -479,8 +518,8 @@ describe('a material issue', () => {
     expect(refused.error.code, refused.text).toBe('HAS_DEPENDENT_RECORDS');
     expect(refused.error.message).toContain((await one('siteRequests', request.id)).number);
     await done(reverse(issue));
+    // freshSupply() opens the site again for the next test.
     expect((await closeSite()).status).toBe(200);
-    await db('sites').updateMany({}, { $set: { status: 'ACTIVE' } });
   });
 
   it('is blocked on hold, and a correct entry after a reversal is not', async () => {

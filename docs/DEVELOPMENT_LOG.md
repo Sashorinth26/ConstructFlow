@@ -2,6 +2,21 @@
 
 What was developed, newest first. Useful as evidence for the report and viva.
 
+## 2026-12-30: M2.4 material issues, tests completed
+
+- **Phase:** 4
+- **Member:** Sashorinth Nimalanathan, task M2.4 (owned by M2). Sashorinth set the task; Claude Code found the fault, wrote the tests and documents and ran the checks.
+- **Why the issue tests failed:** a new test set the warehouses of one shared user to none and did not put them back. The application was right to refuse the later dispatches. Fixed with `try`/`finally`. Also, the shared test setup now clears material issues and opens the sites again before every test. No application code changed.
+- **The 7 rules no test caught** (the commit message of `62976c6` says 8, a miscount). Each was switched off again, one at a time, with both issue test files:
+  1. Only lines of this request: caught by "takes only lines of its own request".
+  2. Dispatch only for an open request: caught by "is not dispatched once the request is closed, and is never deleted after dispatch".
+  3. Dispatch locks the project: caught, both when removed and when replaced by a read-only check, by the "at the same moment" test for on hold.
+  4. Scope of the details: `crudRoutes` checks the same places again. Off alone, either check changes no test; off together, "is prepared by the storekeeper, dispatched and reversed by different managers" fails. Both kept.
+  5. Only a draft is deleted: caught by the test of point 2.
+  6. Reserve at most the unclaimed shortage: caught by the new test "names the shortage as the limit, also when no free stock is left". The request records refuse too, but with no free stock the answer would change to `INSUFFICIENT_STOCK`.
+  7. A saved answer checks access again: caught by the new test "checks access once more when the warehouse is lost while a repeat is on its way (D115)".
+- **Tested on one Windows laptop:** 1512 tests pass, 2 signal tests skipped; 30 browser tests pass in Chrome and Edge.
+
 ## 2026-12-29: M2.4 material issues
 
 - **Phase:** 4
