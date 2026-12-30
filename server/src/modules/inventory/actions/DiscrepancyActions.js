@@ -66,7 +66,10 @@ export class DiscrepancyActions {
           confirmFound: action('confirmFound', ['OPEN'], 'FOUND'),
           authorizeLoss: action('decide', ['OPEN', 'FOUND'], 'LOSS_AUTHORIZED', { otherPerson: true }),
           returnToStock: action('decide', ['FOUND'], 'RETURNED_TO_STOCK', { otherPerson: true }),
+          // A reversed loss goes back to what it was before the decision (D167): found only
+          // if a warehouse manager had confirmed it.
           reverseLoss: action('reverse', ['LOSS_AUTHORIZED'], 'FOUND', { otherPerson: true }),
+          reverseLossToOpen: action('reverse', ['LOSS_AUTHORIZED'], 'OPEN', { otherPerson: true }),
         },
       },
     );
@@ -98,7 +101,10 @@ export class DiscrepancyActions {
       status: record.status,
       version: record.version,
       reportedAt: record.createdAt,
-      daysOpen: Math.max(0, Math.floor((this.#now() - record.createdAt) / 86_400_000)),
+      // Only while it waits for a decision.
+      daysOpen: ['OPEN', 'FOUND'].includes(record.status)
+        ? Math.max(0, Math.floor((this.#now() - record.createdAt) / 86_400_000))
+        : null,
     };
   }
 
@@ -138,9 +144,11 @@ export class DiscrepancyActions {
 
   // A request with an Idempotency-Key: a repeat gets the first answer, after checking
   // access again (D115). The status step comes first, then the work, all or nothing.
-  // others(record): who may not take this step.
-  async #step(actor, name, id, { version, note }, requestId, repeat, { others, work }) {
+  // others(record): who may not take this step. step: the name of the action, or
+  // step(record) when the record decides which status it goes to.
+  async #step(actor, step, id, { version, note }, requestId, repeat, { others, work }) {
     const found = await readRecord(this.#discrepancies, id);
+    const name = typeof step === 'function' ? step(found) : step;
     const access = (who) => this.#scope.require(who, placesOf(found));
     await access(actor);
     const entry = {
@@ -154,7 +162,7 @@ export class DiscrepancyActions {
       this.#repeats.run(repeat, { access }, async (session) => {
         const record = await readRecord(this.#discrepancies, id, session);
         const changes = await this.#status.apply({
-          action: name,
+          action: typeof step === 'function' ? step(record) : step,
           actor,
           record: { ...record, editedBy: others(record).filter(Boolean) },
           version,
@@ -218,6 +226,9 @@ export class DiscrepancyActions {
   // Back in the warehouse at the value it left with. An open request gets it reserved
   // again (D165); of a closed one it is free stock.
   async #takeBack(actor, record, decisionId, session) {
+    if (!record.foundBy) {
+      throw new ConflictError('WRONG_STATUS', 'A warehouse manager must first confirm that the goods were found.');
+    }
     const requestLineId = String(record.requestLineId);
     const quantity = record.missingQuantity;
     const { warehouseId, materialId } = record;
@@ -250,9 +261,11 @@ export class DiscrepancyActions {
     );
   }
 
-  // The loss was wrong: the goods are missing on the way again, marked found (design/02).
+  // The loss was wrong: the goods are missing on the way again, as before the decision
+  // (D167). Without a warehouse confirmation they are open, not found.
   reverse(actor, id, { version, reason }, requestId, repeat) {
-    return this.#step(actor, 'reverseLoss', id, { version, note: reason }, requestId, repeat, {
+    const step = (record) => (record.foundBy ? 'reverseLoss' : 'reverseLossToOpen');
+    return this.#step(actor, step, id, { version, note: reason }, requestId, repeat, {
       others: (record) => [record.decision?.by],
       // Who found the goods stays as it was: reversing is not finding them.
       work: async (record, session) => {

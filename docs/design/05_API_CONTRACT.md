@@ -244,7 +244,7 @@ The server gives each new material and warehouse its `code`, `MAT-0001` and `WH-
 | `GET /transit-discrepancies/:id` | `inventory.discrepancy.read` |  |  |
 | `POST /transit-discrepancies/:id/confirm-found` | `inventory.discrepancy.confirmFound` | note | OPEN to FOUND. Key |
 | `POST /transit-discrepancies/:id/decide` | `inventory.discrepancy.decide` | decision, note | OPEN, FOUND to LOSS_AUTHORIZED or RETURNED_TO_STOCK. Key |
-| `POST /transit-discrepancies/:id/reverse` | `inventory.discrepancy.reverse` | reason | LOSS_AUTHORIZED to FOUND. Key |
+| `POST /transit-discrepancies/:id/reverse` | `inventory.discrepancy.reverse` | reason | LOSS_AUTHORIZED to FOUND, or to OPEN when no warehouse manager had confirmed the goods (D167). Key |
 
 **M2.5**
 

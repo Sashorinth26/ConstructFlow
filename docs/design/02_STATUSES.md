@@ -165,9 +165,9 @@ Never reversed. Do a new count.
 |---|---|---|---|
 | OPEN | confirm-found | FOUND | `inventory.discrepancy.confirmFound` |
 | OPEN, FOUND | decide | LOSS_AUTHORIZED or RETURNED_TO_STOCK | `inventory.discrepancy.decide` |
-| LOSS_AUTHORIZED | reverse | FOUND | `inventory.discrepancy.reverse` |
+| LOSS_AUTHORIZED | reverse | FOUND if a warehouse manager had confirmed the goods, otherwise OPEN (D167) | `inventory.discrepancy.reverse` |
 
-Created by the system. RETURNED_TO_STOCK is possible only from FOUND.
+Created by the system. RETURNED_TO_STOCK is possible only from FOUND, and only with the warehouse manager who confirmed the goods on record (D167). A record cancelled with its site receipt stays visible as CANCELLED (D162, D163).
 
 ## M3 Site
 

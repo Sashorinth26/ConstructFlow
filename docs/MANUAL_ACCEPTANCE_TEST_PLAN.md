@@ -15,11 +15,11 @@ Tests a person performs on the running system. Since D114 the user does them whe
 | Component | Not Tested | Passed | Failed | Blocked | Total |
 |---|---|---|---|---|---|
 | M1 | 39 | 0 | 0 | 3 | 42 |
-| M2 | 30 | 0 | 0 | 1 | 31 |
+| M2 | 31 | 0 | 0 | 1 | 32 |
 | M3 | 34 | 0 | 0 | 2 | 36 |
 | M4 | 17 | 0 | 0 | 2 | 19 |
 | Shared | 9 | 0 | 0 | 0 | 9 |
-| All | 129 | 0 | 0 | 8 | 137 |
+| All | 130 | 0 | 0 | 8 | 138 |
 
 ## Test users and sample data
 
@@ -2070,13 +2070,30 @@ Tests a person performs on the running system. Since D114 the user does them whe
 ### MT-TD-03: A second finance manager reverses a loss
 
 - Component: M2 (responsible: the M2 member; one developer for now, D69)
-- Rule: D52
-- Role: Two finance managers
-- Preconditions and data: An authorized loss that was not replaced.
+- Rule: D52, D167
+- Role: Two finance managers, warehouse manager
+- Preconditions and data: An authorized loss that was not replaced, authorized while the record was still Open.
 - Steps:
   1. As the same finance manager look for Reverse loss
   2. As the other finance manager reverse it
-- Expected: The first has no button; the second reverses it and the goods are Found.
+  3. As finance manager look for Return to stock
+  4. As warehouse manager confirm the goods as found, then return them to stock as finance manager
+- Expected: The first finance manager has no button. After the reversal the record is Open and has no Return to stock button until the warehouse manager confirms. The Days column shows a number only while there is no decision.
+- Actual result:
+- Status: Not Tested
+- Problems found:
+- Retest result:
+
+### MT-TD-05: Reversing a loss of goods that were found
+
+- Component: M2 (responsible: the M2 member; one developer for now, D69)
+- Rule: D167
+- Role: Warehouse manager, two finance managers
+- Preconditions and data: A missing delivery that the warehouse manager confirmed as found.
+- Steps:
+  1. Authorize the loss
+  2. As the other finance manager reverse it
+- Expected: The record is Found again and can be returned to stock.
 - Actual result:
 - Status: Not Tested
 - Problems found:

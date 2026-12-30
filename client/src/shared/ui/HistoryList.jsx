@@ -40,6 +40,7 @@ const ACTIONS = {
   authorizeLoss: 'Loss authorized',
   returnToStock: 'Returned to stock',
   reverseLoss: 'Loss reversed',
+  reverseLossToOpen: 'Loss reversed',
 };
 const FIELDS = { warehouseIds: 'warehouses', projectIds: 'projects', siteIds: 'sites', mustChangePassword: 'password', categories: 'amounts' };
 

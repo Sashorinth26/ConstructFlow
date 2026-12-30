@@ -625,7 +625,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | No (on `m3/site-receipts`, not merged) | Yes, automated | branch `m3/site-receipts` |
+| Yes | No (on `m3/site-receipts`, not merged) | Partly: not every check has run since the last change (2026-12-30) | branch `m3/site-receipts` |
 
 - **Problem:** The warehouse says 100 were sent, but the site says 95 arrived.
 - **Why we need it:** The site balance and project cost must use what really arrived.

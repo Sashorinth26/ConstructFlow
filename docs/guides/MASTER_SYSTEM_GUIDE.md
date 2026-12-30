@@ -1319,14 +1319,14 @@ Update this table when a feature changes state. Details are in the member guides
 | M2.1 Materials | Yes | Yes | Yes |
 | M2.2 Warehouses and stock levels | Yes | Yes | Yes |
 | M2.3 Goods receipts | Yes | Yes (pull request 19) | Yes, automated |
-| M2.4 Material issues | Yes | Issues: yes (pull request 20). Missing deliveries: no (on `m3/site-receipts`, not merged) | Yes, automated |
+| M2.4 Material issues | Yes | Issues: yes (pull request 20). Missing deliveries: no (on `m3/site-receipts`, not merged) | Issues: yes. Missing deliveries: partly, not every check has run since the last change |
 | M2.5 Warehouse transfers | Yes | No | No |
 | M2.6 Stock adjustments | Yes | No | No |
 | M2.7 Return receipts | Yes | No | No |
 | M3.1 Projects and sites | Yes | Yes, except the site-closing checks | Yes, except the site-closing checks |
 | M3.2 Material plans | Yes | No | No |
 | M3.3 Site requests | Yes | No | No |
-| M3.4 Site receipts | Yes | No (on `m3/site-receipts`, not merged) | Yes, automated |
+| M3.4 Site receipts | Yes | No (on `m3/site-receipts`, not merged) | Partly: not every check has run since the last change (2026-12-30) |
 | M3.5 Consumption | Yes | No | No |
 | M3.6 Waste | Yes | No | No |
 | M3.7 Site returns | Yes | No | No |
@@ -1366,3 +1366,4 @@ Update this table when a feature changes state. Details are in the member guides
 | 2026-12-26 | Repeated requests check access again before a saved answer is given (D115, M4 guide, 1.4) |
 | 2026-12-29 | I6 as built (M2.4, on `m2/material-issues`); I5: when reserved goods were already sent, the rest comes from free stock (D158); free stock can be reserved for a request (D159) |
 | 2026-12-30 | I7 and I8 as built (M3.4 site receipts and missing deliveries, on `m3/site-receipts`): one transaction across stock, request, site stock and cost; D161 to D166 |
+| 2026-12-30 | I8: a reversed loss is found again only if the warehouse had confirmed the goods; a return to stock needs that confirmation (D167) |

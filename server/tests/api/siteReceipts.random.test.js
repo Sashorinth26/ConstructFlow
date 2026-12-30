@@ -188,6 +188,10 @@ async function run(seed, steps, done, { nothingArrives = false } = {}) {
     );
     const issued = await all('materialIssues', { status: 'DISPATCHED' });
     const missing = await all('transitDiscrepancies', { status: { $in: ['OPEN', 'FOUND'] } });
+    // Nothing enters stock that no warehouse manager confirmed (D167).
+    for (const record of await all('transitDiscrepancies', { status: { $in: ['FOUND', 'RETURNED_TO_STOCK'] } })) {
+      expect(record.foundBy, why).toBeTruthy();
+    }
     const receipts = await all('siteReceipts', { status: 'POSTED' });
     const balances = await all('materialCostBalances');
     const siteBalances = await all('siteBalances');

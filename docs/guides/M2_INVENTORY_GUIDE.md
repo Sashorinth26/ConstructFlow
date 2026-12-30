@@ -643,7 +643,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 | Planned | Implemented | Tested | Commit checked |
 |---|---|---|---|
-| Yes | Issues: yes (pull request 20). Missing deliveries and replacements: no (on `m3/site-receipts`, not merged) | Yes, automated | branch `m3/site-receipts` |
+| Yes | Issues: yes (pull request 20). Missing deliveries and replacements: no (on `m3/site-receipts`, not merged) | Partly: not every check has run since the last change (2026-12-30) | branch `m3/site-receipts` |
 
 - **Problem:** Material leaves the warehouse without a record, or never arrives.
 - **Why we need it:** The company must know where every bag is.
@@ -664,7 +664,8 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 - What the site did not receive stays **in transit** in a missing-delivery record (number `TD-...`).
 - The warehouse manager may confirm it as **found**. The finance manager **authorizes the loss** (from Open or Found), or **returns found goods to stock**. Whoever dispatched, received or found them cannot decide.
-- A loss is a **company loss**, never a project cost. The request is short again. A second finance manager can reverse it, unless the goods were already replaced, reserved or bought again.
+- A loss is a **company loss**, never a project cost. The request is short again. A second finance manager can reverse it, unless the goods were already replaced, reserved, bought or planned again. The record then returns to what it was before the decision (D167): **Found** only if the warehouse manager had confirmed the goods, otherwise **Open**, and the warehouse manager must confirm before the goods can return to stock.
+- The page counts the **days** only while no decision was made.
 - Returned goods come back at the value they left with. An open request gets them reserved again; after a closed one they are free stock (D165).
 - For a closed request, lost or returned goods are given back to the material plan (F089).
 - A **replacement** is a new issue after the decision, with one line, the same material, at most the missing quantity, and only one that counts (D166).
@@ -698,7 +699,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 | Details | `GET /api/v1/transit-discrepancies/:id` | - | - |
 | Confirm found (OPEN to FOUND) | `POST /api/v1/transit-discrepancies/:id/confirm-found` | version, note | Yes |
 | Decide (OPEN, FOUND to LOSS_AUTHORIZED or RETURNED_TO_STOCK) | `POST /api/v1/transit-discrepancies/:id/decide` | version, decision, note | Yes |
-| Reverse (LOSS_AUTHORIZED to FOUND) | `POST /api/v1/transit-discrepancies/:id/reverse` | version, reason | Yes |
+| Reverse (LOSS_AUTHORIZED to FOUND or OPEN) | `POST /api/v1/transit-discrepancies/:id/reverse` | version, reason | Yes |
 
 **Example request:** `POST /api/v1/material-issues`
 
@@ -807,7 +808,7 @@ Every request also needs login and, where it applies, an assigned project, site 
 
 **Code walkthrough: reserving.** `reserve`, `server/src/modules/inventory/actions/ReservationActions.js` line 68: the request is open and unchanged, the project is not on hold, then both limits are read inside the transaction.
 
-**Code walkthrough: deciding.** `decide`, `server/src/modules/inventory/actions/DiscrepancyActions.js` line 188, runs `#step` (line 142): repeat key, status, other person, site lock. A loss is `#lose` (line 203); a return to stock is `#takeBack` (line 220).
+**Code walkthrough: deciding.** `decide`, `server/src/modules/inventory/actions/DiscrepancyActions.js` line 196, runs `#step` (line 149): repeat key, status, other person, site lock. A loss is `#lose` (line 211); a return to stock is `#takeBack` (line 228).
 
 > **Ask yourself:** why is the shortage read again on the server, although the page already shows it? Because a requisition may have claimed it since the page was opened.
 
@@ -1400,3 +1401,4 @@ Filled only from real work. Write the truth, also when a teammate or an AI tool 
 | 2026-12-29 | M2.3 goods receipts: as built, with walkthroughs (on `m2/goods-receipts`) |
 | 2026-12-29 | M2.4 material issues: as built, with walkthroughs (on `m2/material-issues`) |
 | 2026-12-30 | M2.4 missing deliveries and replacements built (on `m3/site-receipts`) |
+| 2026-12-30 | A reversed loss returns to the state before the decision (D167); days only while undecided (on `m3/site-receipts`) |

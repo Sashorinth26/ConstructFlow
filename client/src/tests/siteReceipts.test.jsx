@@ -115,6 +115,16 @@ describe('site receipts', () => {
 describe('missing deliveries', () => {
   const list = { 'GET /transit-discrepancies?page=1&pageSize=25': () => page([record()]) };
 
+  it('shows no number of days once it is decided', async () => {
+    fakeServer({
+      'GET /auth/me': as(['FM']),
+      'GET /transit-discrepancies?page=1&pageSize=25': () => page([record({ status: 'LOSS_AUTHORIZED', daysOpen: null })]),
+    });
+    openApp('/transit-discrepancies');
+    const row = (await screen.findByRole('button', { name: 'TD-2026-0001' })).closest('tr');
+    expect(within(row).getByText('–')).toBeTruthy();
+  });
+
   it('lets the finance manager authorize the loss with a note', async () => {
     const requests = fakeServer({
       'GET /auth/me': as(['FM']),

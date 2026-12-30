@@ -45,7 +45,8 @@ const STEPS = {
   },
   reverse: {
     title: 'Reverse this loss?',
-    message: 'The goods are on the way again, marked as found.',
+    message:
+      'The goods are on the way again. They stay marked as found only if a warehouse manager had confirmed them.',
     label: 'Reverse loss',
     reason: true,
     done: 'Reversed.',
@@ -69,7 +70,7 @@ export function DiscrepancyListPage() {
         { key: 'material', label: 'Material', render: (r) => r.material.name },
         { key: 'missing', label: 'Missing', numeric: true, render: (r) => `${r.missing} ${r.material.unit}` },
         { key: 'site', label: 'Site', render: (r) => r.site.name },
-        { key: 'daysOpen', label: 'Days', numeric: true },
+        { key: 'daysOpen', label: 'Days', numeric: true, render: (r) => r.daysOpen ?? '–' },
         { key: 'status', label: 'Status', render: (r) => <Status status={r.status} /> },
       ]}
       filters={[{ name: 'status', label: 'Status', options: Object.entries(DISCREPANCY_STATUSES) }]}

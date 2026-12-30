@@ -2,6 +2,22 @@
 
 Problems that were fixed and tested. Newest first.
 
+### F094: found goods could enter stock without a warehouse confirmation
+- Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
+- Module: M2 missing deliveries. Severity High. Found by the review of pull request 21, before the merge
+- Cause: reversing a loss always made the record Found, also when it was authorized from Open. A finance manager could then return the goods to stock although no warehouse manager had confirmed them.
+- Fix: the record returns to Open or Found as it was (D167), and a return to stock is refused when nobody confirmed the goods (`DiscrepancyActions`).
+- Test that proves it: `server/tests/api/siteReceipts.test.js`, "a loss authorized without a confirmation is open again when reversed (D167)" and "never returns goods to stock that no warehouse manager confirmed".
+- Run on 2026-12-30: passed.
+
+### F095: the days of a missing delivery kept counting after the decision
+- Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
+- Module: M2 missing deliveries. Severity Low. Found by the review of pull request 21
+- Cause: the number was counted from the report to today for every record.
+- Fix: it is given only while the record is Open or Found.
+- Test that proves it: `server/tests/api/siteReceipts.test.js`, "counts the days only while no decision was made" and "counts no days for a cancelled record".
+- Run on 2026-12-30: passed.
+
 ### F058: a site could be closed while it held material
 - Fixed on: 2026-12-30 (M3.4, branch `m3/site-receipts`)
 - Module: M3 projects and site stock. Severity High

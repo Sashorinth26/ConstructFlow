@@ -523,13 +523,71 @@ describe('missing goods', () => {
     await done(takeBack(record));
   });
 
+  const statusOf = async (record) => (await one('transitDiscrepancies', record.id)).status;
+
+  it('a loss authorized without a confirmation is open again when reversed (D167)', async () => {
+    const { record } = await short();
+    await done(lose(record, users.FM));
+    await done(unlose(record, users.FMWM));
+    expect(await statusOf(record)).toBe('OPEN');
+    expect((await one('transitDiscrepancies', record.id)).foundBy).toBeUndefined();
+    const before = await everything();
+    expect((await takeBack(record)).error.code).toBe('WRONG_STATUS');
+    expect(await everything()).toBe(before);
+    // Only the warehouse can say that the goods are there.
+    await done(findIt(record));
+    await done(takeBack(record));
+    expect((await balance()).onHand).toBe(5000);
+  });
+
+  it('a loss of found goods is found again when reversed, and keeps who found them', async () => {
+    const { record } = await short();
+    await done(findIt(record));
+    const { foundBy } = await one('transitDiscrepancies', record.id);
+    await done(lose(record));
+    await done(unlose(record));
+    expect(await statusOf(record)).toBe('FOUND');
+    expect((await one('transitDiscrepancies', record.id)).foundBy).toEqual(foundBy);
+    await done(takeBack(record));
+  });
+
+  it('never returns goods to stock that no warehouse manager confirmed', async () => {
+    const { record } = await short();
+    // As a record could be after an old reversal: found, but by nobody.
+    await set('transitDiscrepancies', record.id, { status: 'FOUND' });
+    const before = await everything();
+    const refused = await takeBack(record);
+    expect(refused.error.code, refused.text).toBe('WRONG_STATUS');
+    expect(await everything()).toBe(before);
+  });
+
+  it('counts the days only while no decision was made', async () => {
+    const { record } = await short();
+    await db('transitDiscrepancies').updateOne(
+      { _id: oid(record.id) },
+      { $set: { createdAt: new Date(Date.now() - 3 * 86_400_000) } },
+    );
+    const days = async () => (await must(200, 'GET', `/transit-discrepancies/${record.id}`, users.WM)).daysOpen;
+    expect(await days()).toBe(3);
+    await done(findIt(record));
+    expect(await days()).toBe(3);
+    await done(lose(record));
+    expect(await days()).toBeNull();
+  });
+
+  it('counts no days for a cancelled record', async () => {
+    const { receipt, record } = await short();
+    await done(undo(receipt));
+    expect((await must(200, 'GET', `/transit-discrepancies/${record.id}`, users.WM)).daysOpen).toBeNull();
+  });
+
   it('a reversed loss is on the way again, and can be decided again', async () => {
     const { request, record } = await short();
     expect((await unlose(record)).error.code).toBe('WRONG_STATUS');
     await done(lose(record, users.FMWM));
     expect((await unlose(record, users.FMWM)).error.code).toBe('SAME_PERSON');
     await done(unlose(record, users.FM));
-    expect((await one('transitDiscrepancies', record.id)).status).toBe('FOUND');
+    expect((await one('transitDiscrepancies', record.id)).status).toBe('OPEN');
     expect(await figures(request)).toMatchObject({ lost: 0 });
     expect(await costs('IN_TRANSIT')).toEqual({ quantity: 5000, value: 5 * UNIT });
     await done(lose(record));

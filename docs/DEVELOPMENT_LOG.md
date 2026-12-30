@@ -454,3 +454,9 @@ What was developed, newest first. Useful as evidence for the report and viva.
 - **Found by the new tests:** reversing a loss recorded the finance manager as finder, so a single finance manager could never decide again. Fixed.
 - **Not done:** consumption, waste, returns, warehouse transfers, export; no manual test. The pull request is not merged.
 - **Checked:** see `AUTOMATED_TEST_RESULTS.md`.
+
+## 2026-12-30: Review fix for pull request 21 (work in progress)
+
+- **Member:** M2 (missing deliveries). Sashorinth Nimalanathan reviewed, found the gap and decided D167 and D168; Claude Code wrote the fix, tests and documents.
+- **Done:** a reversed loss returns to Open or Found as it was; a return to stock needs a warehouse confirmation (F094); days only while undecided (F095); Claude Code's own leftover test container removed.
+- **Not done:** the checks listed as not run in `AUTOMATED_TEST_RESULTS.md`, and waiting for the GitHub checks of the new commit. Pull request 21 is not merged.
